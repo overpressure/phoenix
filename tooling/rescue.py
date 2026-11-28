@@ -29,7 +29,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import REPO, lp, ota, payload, qualcomm
 from overpressure.api.v1.process import run
@@ -38,7 +38,7 @@ from . import devloop, localconfig
 from .image import CATALOG
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 #: Where the rescue keeps its look, the package and its images (git-ignored out/).
 WORK = REPO / "out" / "rescue"

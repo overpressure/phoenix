@@ -18,7 +18,7 @@ import socket
 import subprocess
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import headset as headsets
 from overpressure.api.v1 import install, ssh
@@ -32,6 +32,7 @@ from .cycle import Headset as CycleHeadset
 from .devloop import INSTALLED
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from overpressure.api.v1.process import Timing

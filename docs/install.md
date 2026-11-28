@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
-| Install, upgrade, back to stock | `python -m overpressure install`, `upgrade` or `restore`, or the window's installer ([the installer](#the-installer)) |
+| Install, upgrade, back to stock | `python -m overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
 | Code | [`tooling/install.py`](../tooling/install.py), [`tooling/devloop.py`](../tooling/devloop.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 

@@ -61,7 +61,7 @@ Over the USB-C cable:
 * An original PICO 4 with an unlocked bootloader and the engineering ABL
   ([device-preparation.md](device-preparation.md)). The tools refuse the Pro and Enterprise and the PICO OS
   builds outside their verified list ([device-preparation.md](device-preparation.md#verified-hardware)).
-* `adb`, `fastboot` (`python -m overpressure tools`) and an SSH client on the PC; Python 3.9+ on Windows,
+* `adb`, `fastboot` (`python -m overpressure tools`) and an SSH client on the PC; Python 3.12+ on Windows,
   Linux or macOS. [development.md](development.md) lists what the other builds and the QEMU tests need.
 
 ## Preflight on the unmodified headset

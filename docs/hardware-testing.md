@@ -28,7 +28,7 @@ so every acceptance boot writes `boot` and restores it.
   backup, unlocked bootloader, engineering ABL, Firehose loader. `hwtest`, `cycle` and `dev stage-abl`
   start from PICO OS with USB debugging authorized, `dev flash` from PICO OS or development mode, the other
   `dev` commands from development mode. `adb reboot edl` works from PICO OS, `dev edl` from our systems, and EDL needs no buttons.
-- **Host**: Python 3.9+, `adb`, `fastboot` and edl-ng (`python -m overpressure tools` fetches them), OpenSSH
+- **Host**: Python 3.12+ (the app's, or `uv run` in a checkout), `adb`, `fastboot` and edl-ng (`python -m overpressure tools` fetches them), OpenSSH
   (`ssh`, `ssh-keygen`), a USB network driver for the NCM link and a route to 172.16.42.1; on Windows, for a
   stage 1 on the stock kernel (`hwtest flash-run`, `cycle`), the
   [NCM initialization](#windows-ncm-initialization). The tools install no drivers and change no host network
@@ -192,7 +192,7 @@ as it is.
 `PICO4_NCM_PYTHON` (cycle, dev loop) enables it. Install [UsbDk](https://github.com/daynix/UsbDk/releases)
 (`winget install daynix.UsbDk`, as administrator; the helper loads `UsbDkHelper.dll` from
 `%ProgramFiles%\UsbDk Runtime Library`) and run overpressure on a Python with pyusb and libusb-package (the
-start scripts' and `uv sync`'s have them). `python -m overpressure doctor` checks both ("NCM Python and
+app's and `uv sync`'s have them). `python -m overpressure doctor` checks both ("NCM Python and
 UsbDk"). The helper's `--check` tests them without a device; `--serial FASTBOOT_SERIAL` initializes a running
 stage 1 by hand.
 
@@ -444,7 +444,7 @@ network state. It works with the session down. Serials (the SoC's also in hex), 
 IDs, account and network names are masked; Steam's config and login data and the network connections are not
 read. It is plain text and the command lists its files: read it before sending it.
 
-What an owner sends is the window's *Save logs…* (`python -m overpressure support-bundle FILE`): one zip with
+What an owner sends is the app's *Save logs* (`python -m overpressure support-bundle FILE`): one zip with
 the installer's logs, this computer's system and, from the PICO 4 (`support_files` in
 [tooling/\_\_init\_\_.py](../tooling/__init__.py)), the dev loop's state and the text files of its three newest
 `stage-abl-*` and `check-*` runs, plus this archive when the installed system answers over SSH. Nothing else of

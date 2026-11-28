@@ -100,7 +100,7 @@ class WorkflowTests(unittest.TestCase):
         args = device.parser().parse_args([*base, "--edl-luns", "4", "0"])
         commands = device.backup_commands(args)
         self.assertEqual(len(commands), 2)
-        for command, lun in zip(commands, (4, 0)):
+        for command, lun in zip(commands, (4, 0), strict=False):
             self.assertEqual(command[:3], ["native tool.exe", "--memory", "Ufs"])
             self.assertEqual(command[5], "dump-rawprogram")
             self.assertEqual(Path(command[6]), (self.backup / f"lun{lun}").resolve())

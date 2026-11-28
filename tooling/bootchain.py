@@ -23,12 +23,15 @@ import hashlib
 import io
 import struct
 from dataclasses import dataclass
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import kernelinfo, ota, payload
 
 from . import FIRMWARE
 from .image import CATALOG
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 #: The boot chain's members of a full OTA, in boot order, without the ABL.
 BOOT_CHAIN = (

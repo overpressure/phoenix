@@ -1,7 +1,7 @@
 # Releasing
 
 **TL;DR.** A pushed, annotated tag that is `headset.json`'s calendar version (`2026.12.0`, a beta `2026.12.0b0`)
-makes the release overpressure downloads (`python -m overpressure headset add phoenix`, the window's *Download*): the
+makes the release overpressure downloads (`overpressure headset add phoenix`, the app's *+*): the
 source zip and its SHA-256, nothing uploaded by hand. Its image is checked against the
 [release checklist](release-checklist.md) first. overpressure's own release is
 [its docs/releasing.md](https://github.com/overpressure/overpressure/blob/main/docs/releasing.md).
@@ -72,7 +72,7 @@ release in `/usr/share/pico4/version`; a release build's commit carries no `-dir
 6. **The next version.** Right after the release,
    `python scripts/release.py bump next --version-file devices/phoenix/headset.json` writes the next development
    version (after `2026.12.0b0`, `2026.12.0b1.dev0`), by pull request: a preview of `main` then says so, with its
-   commit's time, in the window and in `/usr/share/pico4/version`, and is never taken for the release.
+   commit's time, in the app and in `/usr/share/pico4/version`, and is never taken for the release.
 
 A failed check stops the release before anything is published. Fix it on `main`, then delete the tag
 (`git push origin :refs/tags/2026.12.0b0` and `git tag -d 2026.12.0b0`) and tag the fixed commit. Only a tag that

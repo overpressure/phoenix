@@ -104,8 +104,8 @@ checks the links; a link may not leave this repository, so links to overpressure
 
 ## Commands
 
-From the overpressure checkout's root (the window's Advanced mode, `python -m overpressure gui --advanced`,
-runs the same steps):
+From the overpressure checkout's root, through `uv run` (the app's Advanced mode runs the same steps; the
+installed app's executable is the same command line, `overpressure dev check`):
 
 ```sh
 python -m unittest discover -t . -s devices/phoenix/tests   # host tests, seconds, no hardware
@@ -130,7 +130,7 @@ python -m overpressure dev recovery && python -m overpressure dev install   # bo
 python -m overpressure dev install --on-headset   # the headset builds the system itself (the installer's way)
 python -m overpressure dev installed && python -m overpressure dev check    # reconnect after a reboot; check
 # Back to stock only when the user asks: the installer's restore (python -m overpressure restore, or
-# the window's Restore to stock), or by hand python -m overpressure dev restore, then after PICO OS's setup
+# the app's Restore to stock), or by hand python -m overpressure dev restore, then after PICO OS's setup
 python -m overpressure cycle --restore-only              # verified stock boot and ABL, PICO OS
 ```
 

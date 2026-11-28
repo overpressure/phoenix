@@ -202,7 +202,7 @@ def connected_parts(mesh: Mesh) -> list[Mesh]:
 def centre(mesh: Mesh) -> list[float]:
     """Return the bounding-box centre, independent of vertex duplication at UV or normal seams."""
     low, high = bounds(mesh)
-    return [round((lo + hi) / 2, WELD_DECIMALS) for lo, hi in zip(low, high)]
+    return [round((lo + hi) / 2, WELD_DECIMALS) for lo, hi in zip(low, high, strict=False)]
 
 
 def animated_parts(mesh: Mesh, hand: str) -> dict[str, Mesh]:
@@ -244,7 +244,7 @@ def opening_rim(mesh: Mesh) -> list[tuple[float, float, float]]:
     edges: Counter = Counter()
     faces = {tuple(points[p] for p, _, _ in triangle) for triangle in mesh.triangles}
     for triangle in faces:
-        for a, b in zip(triangle, (*triangle[1:], triangle[0])):
+        for a, b in zip(triangle, (*triangle[1:], triangle[0]), strict=False):
             if a != b:
                 edges[tuple(sorted((a, b)))] += 1
     rim = {point for edge, count in edges.items() if count == 1 for point in edge}
@@ -368,7 +368,7 @@ def validate(meshes: dict[str, Mesh]) -> None:
     """Another firmware may ship other models here: refuse anything that is not this pair."""
     for hand, mesh in meshes.items():
         low, high = bounds(mesh)
-        extents = [hi - lo for lo, hi in zip(low, high)]
+        extents = [hi - lo for lo, hi in zip(low, high, strict=False)]
         if min(extents) < MIN_EXTENT_M or max(extents) > MAX_EXTENT_M:
             msg = f"{hand}: extents {', '.join(f'{e:.3f}' for e in extents)} m, not a controller"
             raise ControllerModelError(msg)
@@ -377,7 +377,7 @@ def validate(meshes: dict[str, Mesh]) -> None:
             raise ControllerModelError(msg)
     (left_low, left_high), (right_low, right_high) = bounds(meshes["left"]), bounds(meshes["right"])
     mirrored = [-right_high[0], right_low[1], right_low[2]], [-right_low[0], right_high[1], right_high[2]]
-    worst = max(abs(a - b) for a, b in zip(left_low + left_high, mirrored[0] + mirrored[1]))
+    worst = max(abs(a - b) for a, b in zip(left_low + left_high, mirrored[0] + mirrored[1], strict=False))
     if worst > MIRROR_TOLERANCE_M:
         msg = f"the left model is not the right one mirrored in x ({worst * 1000:.1f} mm off)"
         raise ControllerModelError(msg)
@@ -483,7 +483,7 @@ def status_mesh(power: Mesh) -> Mesh:
         raise ControllerModelError(msg)
     left, top, right, bottom = (edge / STATUS_PANEL_PX for edge in STATUS_BATTERY_PX)
     uvs = []
-    for x, s in zip(across, along):
+    for x, s in zip(across, along, strict=False):
         fx = (x - min(across)) / (max(across) - min(across))
         fs = (s - min(along)) / (max(along) - min(along))
         uvs.append((left + fx * (right - left), 1.0 - (top + fs * (bottom - top))))

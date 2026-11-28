@@ -30,7 +30,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from overpressure.api.v1 import REPO, android, qualcomm, usbaccess
 from overpressure.api.v1 import backup as backups
@@ -41,6 +41,8 @@ from overpressure.api.v1.qualcomm import edl_devices
 from . import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, USB_MODES, device, localconfig
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from overpressure.api.v1.process import Timing
 
 ROOT = REPO
@@ -620,7 +622,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     settings = localconfig.load()
-    folder = ROOT / "out" / ("cycle-" + dt.datetime.now(dt.timezone.utc).astimezone().strftime("%Y%m%d-%H%M%S"))
+    folder = ROOT / "out" / ("cycle-" + dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S"))
     folder.mkdir(parents=True)
     cycle = Cycle(settings, folder)
     code = 0

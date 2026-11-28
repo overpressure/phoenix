@@ -82,8 +82,8 @@ class LedModelTests(unittest.TestCase):
             with self.subTest(where.builds):
                 result = ledmodel.models(library(where=where))
                 for side in ("left", "right"):
-                    for got, want in zip(result[side], ring(side)):
-                        for g, w in zip(got, want):
+                    for got, want in zip(result[side], ring(side), strict=False):
+                        for g, w in zip(got, want, strict=False):
                             self.assertAlmostEqual(g, w, places=6)
 
     def test_refuses_a_build_whose_addresses_are_not_known(self):
@@ -98,9 +98,9 @@ class LedModelTests(unittest.TestCase):
         lib = library(where=BUILDS[-1])
         result = ledmodel.models(lib)
         normal = ledmodel.normals(lib, result)
-        for got, want in zip(normal["right"], outward()):
+        for got, want in zip(normal["right"], outward(), strict=False):
             self.assertEqual(got, want)
-        for (lx, ly, lz), (rx, ry, rz) in zip(normal["left"], normal["right"]):
+        for (lx, ly, lz), (rx, ry, rz) in zip(normal["left"], normal["right"], strict=False):
             self.assertEqual((lx, ly, lz), (rx, -ry, rz))
         with self.assertRaises(ledmodel.LedModelError):
             ledmodel.normals(library(normals=outward(2.0)), result)  # not unit vectors

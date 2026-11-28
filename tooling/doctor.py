@@ -18,7 +18,7 @@ manifest anyway.
 from __future__ import annotations
 
 import dataclasses
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import REPO, backup, doctor
 from overpressure.api.v1.doctor import HEADSET, MISSING, OK, OPTIONAL, WARNING, Check, Host
@@ -26,6 +26,7 @@ from overpressure.api.v1.doctor import HEADSET, MISSING, OK, OPTIONAL, WARNING, 
 from . import FIRMWARE, GADGET, USB_MODES, device, localconfig
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from .localconfig import Settings

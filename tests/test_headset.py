@@ -1406,7 +1406,7 @@ class DevTests(HeadsetFixture):
             # From the installed system (its session stops), and from stage 1 (pico4-install build).
             installed = dev.build_on_headset(stage1=False)
             first = dev.build_on_headset(stage1=True)
-        for built, (argv, tree) in zip((installed, first), streamed):
+        for built, (argv, tree) in zip((installed, first), streamed, strict=False):
             self.assertEqual(built["path"], f"{devloop.HEADSET_BUILD}/out/pico4-system.img.zst")
             self.assertEqual(tree, b"tree")
             # The headset downloads through this PC: a SOCKS proxy on its loopback.
@@ -1675,7 +1675,6 @@ class SupportFilesTests(unittest.TestCase):
     def test_without_an_identity_record_nothing_is_named(self):
         self.assertEqual(self.masks(None), {})
         self.assertEqual(self.masks('{"serial": "ADB1"}'), {})
-
 
 
 class OwnFolderTests(unittest.TestCase):

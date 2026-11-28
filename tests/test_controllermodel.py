@@ -170,7 +170,7 @@ class AnimationTests(unittest.TestCase):
             )
         mesh.positions.extend(mesh.positions[:8])  # duplicated seam vertices
         pivot = controllermodel.stick_pivot(mesh)
-        for actual, expected in zip(pivot, centre):
+        for actual, expected in zip(pivot, centre, strict=False):
             self.assertAlmostEqual(actual, expected, places=6)
         self.assertLess(pivot[1], min(point[1] for point in mesh.positions))
 
@@ -271,7 +271,7 @@ class ControllerModelTests(unittest.TestCase):
         lines = (out / name / f"{name}_status.obj").read_text().splitlines()
         positions = [tuple(map(float, line.split()[1:])) for line in lines if line.startswith("v ")]
         uvs = [tuple(map(float, line.split()[1:])) for line in lines if line.startswith("vt ")]
-        by_corner = dict(zip(positions, uvs))
+        by_corner = dict(zip(positions, uvs, strict=False))
         left, top, right, bottom = 23 / 256, 172 / 256, 233 / 256, 197 / 256
         for corner, (u, v) in (
             ((-0.005, 0.005, 0.01), (left, 1 - top)),
@@ -310,7 +310,7 @@ class ControllerModelTests(unittest.TestCase):
 
         def led_in_m(aim_point: tuple[float, float, float], hand: str) -> list[float]:
             # The tracker's model frame M: aim = (-m.y, m.x, m.z) - lever.
-            x, y, z = (a + offset for a, offset in zip(aim_point, lever[hand]))
+            x, y, z = (a + offset for a, offset in zip(aim_point, lever[hand], strict=False))
             return [y, -x, z]
 
         # Points on the faces of each box (left box x from -0.02 to 0.04 m, y +-0.04, z +-0.05).

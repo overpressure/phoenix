@@ -25,8 +25,8 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from overpressure.api.v1 import REPO, kernelpin
 from overpressure.api.v1.kernelpin import BUILD_DIFFERS, IN_PACKAGES, Contract, Opener, Release, mismatches, sha256
