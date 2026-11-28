@@ -143,6 +143,8 @@ CONSENT = Ask(
     "This has run on one headset so far. If a step fails, the installer says what state the headset is in "
     "and what to do; keep the cable in until it says so.",
     accept="Erase and continue",
+    consent="I agree that my headset is erased: PICO OS, its apps, games and data are replaced, after a backup to "
+    "this computer.",
 )
 FACTORY_RESET = Ask(
     "factory-reset",
@@ -196,6 +198,7 @@ RESCUE_CONSENT = Ask(
     "Rescue PICO OS?",
     "The rescue writes PICO OS back over whatever is on your headset: its system, apps and data are erased. Its "
     "own partitions (calibration, the modem's) stay as they are.",
+    consent="I agree that whatever is on my headset is erased and PICO OS written back over it.",
 )
 RESCUED = (
     "PICO OS starts its first-time setup; the first start takes a few minutes. Turn on developer mode and USB "
@@ -256,6 +259,8 @@ RESTORE_CONSENT = Ask(
     "games, settings and Wi-Fi. PICO OS comes back from your backup as it came, with a fresh setup.\n\n"
     "Keep the cable in until the installer says so; each step can be started again if it stops.",
     accept="Erase and restore",
+    consent="I agree that the system on my headset and everything on it is erased: my Steam account, games, "
+    "settings and Wi-Fi there.",
 )
 RESTORE_PLUG_IN = Ask(
     "plug-in",
