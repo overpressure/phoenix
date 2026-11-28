@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     from overpressure.api.v1.doctor import Check, Host
     from overpressure.api.v1.headset import Found
-    from overpressure.api.v1.install import Stage
+    from overpressure.api.v1.install import Ask, Stage
 
 #: The PICO 4 on USB, as the host's tools open it (checked on this unit): PICO OS with USB debugging,
 #: the bootloader's fastboot and EDL. Its maintenance system and the installed system are a USB network.
@@ -415,6 +415,21 @@ class Phoenix(Headset):
 
         return Plan(self).stages()
 
+    def questions(self, workflow: str) -> Sequence[Ask]:
+        """Return what WORKFLOW asks before it starts: the connection, the consent, Wi-Fi and the SSH key."""
+        from overpressure.api.v1 import ssh, wifi  # noqa: PLC0415  # only an overpressure with 1.15 calls this
+
+        from . import install  # noqa: PLC0415  # it imports this package's modules: circular otherwise
+
+        found = {
+            INSTALL: (install.PLUG_IN, install.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
+            UPGRADE: (install.UPGRADE_PLUG_IN,),
+            RESTORE: (install.RESTORE_CONSENT, install.RESTORE_PLUG_IN),
+            RESCUE: (install.RESCUE_CONSENT,),
+            CHECK: (install.PUT_DOWN,),
+        }
+        return found.get(workflow, ())
+
     def workflows(self) -> Sequence[Workflow]:
         """Return the installer's workflows: install, upgrade, back to PICO OS, and the check (CHECK_WORKFLOW)."""
         return (
@@ -578,7 +593,7 @@ class Phoenix(Headset):
             if key.startswith(localconfig.Settings.PREFIX) and hasattr(settings, name) and not getattr(settings, name):
                 values[key] = value
         base.update(values)
-        print("Saved in .env: " + ", ".join(sorted(values)))
+        print("Recorded: " + ", ".join(sorted(values)))
 
     def settle_files(self) -> None:
         """Move the backups and private files an earlier release kept in backup/ and assets/ into this headset's own."""

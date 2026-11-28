@@ -19,7 +19,8 @@ from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import doctor, qualcomm, ssh, tools, usbaccess, wifi
 from overpressure.api.v1.doctor import Check
 from overpressure.api.v1.headset import BackupSet
-from overpressure.api.v1.install import Context, Engine, Stage, Stopped, Task
+from overpressure.api.v1.install import Ask, Context, Engine, Stage, Stopped, Task
+from overpressure.api.v1.process import until
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,6 +42,17 @@ PRINTGPT = f"""[INFO]  Serial Number: {EDL}
 
 #: The install's and the upgrade's last check: none where the check is a workflow of its own (#74).
 END_CHECK = [] if tooling.CHECK_WORKFLOW else ["check"]
+
+
+def edl_by_hand(edl: list[int]) -> Callable[..., object]:
+    """Return a context's instruct_until that has the owner put the headset in EDL mode, then waits for it."""
+
+    def instruct(ask: Ask, _what: str, _seconds: float, operation: Callable[[], object]) -> object:
+        if ask.id == "edl":
+            edl[0] = 1
+        return operation()
+
+    return instruct
 
 
 class FakeClock:
@@ -1089,7 +1101,7 @@ class WorkflowTests(unittest.TestCase):
         install_plan = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: edl[0])
         task = next(t for s in install_plan.stages() for t in s.tasks if t.id == "stage-abl")
         self.assertTrue(task.writes)
-        ctx.ask.side_effect = lambda ask: edl.__setitem__(0, 1) if ask.id == "edl" else None
+        ctx.instruct_until.side_effect = edl_by_hand(edl)
         order: list[str] = []
         with (
             mock.patch.object(plan, "AskingDev") as dev,
@@ -1099,7 +1111,7 @@ class WorkflowTests(unittest.TestCase):
             dev.return_value.start_from_fastboot.return_value = False  # PICO OS does not start from it
             task.run(ctx)
             self.assertEqual(ctx.note.call_args.args[0], plan.STOCK_FASTBOOT)
-            self.assertEqual(ctx.ask.call_args.args[0].id, "edl")
+            self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
             self.assertEqual(order, ["stage-abl"])
 
             # From PICO OS, or in EDL already: no ask, the step goes on as before.
@@ -1138,11 +1150,11 @@ class WorkflowTests(unittest.TestCase):
             install_plan.pico_os_running = lambda _ctx: False  # ty: ignore[invalid-assignment]  # the fake
             edl = [0]
             install_plan.edl_count = lambda: edl[0]
-            ctx.ask.side_effect = lambda ask: edl.__setitem__(0, 1) if ask.id == "edl" else None
+            ctx.instruct_until.side_effect = edl_by_hand(edl)
             start = ctx.clock.now
             task.run(ctx)
             self.assertEqual(ctx.note.call_args.args[0], plan.STOCK_FASTBOOT)
-            self.assertEqual(ctx.ask.call_args.args[0].id, "edl")
+            self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
             self.assertGreaterEqual(ctx.clock.now - start, plan.PICO_OS_SECONDS)
 
     def test_a_headset_found_in_edl_gets_its_whole_backup_over_edl_instead_of_the_other_writes(self):
@@ -1201,12 +1213,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(done("bootloader-first"))
             self.assertFalse(done("restore-abl"))
 
-            ctx.ask.side_effect = lambda ask: edl.__setitem__(0, 1) if ask.id == "edl" else None
+            ctx.instruct_until.side_effect = edl_by_hand(edl)
             order: list[str] = []
             ctx.remember.side_effect = lambda choice: order.append(f"remember {choice}")
             with mock.patch.object(restore, "run_step", side_effect=lambda _ctx, key: order.append(key)):
                 tasks["bootloader-first"].run(ctx)
-            self.assertEqual(ctx.ask.call_args.args[0].id, "edl")
+            self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
             self.assertEqual(order, ["restore-abl", f"remember {plan.BOOTLOADER_WRITTEN}"])
             ctx.recall.side_effect = lambda task: {
                 "maintenance": plan.PICO_OS_STUCK,
@@ -1266,9 +1278,10 @@ class WorkflowTests(unittest.TestCase):
         argvs = [c.args[0] for c in ctx.run.call_args_list]
         self.assertEqual([a[-3:] for a in argvs], [["--installed", "--only", p] for p in ("system", "recovery")])
 
-    def test_a_wait_that_runs_out_asks_for_a_replug_and_waits_again(self):
+    def test_a_wait_that_runs_out_shows_how_to_replug_and_waits_again(self):
         clock = FakeClock()
         ctx = mock.Mock(clock=clock)
+        ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
         there_at = 200.0  # after the first wait's 180 s
 
         def probe() -> str:
@@ -1278,14 +1291,15 @@ class WorkflowTests(unittest.TestCase):
             return "SERIAL"
 
         self.assertEqual(plan.replug_until(ctx, "fastboot mode", 180, probe), "SERIAL")
-        self.assertEqual([c.args[0].id for c in ctx.ask.call_args_list], ["replug"])
-        self.assertIn("fastboot mode", ctx.ask.call_args.args[0].text)
-        # Cancel stops the run (the ask raises Stopped); an error waiting does not cure ends it without an ask.
+        self.assertEqual([c.args[0].id for c in ctx.instruct_until.call_args_list], ["replug"])
+        self.assertIn("fastboot mode", ctx.instruct_until.call_args.args[0].text)
+        ctx.ask.assert_not_called()  # nothing to answer: the run goes on once the headset is there
+        # A stop ends the wait; an error waiting does not cure ends it at once.
         clock.now = 0.0
-        ctx.ask.side_effect = Stopped("declined")
+        ctx.instruct_until.side_effect = Stopped("stopped")
         with self.assertRaises(Stopped):
             plan.replug_until(ctx, "fastboot mode", 10, probe)
-        ctx.ask.reset_mock()
+        ctx.instruct_until.reset_mock()
 
         def refused() -> str:
             msg = "no access"
@@ -1293,17 +1307,20 @@ class WorkflowTests(unittest.TestCase):
 
         with self.assertRaises(usbaccess.NoAccessError):
             plan.replug_until(ctx, "fastboot mode", 10, refused)
-        ctx.ask.assert_not_called()
+        ctx.instruct_until.assert_not_called()
 
     def test_the_restore_waits_for_pico_os_s_mcu_check_after_its_setup(self):
-        ctx = mock.Mock(clock=FakeClock())
+        clock = FakeClock()
+        ctx = mock.Mock(clock=clock)
+        ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
         ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
         ctx.output.side_effect = lambda argv, *_a, **_k: (
             "0\n" if "sys.pxr.init.status" in " ".join(argv) else "List of devices attached\nSERIAL\tdevice\n"
         )
         with self.assertRaises(plan.Failed) as failed:
             self.plan.pico_os_setup(ctx)
-        self.assertEqual(ctx.ask.call_args.args[0].id, "pico-os")
+        self.assertEqual(ctx.instruct_until.call_args.args[0].id, "pico-os")
+        ctx.ask.assert_not_called()  # PICO OS's setup is waited out: its end shows on adb
         self.assertIn("timed out waiting for PICO OS's check", str(failed.exception))
         self.assertIn("keep the headset on your head", ctx.note.call_args.args[0].lower())
 
