@@ -366,6 +366,7 @@ class Plan:
         self.stage1_sources: tuple[Path, ...] = (stage1_build.RUNTIME, image.OVERLAY, Path(image.__file__))
         self.steps: dict[str, Step] = {step.key: step for step in headset.steps()}
         self._prepared: bool | None = None  #: this run's answer of prepared(), asked once
+        self._flashed: bool | None = None  #: this run's answer of flashed(), asked once
 
     # -- helpers ------------------------------------------------------------------------------
     def prepared(self, ctx: Context) -> bool:
@@ -381,6 +382,18 @@ class Plan:
             if self._prepared:
                 ctx.log("this computer's maintenance system answers: the headset is prepared already")
         return self._prepared
+
+    def flashed(self, ctx: Context) -> bool:
+        """Tell whether the flash is done: the headset was prepared and recovery holds this run's dev image.
+
+        The image tasks make the images anew when the install starts over, so an earlier maintenance system is
+        flashed again (dev install refuses to go on from it). Asked once, when the flash comes up, after them.
+        """
+        if self._flashed is None:
+            self._flashed = self.prepared(ctx) and AskingDev(ctx, self.work).holds_dev_image() is True
+            if self.prepared(ctx) and not self._flashed:
+                ctx.log("recovery holds an earlier maintenance system: this one is flashed")
+        return self._flashed
 
     def argv(self, ctx: Context, key: str) -> list[str]:
         """Return the window's step @p key as this host runs it: the firmware of .env, built on the headset."""
@@ -1237,7 +1250,7 @@ class Plan:
             AskingDev(ctx, self.work).to_fastboot()
             self.run_step(ctx, "flash")
 
-        return Task("flash", title, run, "about 3 min", self.steps["flash"].writes, done=self.prepared, where=where)
+        return Task("flash", title, run, "about 3 min", self.steps["flash"].writes, done=self.flashed, where=where)
 
     def connect_task(self, where: str) -> Task:
         """Return the task that logs in to the maintenance system the flash started (dev connect), here.
@@ -1248,8 +1261,9 @@ class Plan:
         def run(ctx: Context) -> None:
             AskingDev(ctx, self.work).connect()
 
+        # Skipped only with the flash: a flash in this run restarts the headset, whose new system this logs in to.
         return Task(
-            "maintenance", "Connect to the maintenance system", run, "about 1 min", done=self.prepared, where=where
+            "maintenance", "Connect to the maintenance system", run, "about 1 min", done=self.flashed, where=where
         )
 
     def restore_part(self, part: str) -> Callable[[Context], None]:
