@@ -415,20 +415,29 @@ class Phoenix(Headset):
 
         return Plan(self).stages()
 
-    def questions(self, workflow: str) -> Sequence[Ask]:
-        """Return what WORKFLOW asks before it starts: the connection, the consent, Wi-Fi and the SSH key."""
+    def questions(self, workflow: str, found: Found | None = None) -> Sequence[Ask]:
+        """Return what WORKFLOW asks before it starts: the connection, the consent, Wi-Fi and the SSH key.
+
+        The latest look (@p found) leaves out the connection it shows already: for the install PICO OS answering
+        adb (USB debugging on and allowed), for the upgrade and the restore the headset there in any state the look
+        can read. A consent and the forms are always asked.
+        """
+        from overpressure.api.v1 import headset as headsets  # noqa: PLC0415  # only an overpressure with 1.15 calls this
         from overpressure.api.v1 import ssh, wifi  # noqa: PLC0415  # only an overpressure with 1.15 calls this
 
         from . import install  # noqa: PLC0415  # it imports this package's modules: circular otherwise
 
-        found = {
-            INSTALL: (install.PLUG_IN, install.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
-            UPGRADE: (install.UPGRADE_PLUG_IN,),
-            RESTORE: (install.RESTORE_CONSENT, install.RESTORE_PLUG_IN),
+        state = found.state if found is not None else ""
+        answering = state == headsets.MAKER and bool(found and found.facts)  # adb lists it, its properties read
+        there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
+        asked = {
+            INSTALL: (*(() if answering else (install.PLUG_IN,)), install.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
+            UPGRADE: () if there else (install.UPGRADE_PLUG_IN,),
+            RESTORE: (install.RESTORE_CONSENT, *(() if there else (install.RESTORE_PLUG_IN,))),
             RESCUE: (install.RESCUE_CONSENT,),
             CHECK: (install.PUT_DOWN,),
         }
-        return found.get(workflow, ())
+        return asked.get(workflow, ())
 
     def workflows(self) -> Sequence[Workflow]:
         """Return the installer's workflows: install, upgrade, back to PICO OS, and the check (CHECK_WORKFLOW)."""
