@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Unlicense
 """The PICO 4's installer: four stages from a new computer to the installed system; the upgrade; the way back.
 
-    python -m overpressure install [--json] [--plan] [--restart STAGE]
-    python -m overpressure upgrade|restore [--json] [--plan] [--restart STAGE]
+    overpressure install [--json] [--plan] [--restart STAGE]
+    overpressure upgrade|restore [--json] [--plan] [--restart STAGE]
 
 It strings together what the window's steps and the device and dev commands already do; the
 builds and the dev commands run as the steps' command lines (runner.process), so nothing here
@@ -217,7 +217,7 @@ READY = (
     "Unplug the headset and put it on. Sign in to Steam, pair the controllers and set up your room in the "
     "headset. If you skipped Wi-Fi, join a network in its settings first. The installer can "
     + (
-        "check that everything works (Check the headset; python -m overpressure install --workflow check), "
+        "check that everything works (Check the headset; overpressure install --workflow check), "
         if CHECK_WORKFLOW
         else ""
     )

@@ -11,8 +11,8 @@ itself.
 
 | | |
 | --- | --- |
-| Build | `python -m overpressure build --firmware 5.13.7-global-seko` → `out/pico4-stage1-<firmware>.img` |
-| Into `recovery` | `python -m overpressure dev image`, `dev flash` ([hardware-testing.md](hardware-testing.md)) |
+| Build | `overpressure build --firmware 5.13.7-global-seko` → `out/pico4-stage1-<firmware>.img` |
+| Into `recovery` | `overpressure dev image`, `dev flash` ([hardware-testing.md](hardware-testing.md)) |
 | Connect | `ssh root@172.16.42.1` or <http://172.16.42.1/> |
 | Code | [tooling/image.py](../tooling/image.py) on [overpressure/stage1.py](https://github.com/overpressure/overpressure/blob/main/overpressure/stage1.py) with overpressure's [headset runtime](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md); the PICO 4's overlay [initramfs/](../initramfs/) |
 
@@ -61,7 +61,7 @@ Over the USB-C cable:
 * An original PICO 4 with an unlocked bootloader and the engineering ABL
   ([device-preparation.md](device-preparation.md)). The tools refuse the Pro and Enterprise and the PICO OS
   builds outside their verified list ([device-preparation.md](device-preparation.md#verified-hardware)).
-* `adb`, `fastboot` (`python -m overpressure tools`) and an SSH client on the PC; Python 3.12+ on Windows,
+* `adb`, `fastboot` (`overpressure tools`) and an SSH client on the PC; Python 3.12+ on Windows,
   Linux or macOS. [development.md](development.md) lists what the other builds and the QEMU tests need.
 
 ## Preflight on the unmodified headset
@@ -69,7 +69,7 @@ Over the USB-C cable:
 Optional, before any bootloader work; needs only USB debugging (the bootloader may still be locked):
 
 ```sh
-python -m overpressure hwtest preflight        # the newest rootfs tar in out/, or --rootfs TAR
+overpressure hwtest preflight        # the newest rootfs tar in out/, or --rootfs TAR
 ```
 
 It runs the image's own binaries (BusyBox, the DHCP, telnet and web servers, dropbear and host-key
@@ -82,7 +82,7 @@ nonzero. `--serial` selects a headset when several are attached.
 ## Building
 
 ```sh
-python -m overpressure build --firmware 5.13.7-global-seko
+overpressure build --firmware 5.13.7-global-seko
 ```
 
 Pick the firmware entry that matches the headset (with PICO OS running):
@@ -90,7 +90,7 @@ Pick the firmware entry that matches the headset (with PICO OS running):
 ```sh
 adb shell getprop ro.build.fingerprint   # e.g. Pico/Phoenix_ovs/PICOA8110:10/5.13.8/smartcm.1788408867:user/dev-keys
 adb shell getprop ro.oem.state           # true = "seko" build, empty = "sek" build
-python -m overpressure match --fingerprint "Pico/Phoenix_ovs/..." --oem-state false
+overpressure match --fingerprint "Pico/Phoenix_ovs/..." --oem-state false
 ```
 
 [tooling/firmware.json](../tooling/firmware.json) lists PICO's official full OTAs: 5.13.3 (global), 5.13.7
@@ -140,7 +140,7 @@ The first build downloads about 12 MB of Alpine packages into `cache/`, and noth
 | `pico4-stage1-<firmware>.json` | build record: SHA-256 and size, command line, package versions, stock analysis |
 | `stock-boot-<name>.img` | with `--stock-boot` only: that untouched stock boot image (the backup holds the headset's own) |
 
-`python -m overpressure inspect` (the backup's, or `--stock-boot`) prints the analysis without building and
+`overpressure inspect` (the backup's, or `--stock-boot`) prints the analysis without building and
 writes `out/inspect/<firmware>/analysis.json` and `kernel.config`. With `SOURCE_DATE_EPOCH` set the image is
 byte-reproducible on Windows and Linux; without it only the build time in `build-info` differs. The build
 warns when the image is larger than the stock partition.
@@ -174,12 +174,12 @@ SHA-256).
 
 ## Booting
 
-Stage 1 boots from a partition: `python -m overpressure dev flash` writes the dev image to `recovery` (the
+Stage 1 boots from a partition: `overpressure dev flash` writes the dev image to `recovery` (the
 maintenance stage 1); `hwtest flash-run` and `cycle` write a test image to `boot` and restore it
 ([hardware-testing.md](hardware-testing.md)). The engineering ABL rejects `fastboot boot` (unknown command
 after the transfer, even with persistent normal and critical unlock), so overpressure's RAM boot
 ([tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#ram-boot)) has no target on the PICO 4. `pico4-reboot bootloader` returns to
-fastboot; `python -m overpressure dev restore` returns to PICO OS.
+fastboot; `overpressure dev restore` returns to PICO OS.
 
 ### Writing boot by hand
 
@@ -198,7 +198,7 @@ fastboot flash boot out/stock-boot-5.13.7-global-seko.img
 fastboot reboot
 ```
 
-`python -m overpressure device token CHIP_ID` prints the `oem` command for the SoC ID that `device probe`
+`overpressure device token CHIP_ID` prints the `oem` command for the SoC ID that `device probe`
 records; it is a per-session authorization, not `flashing unlock`, and resets nothing. Flash back the stock
 image that matches the headset's firmware, or the boot image of its EDL backup. Only `boot` is written.
 
@@ -287,7 +287,7 @@ pstore's `pmsg` (survives a warm reboot); services log to `/run/overpressure/svc
 
 ## Kernel command-line options
 
-Add them at build time, e.g. `python -m overpressure build --cmdline-append overpressure.autoreboot=0
+Add them at build time, e.g. `overpressure build --cmdline-append overpressure.autoreboot=0
 overpressure.cpugov=keep`. The runtime's words (USB functions, deadlines, addresses, storage, power, the probe)
 are in [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#kernel-command-line-words). The PICO 4's stage 1 has no ACM in the stock kernel and
 NCM only. The PICO 4's own words:
@@ -399,7 +399,7 @@ Optional; it covers stage 1 only.
 
 ```sh
 # once, in the build container: cache/qemu/Image
-python -m overpressure container run -- bash devices/phoenix/tests/qemu/build-test-kernel.sh
+overpressure container run -- bash devices/phoenix/tests/qemu/build-test-kernel.sh
 devices/phoenix/tests/qemu/run-selftest.sh            # Linux, with qemu-system-aarch64: PASS or FAIL
 ```
 

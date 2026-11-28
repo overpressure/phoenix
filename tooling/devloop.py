@@ -6,31 +6,31 @@ maintenance stage 1 in recovery, and the installed system on Valve's kernel in b
 userdata. Each attempt goes into the maintenance stage 1, installs and runs the acceptance
 runner's stage-2 checks on the installed system; nothing is restored when a task ends. The
 device-side deadlines return the maintenance stage 1 to fastboot, where "dev reboot" picks it
-up. "dev restore", then "python -m overpressure cycle --restore-only", return it to stock.
+up. "dev restore", then "overpressure cycle --restore-only", return it to stock.
 Settings come from .env (devices/phoenix/tooling/localconfig.py); the SSH key, images and check
 results live in out/dev/.
 
-  python -m overpressure dev stage-abl         engineering ABL through EDL, then PICO OS
-  python -m overpressure dev image             in out/dev/: the dev image for recovery (stage 1 on Valve's
+  overpressure dev stage-abl         engineering ABL through EDL, then PICO OS
+  overpressure dev image             in out/dev/: the dev image for recovery (stage 1 on Valve's
                                                kernel) and the runner's boot image (stage 1 on the stock kernel)
-  python -m overpressure dev boot-image        the installed system's boot image, out/kernel/valve-boot.img
-  python -m overpressure dev flash             write the dev image to recovery (fastboot) and start it
-  python -m overpressure dev connect           stage-1 login (the Windows NCM initialization only for a stage 1
+  overpressure dev boot-image        the installed system's boot image, out/kernel/valve-boot.img
+  overpressure dev flash             write the dev image to recovery (fastboot) and start it
+  overpressure dev connect           stage-1 login (the Windows NCM initialization only for a stage 1
                                                on the stock kernel)
-  python -m overpressure dev recovery          into the maintenance stage 1, until dev normal
-  python -m overpressure dev install [SYSTEM]  boot, super and data from it; starts the installed system
+  overpressure dev recovery          into the maintenance stage 1, until dev normal
+  overpressure dev install [SYSTEM]  boot, super and data from it; starts the installed system
                                                (--on-headset: the headset builds the system image itself;
                                                --packages DIR: with its changed recipes from that checkout)
-  python -m overpressure dev normal            from the maintenance stage 1 into the installed system
-  python -m overpressure dev installed         connect to the running installed system
-  python -m overpressure dev check             the acceptance checks on the installed system
-  python -m overpressure dev release-check     the automated part of docs/release-checklist.md
-  python -m overpressure dev support-bundle    logs for a bug report, identifiers masked
-  python -m overpressure dev ssh COMMAND...    run a command on the headset
-  python -m overpressure dev reboot            what misc and boot select, also from fastboot
-  python -m overpressure dev edl               into EDL mode from PICO OS, stage 1 or the installed system
-  python -m overpressure dev restore           leave development mode: PICO OS from the backup
-  python -m overpressure dev restore-partition PARTITION   one partition from the backup
+  overpressure dev normal            from the maintenance stage 1 into the installed system
+  overpressure dev installed         connect to the running installed system
+  overpressure dev check             the acceptance checks on the installed system
+  overpressure dev release-check     the automated part of docs/release-checklist.md
+  overpressure dev support-bundle    logs for a bug report, identifiers masked
+  overpressure dev ssh COMMAND...    run a command on the headset
+  overpressure dev reboot            what misc and boot select, also from fastboot
+  overpressure dev edl               into EDL mode from PICO OS, stage 1 or the installed system
+  overpressure dev restore           leave development mode: PICO OS from the backup
+  overpressure dev restore-partition PARTITION   one partition from the backup
 """
 
 from __future__ import annotations
@@ -417,7 +417,7 @@ class Dev(Headset):
         """Build the dev image for recovery (and boot) in out/dev."""
         source = ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
         if not source.exists():
-            msg = f"missing {source}: run python -m overpressure build --firmware {self.s.firmware}"
+            msg = f"missing {source}: run overpressure build --firmware {self.s.firmware}"
             raise ValueError(msg)
         key = self.work / "id_ed25519"
         if not key.exists():
@@ -456,7 +456,7 @@ class Dev(Headset):
         # driver. The stock kernel stays in dev-boot.img for the acceptance runner.
         kernel = self.work.parent / "kernel"
         if not (kernel / "Image.gz").exists():
-            msg = f"missing {kernel / 'Image.gz'}: run python -m overpressure kernel fetch"
+            msg = f"missing {kernel / 'Image.gz'}: run overpressure kernel fetch"
             raise ValueError(msg)
         base = self.work / "dev-recovery-stock-kernel.img"
         base.write_bytes(recovery)
@@ -675,7 +675,7 @@ class Dev(Headset):
         """Write the dev image to recovery, where it starts as the maintenance stage 1."""
         image = self.work / "dev-recovery.img"
         if not image.exists():
-            msg = "run python -m overpressure dev image first"
+            msg = "run overpressure dev image first"
             raise ValueError(msg)
         self.s.require("adb_serial", "fastboot_serial")
         self.flash_boot(image, "recovery")
@@ -963,7 +963,7 @@ class Dev(Headset):
         The installed system builds when it runs and its data stays (its fan runs there); otherwise
         the maintenance stage 1 builds after formatting (install), and this returns None.
         """
-        needed = [(boot, "python -m overpressure dev boot-image")]
+        needed = [(boot, "overpressure dev boot-image")]
         if not on_headset:
             needed.append((system, "scripts/build-system-image.sh"))
         for path, hint in needed:
@@ -1030,7 +1030,7 @@ class Dev(Headset):
             print("the installed system runs: into the maintenance system to repeat the install", flush=True)
             self.recovery()
         if self.connect() != "recovery":
-            msg = "install runs from the maintenance stage 1 in recovery (python -m overpressure dev recovery)"
+            msg = "install runs from the maintenance stage 1 in recovery (overpressure dev recovery)"
             raise RuntimeError(msg)
         device.check_panel(self.ssh("cat /proc/cmdline", 10))
         self.check_battery()
@@ -1501,14 +1501,14 @@ def unanswered(*, linux: bool | None = None) -> str:
         "be restarted into fastboot. Check that it is on and plugged in, then try again."
     )
     if sys.platform == "linux" if linux is None else linux:
-        text += " python -m overpressure doctor names what this computer lacks for the headset's USB link."
+        text += " overpressure doctor names what this computer lacks for the headset's USB link."
     return text
 
 
 def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915  # one branch per command word
     """Run the development loop's command line."""
     ap = argparse.ArgumentParser(
-        prog="python -m overpressure dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog="overpressure dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = ap.add_subparsers(dest="command", required=True)
     for name in (

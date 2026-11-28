@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Unlicense
 """Build the PICO 4's stage-1 image: the maintenance environment, and the base of its test images.
 
-    python -m overpressure inspect --firmware 5.13.7-global-seko  # analyse the backup's stock boot image
-    python -m overpressure build   --firmware 5.13.7-global-seko  # -> out/pico4-stage1-5.13.7-global-seko.img
-    python -m overpressure build   --stock-boot my-boot.img        # from another boot.img, an OTA zip or its URL
+    overpressure inspect --firmware 5.13.7-global-seko  # analyse the backup's stock boot image
+    overpressure build   --firmware 5.13.7-global-seko  # -> out/pico4-stage1-5.13.7-global-seko.img
+    overpressure build   --stock-boot my-boot.img        # from another boot.img, an OTA zip or its URL
 
 The stock boot image is the headset's own: the boot partition in its EDL backup (PICO4_BACKUP in .env,
 or --backup DIR), checked against the backup's manifest; --firmware names that build (firmware.json's
@@ -258,9 +258,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         json.dump(summary, f, indent=2)
     log(f">> wrote {paths['image']} ({len(image) / 1e6:.1f} MB)")
     log(f"   sha256 {summary['image_sha256']}")
-    log(
-        "   on the headset: python -m overpressure dev image, then dev flash (devices/phoenix/docs/hardware-testing.md)"
-    )
+    log("   on the headset: overpressure dev image, then dev flash (devices/phoenix/docs/hardware-testing.md)")
     return 0
 
 
@@ -290,7 +288,7 @@ def cmd_match(args: argparse.Namespace) -> int:
 def main(argv: list[str]) -> int:
     """Run the image commands: match, inspect and build."""
     ap = argparse.ArgumentParser(
-        prog="python -m overpressure", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog="overpressure", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("match", help="find the firmware.json entry for a headset")

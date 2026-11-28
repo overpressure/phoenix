@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Unlicense
 """Valve's kernel for the PICO 4: the release of overpressure/linux this repository pins.
 
-    python -m overpressure --device phoenix kernel [fetch]       the pinned release's files into out/kernel
-    python -m overpressure --device phoenix kernel build [WORK]  the pinned commit built here instead, checked
-    python -m overpressure --device phoenix kernel check DIR     DIR's files against the pin
-    python -m overpressure --device phoenix kernel contracts     the names and paths the kernel and this
+    overpressure --device phoenix kernel [fetch]       the pinned release's files into out/kernel
+    overpressure --device phoenix kernel build [WORK]  the pinned commit built here instead, checked
+    overpressure --device phoenix kernel check DIR     DIR's files against the pin
+    overpressure --device phoenix kernel contracts     the names and paths the kernel and this
                                                                  repository share, against the pinned commit
 
 The kernel's source is overpressure/linux (phoenix/7.2 and its layers); kernel/release.json pins one
@@ -233,9 +233,7 @@ def check(
 
 def main(argv: list[str] | None = None) -> int:
     """Run the kernel command line."""
-    ap = argparse.ArgumentParser(
-        prog="python -m overpressure --device phoenix kernel", description=__doc__.split("\n\n")[0]
-    )
+    ap = argparse.ArgumentParser(prog="overpressure --device phoenix kernel", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="action")
     sub.add_parser("fetch", help="the pinned release's files into out/kernel (the default)")
     built = sub.add_parser("build", help="the pinned commit built here, its device tree, config and version checked")

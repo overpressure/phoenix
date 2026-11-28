@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | how the PICO 4's part is laid out, built and tested, and the fastest way from a change to the headset |
-| Build | the userspace and system image in the build container (`python -m overpressure container run -- ...`); PICO OS's files come from the headset's backup at the install |
+| Build | the userspace and system image in the build container (`overpressure container run -- ...`); PICO OS's files come from the headset's backup at the install |
 | Test | `python -m unittest` on the host; the installed system (`dev install`, `dev check`) is the integration test |
 | Code | this repository, in `devices/phoenix/` of an overpressure checkout ([layout](#repository-layout)); the generic package `overpressure/` ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md)) |
 
@@ -22,7 +22,7 @@ git clone https://github.com/overpressure/phoenix devices/phoenix   # never repl
 ```text
 headset.json      codename, name, version, the overpressure headset interface (api); commit and date in a release
 env.example       its keys in overpressure's .env (PICO4_), added to a new .env
-tooling/          the PICO 4's host tooling (Python): python -m overpressure COMMAND
+tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
   __init__.py       HEADSET: its commands, the window's steps and the installer's workflows
   install.py        the installer's three workflows: install, upgrade, restore to stock
   image.py          stage-1 boot image (build, inspect, match) on overpressure/stage1.py
@@ -68,8 +68,8 @@ engineering ABL), `assets/` (GPU firmware, sensor data), `cache/` (downloads), `
 
 ## Build host
 
-`python -m overpressure doctor` (*Check dependencies* in the app's Advanced mode) checks this computer and says how to fix
-what is missing; `python -m overpressure tools` fetches adb, fastboot and edl-ng
+`overpressure doctor` (*Check dependencies* in the app's Advanced mode) checks this computer and says how to fix
+what is missing; `overpressure tools` fetches adb, fastboot and edl-ng
 ([tooling/doctor.py](../tooling/doctor.py), [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#dependencies)).
 
 | Task | Needs |
@@ -113,7 +113,7 @@ as folders, from the same backup and with no download:
 ```sh
 # Any system, no root and no Linux: every asset out of the backup (default: the one .env names)
 # into assets/*-5.13.7
-python -m overpressure assets [--backup DIR] [--assets DIR] [KIND...]
+overpressure assets [--backup DIR] [--assets DIR] [KIND...]
 ```
 
 `assets` ([tooling/assets.py](../tooling/assets.py)) reads the backup's `super` (its `system` and `vendor`
@@ -157,7 +157,7 @@ user's backup remains the way back to stock and the reference of the write check
 ```sh
 # In the build container, as root (the window's "Userspace archive" step and make userspace do the
 # same with these defaults):
-python -m overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
     /var/tmp/pico4-userspace-build out/userspace
 ```
 
@@ -223,7 +223,7 @@ Valve publishes meanwhile is checked weekly in CI on GitHub's ARM64 runner
 Mondays, or by hand), and on any computer with the build container:
 
 ```sh
-python -m overpressure container run -- bash devices/phoenix/scripts/upgrade-check.sh \
+overpressure container run -- bash devices/phoenix/scripts/upgrade-check.sh \
     /var/tmp/pico4-upgrade-check out/upgrade-check
 ```
 
@@ -243,17 +243,17 @@ builds fails nothing: whether the session runs on it is the headset's check befo
 | Host tests: protocols, validators, the installer, runner, cycle and dev loop against fakes | `python -m unittest discover -t . -s devices/phoenix/tests` (`python -m unittest`: with the generic tests) | seconds |
 | Formatting, lint and types (CI runs them; `make lint` runs them here and in every headset in `devices/`) | `uv run ruff format --check devices/phoenix`, `uv run ruff check devices/phoenix`, `uv run ty check devices/phoenix` | seconds |
 | The host tests and every shell test above | `make test` (on Linux) | seconds |
-| The same on any host, in the build container, as root | `python -m overpressure container run -- make test` (`make container-test`) | as `make test`, once the image is built |
+| The same on any host, in the build container, as root | `overpressure container run -- make test` (`make container-test`) | as `make test`, once the image is built |
 | C tests of this repository's own sources (CI runs them) | `bash devices/phoenix/scripts/c-tests.sh` (a C compiler) | seconds |
-| Shellcheck over every tracked shell script, down to warnings (CI runs it) | `python -m overpressure container run -- python3 scripts/run-shellcheck.py --repo devices/phoenix` | seconds |
+| Shellcheck over every tracked shell script, down to warnings (CI runs it) | `overpressure container run -- python3 scripts/run-shellcheck.py --repo devices/phoenix` | seconds |
 | Links, private data (CI runs them) | `python scripts/check-docs.py --repo devices/phoenix`, `python scripts/check-private.py --repo devices/phoenix --history` | seconds |
-| On the headset: the integration test | `python -m overpressure dev install` and `dev check`, on the installed system | minutes; [hardware-testing.md](hardware-testing.md) |
+| On the headset: the integration test | `overpressure dev install` and `dev check`, on the installed system | minutes; [hardware-testing.md](hardware-testing.md) |
 | Optional: stage 1 on a QEMU test kernel (from `tests/qemu/build-test-kernel.sh`) | `devices/phoenix/tests/qemu/run-selftest.sh` (`make qemu-stage1`) | about 3 min |
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs overpressure's checks of a headset repository
 ([headset-ci.yml](https://github.com/overpressure/overpressure/blob/main/.github/workflows/headset-ci.yml)), with the
 pinned kernel release and its contracts: it also loads the headset as overpressure's own CI does
-(`python -m overpressure devices`), parses the PowerShell scripts on Windows and checks the workflows with a
+(`overpressure devices`), parses the PowerShell scripts on Windows and checks the workflows with a
 pinned actionlint. Its job `ci` is the one required check: it passes when every check passed, or was
 skipped because the same tree passed before against the same tree of overpressure's `main`.
 
@@ -272,11 +272,11 @@ both on Valve's kernel ([hardware-testing.md](hardware-testing.md#development-mo
    released there, `userspace/packages.json` pins the new tag.
 2. The system image: the window's *System image for super*, or `build-system-image.sh` in the build container
    ([install.md](install.md#install-and-update)).
-3. `python -m overpressure dev recovery` (it stays until `dev normal`), then `python -m overpressure dev install`,
+3. `overpressure dev recovery` (it stays until `dev normal`), then `overpressure dev install`,
    which starts the installed system.
-4. `python -m overpressure dev check`; `dev installed` reconnects after a reboot.
+4. `overpressure dev check`; `dev installed` reconnects after a reboot.
 
-A changed stage-1 image is built with `python -m overpressure build` and written with `dev image` and
+A changed stage-1 image is built with `overpressure build` and written with `dev image` and
 `dev flash`; the installed system's boot image holds no stage 1. A new kernel goes through `dev boot-image`,
 `dev recovery` and `dev install --boot PATH` ([install.md](install.md#install-and-update)). A task ends in
 development mode; returning to stock is a separate step, for when PICO OS is needed
@@ -308,7 +308,7 @@ drains while tethered, and when it charges at less than 200 mA below 95 % (`powe
 - From Git Bash, set `MSYS_NO_PATHCONV=1`; otherwise `/abs/paths` in arguments and environment values become
   `C:/Program Files/Git/...`.
 - Run project PowerShell scripts with `pwsh` (7); Windows PowerShell 5.1 aborts on native stderr.
-- `python -m overpressure tools` fetches `adb` and `fastboot` into `cache/tools`; `PICO4_PLATFORM_TOOLS` can name
+- `overpressure tools` fetches `adb` and `fastboot` into `cache/tools`; `PICO4_PLATFORM_TOOLS` can name
   an Android SDK's own (`%LOCALAPPDATA%\Android\Sdk\platform-tools`) instead.
 - Line endings: `.gitattributes` checks out `userspace/`, `initramfs/`, scripts and sources with LF; PKGBUILD
   checksums depend on it. Python on Windows writes CRLF unless told `newline="\n"`.

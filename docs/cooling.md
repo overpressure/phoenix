@@ -278,7 +278,7 @@ image: the `auto` profile reads the serial number from persist at start and keep
 
 ## Run
 
-As root on the headset (`python -m overpressure dev ssh COMMAND...` in the development loop):
+As root on the headset (`overpressure dev ssh COMMAND...` in the development loop):
 
 ```sh
 pico4-fan status                     # duty, RPM, version and fan info from the MCU; the daemon's state

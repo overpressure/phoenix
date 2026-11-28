@@ -238,7 +238,7 @@ As root in the build container ([docs/tool.md](https://github.com/overpressure/o
 archive* step and `make userspace` run the same with the defaults:
 
 ```sh
-python -m overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
     /var/tmp/pico4-userspace-build out/userspace
 ```
 
@@ -309,12 +309,12 @@ so its archive differs from a clean build's in them.
 The archive becomes the read-only system image in `super`, with data in `userdata` ([install.md](install.md)):
 
 ```sh
-python -m overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
-python -m overpressure dev recovery
-python -m overpressure dev install
-python -m overpressure dev check
-python -m overpressure dev installed    # reconnects after a reboot
+overpressure dev recovery
+overpressure dev install
+overpressure dev check
+overpressure dev installed    # reconnects after a reboot
 ```
 
 [`pico4-userspace-check`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-checks/pico4-userspace-check) `[--wait SECONDS] [--no-vulkan]` prints
@@ -333,7 +333,7 @@ JSON, exit status 0 when it passed. It waits up to 180 s for the boot to settle,
 - the fan service ([cooling.md](cooling.md#checks)).
 
 `devices.phoenix.tooling.userspace.validate_check` validates the JSON on the host. After a failure the device-side
-deadlines return the maintenance stage 1 to fastboot, and `python -m overpressure dev reboot` starts it again
+deadlines return the maintenance stage 1 to fastboot, and `overpressure dev reboot` starts it again
 ([hardware-testing.md](hardware-testing.md#development-mode)). `hwtest flash-run` and `cycle` verify stage 1 and the
 way back on the stock kernel ([hardware-testing.md](hardware-testing.md)).
 

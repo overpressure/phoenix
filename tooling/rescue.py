@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Unlicense
 """PICO OS back on a headset without a backup, from PICO's own public downloads, over EDL.
 
-    python -m overpressure rescue look [--work DIR]      # read-only: which PICO 4 and which PICO OS build
-    python -m overpressure rescue prepare [--work DIR]   # that build's package, its images, a new super's layout
-    python -m overpressure rescue write [--work DIR] [--execute]   # each write read back; a preview without it
-    python -m overpressure rescue pin [BUILD...] [--small]          # firmware.json's pins from PICO's packages
+    overpressure rescue look [--work DIR]      # read-only: which PICO 4 and which PICO OS build
+    overpressure rescue prepare [--work DIR]   # that build's package, its images, a new super's layout
+    overpressure rescue write [--work DIR] [--execute]   # each write read back; a preview without it
+    overpressure rescue pin [BUILD...] [--small]          # firmware.json's pins from PICO's packages
 
 The boot ROM's EDL mode always answers, and PICO's public PICO Neo 3 package has the loader. What our install
 never writes tells the headset's build: its boot chain (XBL and its configuration, TrustZone, AOP, the hypervisor)
@@ -267,7 +267,7 @@ def prepare(found: Mapping, work: Path, catalog: Mapping[str, Mapping], log: Cal
     if missing:
         msg = (
             f"PICO OS {build}'s package is not pinned in firmware.json ({len(missing)} members, such as {missing[0]}): "
-            f"python -m overpressure rescue pin {build}. Nothing was written."
+            f"overpressure rescue pin {build}. Nothing was written."
         )
         raise RescueError(msg)
     group, maximum, dynamic = lp.op_list(op_list)
@@ -422,7 +422,7 @@ def write_pins(path: Path, build: str, found: Mapping[str, Pin]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the rescue's look, prepare or write."""
-    ap = argparse.ArgumentParser(prog="python -m overpressure rescue", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="overpressure rescue", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=("look", "prepare", "write", "pin"))
     ap.add_argument("builds", nargs="*", metavar="BUILD", help="pin: firmware.json's builds (default: all)")
     ap.add_argument("--work", type=Path, default=WORK, help="the rescue's folder (default out/rescue)")

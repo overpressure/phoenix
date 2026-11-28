@@ -820,7 +820,7 @@ class PlanTests(unittest.TestCase):
                 doctor.BUILDS,
                 doctor.MISSING,
                 "not pulled",
-                "python -m overpressure container pull",
+                "overpressure container pull",
             ),
             Check("git config", "build", doctor.WARNING, "none", "git config"),
             # Every stage 1 the installer starts runs on Valve's kernel: no NCM initialization, no UsbDk.

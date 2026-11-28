@@ -733,12 +733,12 @@ the recorded head accelerometer (`--head-up`, or `--estimate-head-up` from a sti
 ## Build
 
 PICO OS's files are the headset's own: the install takes them from its backup and writes them to the data
-partition (`python -m overpressure stock-files`, [install.md](install.md#pico-oss-files)); the DSP images come
+partition (`overpressure stock-files`, [install.md](install.md#pico-oss-files)); the DSP images come
 from its `modem` partition at boot. The same extraction, as folders, from the backup
 ([development.md](development.md#stock-firmware)):
 
 ```sh
-python -m overpressure assets sensor-data stock-slam [--backup DIR]
+overpressure assets sensor-data stock-slam [--backup DIR]
 ```
 
 | `sensor-data` output | Content (source partition) |
@@ -792,7 +792,7 @@ unless both streams deliver half the expected samples, the DSP configured at lea
 requested rate, the measured rate is within 5% of it, no timestamp goes backwards, |g| is within
 0.5 m/s² of 9.81 and each mean angular rate component is below 0.05 rad/s.
 
-`python -m overpressure dev check` ([hardware-testing.md](hardware-testing.md)) records the sensor
+`overpressure dev check` ([hardware-testing.md](hardware-testing.md)) records the sensor
 units and `pico4-imu list accel gyro`, requires `pico4-imu stream --rate 500 --seconds 10 --check`,
 and continues with Valve's session ([session.md](session.md#acceptance)).
 

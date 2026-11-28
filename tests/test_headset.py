@@ -1052,7 +1052,7 @@ class DevTests(HeadsetFixture):
         self.assertEqual(self.calls, [])
 
     def test_on_linux_the_error_points_to_the_doctor(self):
-        self.assertIn("python -m overpressure doctor", devloop.unanswered(linux=True))
+        self.assertIn("overpressure doctor", devloop.unanswered(linux=True))
         self.assertNotIn("doctor", devloop.unanswered(linux=False))
 
     def test_a_headset_in_fastboot_that_udev_grants_late_is_waited_for_not_restarted(self):

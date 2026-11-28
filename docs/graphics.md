@@ -35,7 +35,7 @@ at the first open of the GPU's node. The project distributes no vendor files.
 
 ## Run the test
 
-In [development mode](hardware-testing.md#development-mode) `python -m overpressure dev check` runs it
+In [development mode](hardware-testing.md#development-mode) `overpressure dev check` runs it
 in stage 2, from `pico4-userspace-check` with the system's Turnip ICD selected (`VK_DRIVER_FILES`).
 `pico4-vulkan-test` requires the Turnip driver and an integrated GPU, renders a full-screen triangle into
 a 256 x 256 image with four colour quadrants, copies it back and verifies all 65,536 pixels. It is no

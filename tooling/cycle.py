@@ -1,19 +1,19 @@
 # SPDX-License-Identifier: Unlicense
 """Unattended acceptance cycle that ends on stock boot and stock ABL (docs/hardware-testing.md).
 
-  python -m overpressure cycle [--skip-stage] [--keep-abl | --restore-only | --restore-all]
+  overpressure cycle [--skip-stage] [--keep-abl | --restore-only | --restore-all]
 
-1. Engineering ABL: ADB to EDL, write and read back (python -m overpressure device stage), EDL
+1. Engineering ABL: ADB to EDL, write and read back (overpressure device stage), EDL
    reset, PICO OS. --skip-stage when it is already staged (after the dev loop). The cycle needs a
    headset unlocked before: on a locked one the engineering ABL does not start PICO OS.
-2. python -m overpressure hwtest flash-run with the stage-1 image for PICO4_FIRMWARE. The
+2. overpressure hwtest flash-run with the stage-1 image for PICO4_FIRMWARE. The
    runner restores stock boot itself; if it could not, the device deadline returns the headset
    to fastboot and the runner's recorded commands flash the pinned stock image.
 3. ADB to EDL: read boot back and compare it with the backup, then restore stock ABL
-   (python -m overpressure device restore-abl, read back). --keep-abl stops before this.
+   (overpressure device restore-abl, read back). --keep-abl stops before this.
 4. EDL reset; PICO OS must finish booting.
 
---restore-only does steps 3 and 4 (after "python -m overpressure dev restore"). --restore-all writes the whole
+--restore-only does steps 3 and 4 (after "overpressure dev restore"). --restore-all writes the whole
 backup back over EDL instead (device restore-all) for a headset in EDL mode that no bootloader starts, then
 resets it into PICO OS's first setup. The cycle stops
 at the first failure and says where the headset is. Evidence goes to out/cycle-<time>/.
@@ -460,7 +460,7 @@ class Cycle(Headset):
     def stage_unlocked(self) -> None:
         """Stage the engineering ABL; the cycle goes on in PICO OS, so a locked headset stops it."""
         if not self.stage_abl():
-            msg = "the cycle needs a headset unlocked before (python -m overpressure device unlock first)"
+            msg = "the cycle needs a headset unlocked before (overpressure device unlock first)"
             raise RuntimeError(msg)
 
     def flash_run(self) -> int:
@@ -468,7 +468,7 @@ class Cycle(Headset):
         print(">> hardware acceptance (flash-run)", flush=True)
         image = ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
         if not image.exists():
-            msg = f"missing {image}: run python -m overpressure build --firmware {self.s.firmware}"
+            msg = f"missing {image}: run overpressure build --firmware {self.s.firmware}"
             raise ValueError(msg)
         argv = [
             sys.executable,
@@ -611,7 +611,7 @@ class Cycle(Headset):
 def main(argv: list[str] | None = None) -> int:
     """Run the acceptance cycle; it stops at the first failure and says where the headset is."""
     ap = argparse.ArgumentParser(
-        prog="python -m overpressure cycle", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog="overpressure cycle", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--skip-stage", action="store_true", help="the engineering ABL is already staged")
     mode = ap.add_mutually_exclusive_group()

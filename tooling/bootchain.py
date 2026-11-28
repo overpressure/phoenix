@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 """Each PICO OS build's boot chain against the verified build's, from PICO's public full OTAs.
 
-    python -m overpressure bootchain [--reference NAME] [NAME...]
+    overpressure bootchain [--reference NAME] [NAME...]
 
 The installed system runs PICO OS's files of the headset's own firmware (from its backup and its
 partitions) and its own persist. What also stays the headset's own PICO OS version is what runs
@@ -177,7 +177,7 @@ def read_members(url: str, log: Callable[[str], None] = print) -> dict[str, byte
 def main(argv: list[str] | None = None) -> int:
     """Run the comparison and print a table: one row per build, one column per member."""
     builds = ota.load_catalog(CATALOG)
-    ap = argparse.ArgumentParser(prog="python -m overpressure bootchain", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="overpressure bootchain", description=__doc__.split("\n\n")[0])
     ap.add_argument("builds", nargs="*", metavar="NAME", help="firmware.json entries (default: all)")
     ap.add_argument("--reference", default=FIRMWARE, help=f"the build to compare with (default {FIRMWARE})")
     args = ap.parse_args(argv)

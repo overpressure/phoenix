@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
-| Install, upgrade, back to stock | `python -m overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
+| Install, upgrade, back to stock | `overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
 | Code | [`tooling/install.py`](../tooling/install.py), [`tooling/devloop.py`](../tooling/devloop.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 
@@ -81,7 +81,7 @@ its DSPs, video codec and wireless chip. The image holds none of them, only link
   and sends it to the maintenance stage 1 after the keys
   (`pico4-install stock`), which checks the archive's size and hash and every file, and replaces the old copy
   only when the new one is complete; a headset that holds the same manifest is skipped (`stock-hash`).
-  `python -m overpressure stock-files OUTPUT` writes the archive alone (`--assets DIR` from assets folders).
+  `overpressure stock-files OUTPUT` writes the archive alone (`--assets DIR` from assets folders).
 - **At boot.** preinit mounts the three partitions read-only (vfat, ext4 without journal replay), sets the
   kernel's firmware path and binds the copy's tracker root (`system`, `vendor`) and the `dsp` partition's
   process shells into `/usr/lib/pico4-stock-slam`, read-only, so that it looks the same to every process.
@@ -221,7 +221,7 @@ IMU samples that do not move forward, and restarts the camera capture.
 
 ## Boot images
 
-`python -m overpressure dev image` writes two images from the stage-1 image to `out/dev/` (private: the recovery
+`overpressure dev image` writes two images from the stage-1 image to `out/dev/` (private: the recovery
 image carries stock recovery's overlay and vbmeta, from the headset's own `recovery` partition in its EDL backup,
 checked against the backup's manifest):
 
@@ -333,7 +333,7 @@ without `-y`; whatever the PC did not send is downloaded through its connection 
 
 Once the PICO 4 is chosen, the window asks what to do: *Install*, *Upgrade* or *Restore to stock*
 ([below](#the-upgrade-and-the-way-back)); its start page also exports and imports the backup
-([below](#the-backup-as-one-file)). On the command line these are `python -m overpressure install`, `upgrade`
+([below](#the-backup-as-one-file)). On the command line these are `overpressure install`, `upgrade`
 and `restore` ([`tooling/install.py`](../tooling/install.py): `Plan.stages`, `upgrade_stages`,
 `restore_stages`; the engine: [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#the-installer); the owner's steps:
 [README](../README.md#install)).
@@ -409,7 +409,7 @@ from PICO's bootloader is covered by host tests.
 keeping the data; it is offered only when `out/dev/installed.json` exists. *Check the headset* runs the acceptance
 runner's stage-2 checks on the installed system, one task each, so the window's list ticks them off one by one; it
 changes nothing, needs `out/dev/installed.json` too, and the install's and the upgrade's finished pages offer it
-(`python -m overpressure install --workflow check` on the command line). A failed check ends it there; the system
+(`overpressure install --workflow check` on the command line). A failed check ends it there; the system
 stays installed. It needs overpressure's interface 1.3 (`Workflow.changes`: a run starts afresh and leaves the
 install's record); with an older overpressure the install and the upgrade check at their end instead. *Restore to stock* brings back PICO OS and its
 bootloader; it needs a backup on this computer, made by the install or imported. A finished workflow forgets
@@ -451,7 +451,7 @@ headset that is not on the bus from one that is but which adb or fastboot does n
 
 From a running system the way into fastboot is a restart over SSH. The installer first waits up to 60 s for the
 headset to answer there; one that does not is not restarted, and the task stops with what to check (on Linux
-also `python -m overpressure doctor`). A headset already in fastboot that fastboot does not list, while the USB
+also `overpressure doctor`). A headset already in fastboot that fastboot does not list, while the USB
 bus holds it and this user may not open it yet, is waited for while udev grants it; one it never grants stops the
 task with the udev fix, as a "no permissions" listing does, instead of asking for a replug.
 
@@ -465,7 +465,7 @@ overpressure's [`usblink`](https://github.com/overpressure/overpressure/blob/mai
 PICO 4's gadget (`GADGET` in [`tooling/__init__.py`](../tooling/__init__.py)), finds the headset's interface in
 `/sys/class/net` by the gadget's IDs and product, reads its addresses (`ip -j`) and the profile on it (`nmcli`). A
 wait for the headset's own system that runs out with such a link asks for its fix instead of a replug, `dev connect` and `dev installed` name it in their error,
-and `python -m overpressure doctor` checks it while the headset is plugged in. The fix is a profile for the headset's
+and `overpressure doctor` checks it while the headset is plugged in. The fix is a profile for the headset's
 interface alone, matched by its MAC (the headset's serial gives it), which takes the lease and leaves the PC's own
 routes and DNS alone; overpressure changes nothing on the PC itself, it names the commands:
 
@@ -479,7 +479,7 @@ unplugged.
 
 ### The backup as one file
 
-`python -m overpressure backup export FILE` (*Export backup…*) writes one checked file
+`overpressure backup export FILE` (*Export backup…*) writes one checked file
 ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#the-installer)): the EDL backup `PICO4_BACKUP` names, the identity, this
 computer's SSH key for the maintenance stage 1 (`out/dev/id_ed25519`, the only key the dev image in `recovery`
 trusts), `out/dev/installed.json` once the system is installed, and the headset's serials. The partition images
@@ -494,17 +494,17 @@ reaches the headset's maintenance system.
 ```sh
 # Valve's kernel: the pinned release of overpressure/linux into out/kernel, checked by hash (the window's
 # "Valve's kernel" step); kernel build builds the same commit here instead
-python -m overpressure --device phoenix kernel fetch
-python -m overpressure dev image              # stage 1 on that kernel, for recovery
-python -m overpressure dev boot-image         # out/kernel/valve-boot.img
-python -m overpressure dev flash              # a new dev image: the maintenance stage 1; starts it
-python -m overpressure dev recovery           # or, with the dev image in recovery already: into it
-python -m overpressure dev install --on-headset   # the headset builds the system; boot, super, userdata (if new)
+overpressure --device phoenix kernel fetch
+overpressure dev image              # stage 1 on that kernel, for recovery
+overpressure dev boot-image         # out/kernel/valve-boot.img
+overpressure dev flash              # a new dev image: the maintenance stage 1; starts it
+overpressure dev recovery           # or, with the dev image in recovery already: into it
+overpressure dev install --on-headset   # the headset builds the system; boot, super, userdata (if new)
 # Or a system image built here, in the build container, then dev install without --on-headset:
-python -m overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
-python -m overpressure dev check              # the acceptance checks, on the installed system (both controllers on)
-python -m overpressure dev installed          # after a later reboot: connect to it again
+overpressure dev check              # the acceptance checks, on the installed system (both controllers on)
+overpressure dev installed          # after a later reboot: connect to it again
 ```
 
 `dev install` writes through [`pico4-install`](../initramfs/usr/bin/pico4-install) in the maintenance stage 1,
@@ -541,14 +541,14 @@ normal boot), no keys and no firmware. A new boot image alone goes through `dev 
 
 | Command | Purpose |
 | --- | --- |
-| `python -m overpressure dev recovery` | into the maintenance stage 1 (through fastboot), which stays until `dev normal` |
-| `python -m overpressure dev normal` | from maintenance into the installed system |
-| `python -m overpressure dev installed` | connect to the running installed system (after a reboot) |
-| `python -m overpressure dev restore-partition misc\|recovery\|boot` | one partition back from the backup through fastboot (sparse, size- and hash-checked) |
+| `overpressure dev recovery` | into the maintenance stage 1 (through fastboot), which stays until `dev normal` |
+| `overpressure dev normal` | from maintenance into the installed system |
+| `overpressure dev installed` | connect to the running installed system (after a reboot) |
+| `overpressure dev restore-partition misc\|recovery\|boot` | one partition back from the backup through fastboot (sparse, size- and hash-checked) |
 
 ## Back to stock
 
-`python -m overpressure dev restore` knows from `out/dev/installed.json` (written by `dev install`) that the
+`overpressure dev restore` knows from `out/dev/installed.json` (written by `dev install`) that the
 system is installed, or from `--installed` where another computer installed it (the installer's restore passes
 it unless PICO OS runs). From the maintenance stage 1 it writes the backup's `super` and `boot` (checked against
 the manifest, read back), wipes the start of `userdata` and `metadata` (both `formattable` in PICO OS's fstab,
@@ -574,7 +574,7 @@ it. This follows from the order and the boot rules; it was not tried with a pull
 
 ### The whole backup over EDL
 
-`python -m overpressure cycle --restore-all` writes every partition of the backup back over EDL, LUN by LUN in the
+`overpressure cycle --restore-all` writes every partition of the backup back over EDL, LUN by LUN in the
 backup's order (LUN 0 last), the boot chain (`xbl`, `abl`, ...) and both GPTs too; for a headset that is the one EDL
 device and that no bootloader starts any more. It runs `device restore-all --execute --confirm-device
 PICO4_ADB_SERIAL --edl-serial PICO4_EDL_SERIAL` as the first session after EDL was entered by hand, then resets the
@@ -597,7 +597,7 @@ the headset on the cable may start in PICO OS's charger mode; holding the power 
 
 ### Without a backup: the rescue
 
-*Rescue PICO OS* (`install --workflow rescue`; by hand `python -m overpressure rescue look`, `prepare`, `write
+*Rescue PICO OS* (`install --workflow rescue`; by hand `overpressure rescue look`, `prepare`, `write
 --execute`, [`tooling/rescue.py`](../tooling/rescue.py)) brings PICO OS back to a headset whose owner has no backup,
 from PICO's own full package, over EDL mode. The look offers it for a headset in EDL mode when this computer has no
 backup of it (with one, *Restore to stock*).
@@ -614,7 +614,7 @@ backup of it (with one, *Restore to stock*).
    `recovery.img`, `dtbo.img`, both `vbmeta`s and the dynamic partitions rebuilt from their block images. Every
    member must match its pin in `firmware.json` (its size and SHA-256, under each build's `rescue`) before anything
    is rebuilt: what goes on the headset is what the pins name, whatever the download served. A build without pins
-   is refused before its download. `python -m overpressure rescue pin [BUILD...]` makes the pins from PICO's packages
+   is refused before its download. `overpressure rescue pin [BUILD...]` makes the pins from PICO's packages
    (`--small` leaves out the dynamic partitions' block images, gigabytes each); hashes are not PICO's files, so they
    are published. The same build goes back, so the system fits the firmware it starts on. `super` is laid out anew from the package's
    `dynamic_partitions_op_list` (`lp.build`): one group, each partition one read-only extent on the disk's 512 KiB

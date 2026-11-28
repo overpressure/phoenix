@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4's checks for python -m overpressure doctor.
+"""The PICO 4's checks for overpressure doctor.
 
 They cover its settings and private files, the tools that talk to it and, on Windows, the NCM
 initialization that only a stage 1 on the stock kernel needs (the acceptance runner's): Valve's kernel
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 EDL = "EDL (development mode, way back)"
 FIRMWARE_VERSION = FIRMWARE.split("-")[0]
-BACKUP_FIX = "python -m overpressure device backup (docs/device-preparation.md)"
+BACKUP_FIX = "overpressure device backup (docs/device-preparation.md)"
 #: What the Windows NCM initialization is needed for: the acceptance runner's stage 1 on the stock kernel alone.
 STOCK_KERNEL_LINK = "the USB link of a stage 1 on the stock kernel on Windows (acceptance runner)"
 
@@ -53,7 +53,7 @@ def settings_checks(host: Host, settings: Settings | None = None, root: Path = R
                 HEADSET,
                 MISSING,
                 str(exc)[:120],
-                "python -m overpressure device probe (docs/device-preparation.md)",
+                "overpressure device probe (docs/device-preparation.md)",
             )
         )
     checks.append(backup_check(s.path("backup")))

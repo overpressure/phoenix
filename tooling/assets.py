@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 """The PICO 4's assets: every file the system takes from PICO OS, out of the headset's own backup.
 
-    python -m overpressure assets [--backup DIR] [--assets DIR] [KIND...]
+    overpressure assets [--backup DIR] [--assets DIR] [KIND...]
 
 Each KIND (all by default) from the headset's EDL backup (default: the one .env names) into
 ASSETS/KIND-VERSION (VERSION: the backup's firmware number, 5.13.7), each into a fresh folder
@@ -437,7 +437,7 @@ def from_backup(backup: Path, assets: Path, kinds: tuple[str, ...] = tuple(KINDS
 
 def main(argv: list[str] | None = None) -> int:
     """Run the assets command line."""
-    ap = argparse.ArgumentParser(prog="python -m overpressure assets", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="overpressure assets", description=__doc__.split("\n\n")[0])
     ap.add_argument("kinds", nargs="*", metavar="KIND", help=f"of {', '.join(KINDS)} (default: all)")
     ap.add_argument("--backup", type=Path, help="the headset's EDL backup (default: the one .env names)")
     ap.add_argument("--assets", type=Path, default=REPO / "assets", help="where the KIND-VERSION folders go")

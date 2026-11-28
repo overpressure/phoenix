@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 """The PICO 4's downloads, on this computer before the install writes the headset (docs/install.md#downloads-first).
 
-    python -m overpressure --device phoenix dev prefetch    into cache/headset/phoenix, each file checked
+    overpressure --device phoenix dev prefetch    into cache/headset/phoenix, each file checked
 
 overpressure's prefetch does the downloading and checking: overpressure/packages at the pinned commit
 (userspace/packages.json), its release's packages, Holo's rootfs for the build host with the build host's python
