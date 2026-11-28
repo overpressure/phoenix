@@ -20,6 +20,8 @@ from unittest.mock import patch
 
 from devices.phoenix.tooling import HEADSET, cycle, device, devloop, localconfig
 from overpressure.api.v1 import REPO, progress, qualcomm
+from overpressure.api.v1 import headset as headsets
+from overpressure.api.v1.headset import Found
 from overpressure.api.v1.localconfig import parse
 
 if TYPE_CHECKING:
@@ -1697,6 +1699,34 @@ class OwnFolderTests(unittest.TestCase):
             settings = localconfig.load(environ={})
             self.assertEqual(settings.path("backup"), root / "backup/phoenix/stock")
             self.assertEqual(HEADSET.backup_set().folder, root / "backup/phoenix/stock")
+
+
+class QuestionTests(unittest.TestCase):
+    """What the PICO 4 asks before a workflow starts, and what its look shows done already."""
+
+    @staticmethod
+    def ids(workflow: str, found: Found | None = None) -> list[str]:
+        return [ask.id for ask in HEADSET.questions(workflow, found)]
+
+    def test_without_a_look_everything_is_asked(self):
+        self.assertEqual(self.ids("install"), ["plug-in", "consent", "wifi", "ssh-key"])
+        self.assertEqual(self.ids("upgrade"), ["plug-in"])
+        self.assertEqual(self.ids("restore"), ["consent", "plug-in"])
+
+    def test_pico_os_answering_adb_needs_no_connecting(self):
+        answering = Found(headsets.MAKER, "PICO OS", "5.13.8", (("Model", "PICO 4"),), ("install",))
+        self.assertEqual(self.ids("install", answering), ["consent", "wifi", "ssh-key"])
+        # Listed but its prompt not allowed yet: the connection step says how.
+        unallowed = Found(headsets.MAKER, "PICO OS", note="Allow USB debugging")
+        self.assertEqual(self.ids("install", unallowed)[0], "plug-in")
+        self.assertEqual(self.ids("install", Found(headsets.ABSENT))[0], "plug-in")
+
+    def test_a_connected_headset_needs_no_connecting_for_the_upgrade_or_the_restore(self):
+        installed = Found(headsets.OVERPRESSURE, "overpressure", "2026.11.0", workflows=("upgrade",))
+        self.assertEqual(self.ids("upgrade", installed), [])
+        self.assertEqual(self.ids("restore", Found(headsets.BOOTLOADER, "Bootloader")), ["consent"])
+        self.assertEqual(self.ids("restore", Found(headsets.UNKNOWN)), ["consent", "plug-in"])
+        self.assertEqual(self.ids("check", installed), ["put-down"])  # where it lies is no connection
 
 
 if __name__ == "__main__":
