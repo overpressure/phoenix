@@ -49,7 +49,7 @@ from overpressure.api.v1 import REPO, android, doctor, install, qualcomm, runner
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import stage1 as stage1_build
 from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Stage, Task
-from overpressure.api.v1.process import until
+from overpressure.api.v1.process import Final, until
 
 from . import (
     ADB_MODE,
@@ -153,7 +153,7 @@ FACTORY_RESET = Ask(
     "short power press selects: select the factory reset, confirm it, then Reboot system now. Plug the "
     "headset in again and set PICO OS up wearing it, without letting it fall asleep: its first start may update "
     "the headset's lens and fan controller. Then turn on developer mode and USB debugging again and accept the "
-    "prompt.",
+    "prompt: the installer goes on by itself once it sees the headset.",
 )
 #: Where the installer keeps the owner's public key; .env names it, and every install and upgrade enrolls it.
 OWNER_KEY = "owner-key.pub"
@@ -186,7 +186,8 @@ EDL_BY_HAND = Ask(
     "action",
     "Put the headset into EDL mode",
     "Choose Power off in the menu on the headset (the volume buttons move, the power button chooses). Unplug the "
-    "USB cable, then hold both volume buttons and plug the cable back in. The lenses stay dark. Then press Done.",
+    "USB cable, then hold both volume buttons and plug the cable back in. The lenses stay dark: the installer "
+    "goes on by itself once it sees the headset in EDL mode.",
 )
 #: The rescue's consent and its end (Plan.rescue_stages).
 RESCUE_CONSENT = Ask(
@@ -269,8 +270,11 @@ PICO_OS_SETUP = Ask(
     "PICO OS has started with a fresh setup on the headset. Keep the cable in and go through the setup wearing "
     "the headset, without letting it fall asleep: this first start may update the headset's lens and fan "
     "controller. Then turn on developer mode and USB debugging again (Settings, General, About: tap the software "
-    "version seven times; then Developer, USB debugging) and accept the USB debugging prompt.",
+    "version seven times; then Developer, USB debugging) and accept the USB debugging prompt: the installer goes "
+    "on by itself once it sees the headset.",
 )
+#: How long the owner has for PICO OS's setup or its factory reset before the run gives up waiting.
+SETUP_SECONDS = 1800
 #: How long the headset's build and install take: the first one downloads about 2.2 GB and builds for about
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 15 min"
@@ -600,9 +604,14 @@ class Plan:
         return outputs[key]
 
     # -- 3. the headset over USB ------------------------------------------------------------------
-    def find(self, ctx: Context, ask: Ask = PLUG_IN) -> None:
-        """Ask the owner to plug in (@p ask); wait for exactly one adb device and write its serial to .env."""
-        ctx.ask(ask)
+    def find(self, ctx: Context, ask: Ask = PLUG_IN, *, instruct: bool = False) -> None:  # noqa: C901  # one wait, what it tells
+        """Ask the owner to plug in (@p ask); wait for exactly one adb device and record its serial.
+
+        With @p instruct the ask is an instruction the run waits out by itself (a reset, PICO OS's setup): the
+        headset answering adb is its end, within SETUP_SECONDS.
+        """
+        if not instruct:
+            ctx.ask(ask)
         adb = ctx.settings(Settings).tool("adb")
         told: set[str] = set()
         denial = usbaccess.Denial(ctx.clock)
@@ -630,7 +639,10 @@ class Plan:
             raise RuntimeError(problem)
 
         try:
-            serial = until("the headset on USB", PLUG_IN_SECONDS, one, ctx.clock)
+            if instruct:
+                serial = ctx.instruct_until(ask, "the headset on USB", SETUP_SECONDS, one)
+            else:
+                serial = until("the headset on USB", PLUG_IN_SECONDS, one, ctx.clock)
         except usbaccess.NoAccessError as exc:
             raise Failed(str(exc), NOTHING_CHANGED + " " + AGAIN) from exc
         except RuntimeError as exc:
@@ -995,10 +1007,9 @@ class Plan:
         """Ask for the one data-loss consent of the run."""
         ctx.ask(CONSENT)
 
-    @staticmethod
-    def reset(ctx: Context) -> None:
-        """Ask the owner for PICO OS's factory reset."""
-        ctx.ask(FACTORY_RESET)
+    def reset(self, ctx: Context) -> None:
+        """Have the owner reset PICO OS and set it up again; wait until it answers adb with USB debugging."""
+        self.find(ctx, FACTORY_RESET, instruct=True)
 
     # -- 5. the install ------------------------------------------------------------------------
     @staticmethod
@@ -1010,7 +1021,7 @@ class Plan:
         """Ask for the owner's own SSH public key: a file .env names, which the install writes to authorized_keys."""
         settings = ctx.settings(Settings)
         if settings.ssh_public_key:
-            ctx.note(f"Your SSH key comes from {settings.path('ssh_public_key')} ({KEY('ssh_public_key')} in .env).")
+            ctx.note(f"Your SSH key comes from {settings.path('ssh_public_key')} (Settings).")
             return
         line = ssh.ask_public_key(ctx)
         if not line:
@@ -1123,14 +1134,18 @@ class Plan:
         """Have the owner put the headset into EDL mode, unless it is the one EDL device already; wait for it."""
         if self.edl_count() == 1:
             return
-        ctx.ask(EDL_BY_HAND)
 
         def in_edl() -> None:
             if self.edl_count() != 1:
                 msg = "the headset is not the one device in EDL mode"
                 raise RuntimeError(msg)
 
-        replug_until(ctx, "EDL mode", EDL_SECONDS, in_edl)
+        try:
+            ctx.instruct_until(EDL_BY_HAND, "EDL mode", EDL_SECONDS, in_edl)
+        except Final:
+            raise
+        except RuntimeError:
+            replug_until(ctx, "EDL mode", EDL_SECONDS, in_edl)
 
     def stage_abl(self, ctx: Context) -> None:
         """Write the engineering bootloader (dev stage-abl); from the stock bootloader in fastboot, through PICO OS.
@@ -1366,7 +1381,7 @@ class Plan:
 
     def pico_os_setup(self, ctx: Context) -> None:
         """Wait for PICO OS's setup and USB debugging, then for its check of the MCU (its first start may update it)."""
-        self.find(ctx, PICO_OS_SETUP)
+        self.find(ctx, PICO_OS_SETUP, instruct=True)
         self.mcu_settled(ctx, ctx.settings(Settings))
 
     @staticmethod
