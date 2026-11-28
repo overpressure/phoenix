@@ -365,8 +365,23 @@ class Plan:
         #: What the maintenance system image is built from: overpressure's runtime, the overlay and the recipe.
         self.stage1_sources: tuple[Path, ...] = (stage1_build.RUNTIME, image.OVERLAY, Path(image.__file__))
         self.steps: dict[str, Step] = {step.key: step for step in headset.steps()}
+        self._prepared: bool | None = None  #: this run's answer of prepared(), asked once
 
     # -- helpers ------------------------------------------------------------------------------
+    def prepared(self, ctx: Context) -> bool:
+        """Tell whether the headset was prepared before this run: this computer's maintenance system answers on it.
+
+        It was found, checked, backed up, unlocked and given that maintenance system then, by this computer: a run
+        whose progress is gone (a new release of this tooling starts over) goes on with the install instead of
+        waiting for PICO OS, which may be gone. Asked once per run: without the maintenance system it takes up to
+        10 s, and what this run flashes is checked by its own tasks.
+        """
+        if self._prepared is None:
+            self._prepared = AskingDev(ctx, self.work).maintenance_running() is True
+            if self._prepared:
+                ctx.log("this computer's maintenance system answers: the headset is prepared already")
+        return self._prepared
+
     def argv(self, ctx: Context, key: str) -> list[str]:
         """Return the window's step @p key as this host runs it: the firmware of .env, built on the headset."""
         step = self.steps[key]
@@ -1222,7 +1237,7 @@ class Plan:
             AskingDev(ctx, self.work).to_fastboot()
             self.run_step(ctx, "flash")
 
-        return Task("flash", title, run, "about 3 min", self.steps["flash"].writes, where=where)
+        return Task("flash", title, run, "about 3 min", self.steps["flash"].writes, done=self.prepared, where=where)
 
     def connect_task(self, where: str) -> Task:
         """Return the task that logs in to the maintenance system the flash started (dev connect), here.
@@ -1233,7 +1248,9 @@ class Plan:
         def run(ctx: Context) -> None:
             AskingDev(ctx, self.work).connect()
 
-        return Task("maintenance", "Connect to the maintenance system", run, "about 1 min", where=where)
+        return Task(
+            "maintenance", "Connect to the maintenance system", run, "about 1 min", done=self.prepared, where=where
+        )
 
     def restore_part(self, part: str) -> Callable[[Context], None]:
         """Return the task that writes the restore's @p part from the backup (dev restore --only PART)."""
@@ -1474,7 +1491,7 @@ class Plan:
                 "consent",
                 "Your consent",
                 self.consent,
-                done=lambda ctx: self.consented(ctx, ("backup", *prepare_writes)),
+                done=lambda ctx: self.prepared(ctx) or self.consented(ctx, ("backup", *prepare_writes)),
                 where=UNCHANGED,
             ),
             Task(
@@ -1482,7 +1499,7 @@ class Plan:
                 "Back up the headset",
                 self.backup,
                 "about 5 min",
-                done=self.backup_there,
+                done=lambda ctx: self.prepared(ctx) or self.backup_there(ctx),
                 where="Your headset may be in EDL mode (its lenses stay dark); nothing was written to it. Keep "
                 "the cable in and start the installer again: it goes on from there. To return to PICO OS "
                 "instead, hold the power button for about 10 s.",
@@ -1493,6 +1510,7 @@ class Plan:
                 self.stage_abl,
                 "about 5 min",
                 writes=True,
+                done=self.prepared,
                 where="Your headset may be in EDL mode with the engineering bootloader not or only partly "
                 "written, or in its bootloader (fastboot). Keep the cable in and start the installer again; if it "
                 "fails again, get help: your backup holds the stock bootloader.",
@@ -1503,13 +1521,21 @@ class Plan:
                 self.unlock,
                 "about 2 min",
                 writes=True,
+                done=self.prepared,
                 where="Your headset is in its bootloader (fastboot) or in PICO OS. Keep the cable in and start "
                 "the installer again: the unlock can be repeated.",
             ),
         ]
         if self.factory_reset:
             prepare.append(
-                Task("reset", "Reset PICO OS", self.reset, "about 10 min", where=NOTHING_CHANGED + " " + AGAIN)
+                Task(
+                    "reset",
+                    "Reset PICO OS",
+                    self.reset,
+                    "about 10 min",
+                    done=self.prepared,
+                    where=NOTHING_CHANGED + " " + AGAIN,
+                )
             )
         maintenance_where = (
             "Your headset is in its bootloader (fastboot) or starting the maintenance system. Keep the cable "
@@ -1552,18 +1578,26 @@ class Plan:
                 "connect",
                 "Connect your headset",
                 "Turn on developer mode and USB debugging, then plug the headset in. The installer finds it and "
-                "checks that the install has run on a headset like it. Nothing is written to it.",
+                "checks that the install has run on a headset like it. Nothing is written to it. A headset this "
+                "computer prepared already, in its maintenance system, goes on with the install.",
                 (
-                    Task("find", "Find the headset", self.find, "a few seconds", where=UNCHANGED),
+                    Task("find", "Find the headset", self.find, "a few seconds", done=self.prepared, where=UNCHANGED),
                     Task(
                         "identity",
                         "Check the headset and its firmware",
                         self.identity,
                         "a few seconds",
-                        done=self.identity_known,
+                        done=lambda ctx: self.prepared(ctx) or self.identity_known(ctx),
                         where=UNCHANGED,
                     ),
-                    Task("panel", "Check the display panel", self.panel, "a few seconds", where=UNCHANGED),
+                    Task(
+                        "panel",
+                        "Check the display panel",
+                        self.panel,
+                        "a few seconds",
+                        done=self.prepared,
+                        where=UNCHANGED,
+                    ),
                 ),
             ),
             Stage(

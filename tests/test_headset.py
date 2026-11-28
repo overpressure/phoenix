@@ -1734,6 +1734,14 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(self.ids("install", unallowed)[0], "plug-in")
         self.assertEqual(self.ids("install", Found(headsets.ABSENT))[0], "plug-in")
 
+    def test_an_install_that_goes_on_in_the_maintenance_system_needs_no_connecting(self):
+        maintenance = Found(
+            headsets.OVERPRESSURE, "overpressure", "", (("Running", "Maintenance system"),), ("install",)
+        )
+        self.assertEqual(self.ids("install", maintenance), ["consent", "wifi", "ssh-key"])
+        # Its system answers, but not to this computer's key: nothing read, the connection step stays.
+        self.assertEqual(self.ids("install", Found(headsets.OVERPRESSURE, "overpressure"))[0], "plug-in")
+
     def test_a_connected_headset_needs_no_connecting_for_the_upgrade_or_the_restore(self):
         installed = Found(headsets.OVERPRESSURE, "overpressure", "2026.11.0", workflows=("upgrade",))
         self.assertEqual(self.ids("upgrade", installed), [])
