@@ -882,14 +882,14 @@ def newest_rootfs(out: Path = REPO / "out") -> Path:
     """Return the newest stage-1 root file system tar the image build wrote."""
     tars = sorted(out.glob("pico4-stage1-*-rootfs.tar"), key=lambda p: p.stat().st_mtime)
     if not tars:
-        msg = "no rootfs tar in out/: run python -m overpressure build first"
+        msg = "no rootfs tar in out/: run overpressure build first"
         raise SystemExit(msg)
     return tars[-1]
 
 
 def main(argv: list[str] | None = None) -> int:  # noqa: C901  # every option checked before the headset is touched
     """Run the acceptance runner's command line: preflight or flash-run."""
-    ap = argparse.ArgumentParser(prog="python -m overpressure hwtest", description=__doc__)
+    ap = argparse.ArgumentParser(prog="overpressure hwtest", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     for name in ("preflight", "flash-run"):
         p = sub.add_parser(name)

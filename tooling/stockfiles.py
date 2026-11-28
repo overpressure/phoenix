@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 """PICO OS's files on the headset itself, not in the system image (docs/install.md#pico-oss-files).
 
-    python -m overpressure stock-files [--backup DIR] [--assets DIR] OUTPUT.tar.gz
+    overpressure stock-files [--backup DIR] [--assets DIR] OUTPUT.tar.gz
 
 The system needs about 85 MB of PICO OS's files that the install overwrites: its system and
 vendor partitions live in super. They are taken from the headset's own EDL backup (the same
@@ -106,7 +106,7 @@ def _copy(source: Path, target: Path, path: str, files: dict[str, Path]) -> None
     elif source.is_file():
         files[path] = source
     else:
-        msg = f"{source} is missing (python -m overpressure assets)"
+        msg = f"{source} is missing (overpressure assets)"
         raise AssetError(msg)
 
 
@@ -188,7 +188,7 @@ def from_assets(root: Path, version: str, output: Path, *, log: Log = print) -> 
     folders = {kind: root / f"{kind}-{version}" for kind in _kinds()}
     for kind, folder in folders.items():
         if not assets.current(folder, kind):
-            msg = f"no current {folder} (python -m overpressure assets {kind})"
+            msg = f"no current {folder} (overpressure assets {kind})"
             raise AssetError(msg)
     return _write(folders, version, output, log)
 
@@ -205,7 +205,7 @@ def _write(folders: dict[str, Path], version: str, output: Path, log: Log) -> di
 
 def main(argv: list[str] | None = None) -> int:
     """Run the stock-files command line."""
-    ap = argparse.ArgumentParser(prog="python -m overpressure stock-files", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="overpressure stock-files", description=__doc__.split("\n\n")[0])
     ap.add_argument("output", type=Path, help="the archive to write (.tar.gz)")
     ap.add_argument("--backup", type=Path, help="the headset's EDL backup (default: the one .env names)")
     ap.add_argument("--assets", type=Path, help="take the assets/KIND-VERSION folders here instead of the backup")

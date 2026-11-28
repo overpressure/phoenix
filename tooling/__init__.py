@@ -116,7 +116,7 @@ class Phoenix(Headset):
     )
 
     def commands(self) -> dict[str, Command]:
-        """Return the command words of python -m overpressure and their modules."""
+        """Return the command words of overpressure and their modules."""
         return {
             "build": Command(
                 "image", "build the stage-1 boot image from the headset's backup (or another boot.img)", keep=True

@@ -57,7 +57,7 @@ def unlock_token(number: int) -> str:
 
 #: The PICO OS builds the install accepts (docs/device-preparation.md#other-pico-os-builds), as (version,
 #: region, ro.oem.state, "true" for seko and "" for sek): the one the whole path has run on, and the ones that
-#: run the same code before the kernel by `python -m overpressure bootchain` (the boot chain re-signed, the
+#: run the same code before the kernel by `overpressure bootchain` (the boot chain re-signed, the
 #: board overlay the same). A sek build is its seko twin built again with another AVB key and ro.oem.state
 #: empty, which only picks PICO's update track; the install keeps the headset's own vbmeta and writes its
 #: recovery with the headset's own stock recovery's vbmeta, so the key does not matter. Everything of PICO
@@ -105,7 +105,7 @@ def check_firmware(version: str, oem_state: str, region: str = "global") -> str:
     if region != "global":
         why = "China builds run another XBL and AOP than the verified build"
     else:
-        why = "this build has not been compared with the verified one (python -m overpressure bootchain)"
+        why = "this build has not been compared with the verified one (overpressure bootchain)"
     accepted = ", ".join(sorted({v for v, _r, _s in VERIFIED_FIRMWARES | SAME_CODE_FIRMWARES}))
     msg = (
         f"PICO OS {version} ({region}, ro.oem.state {oem_state}) is not supported: {why}. Supported: the global "
@@ -273,7 +273,7 @@ def confirm(args: argparse.Namespace, identity: dict) -> None:
 def default_tools(args: argparse.Namespace) -> None:
     """Fill an --adb or --fastboot not given with the settings' tool, as the installer runs it.
 
-    That is .env's platform-tools, else the fetched ones (python -m overpressure tools), else PATH.
+    That is .env's platform-tools, else the fetched ones (overpressure tools), else PATH.
     """
     for tool in ("adb", "fastboot"):
         if hasattr(args, tool) and getattr(args, tool) is None:
@@ -301,7 +301,7 @@ def dispatch(args: argparse.Namespace) -> None:  # noqa: C901, PLR0911, PLR0912,
             **{key: run([*base, "getprop", prop]) for key, prop in MODEL_PROPERTIES.items()},
         }
         save_new(args.output, identity)
-        print(f"Saved {args.output}; use 'python -m overpressure match' with fingerprint and oem_state")
+        print(f"Saved {args.output}; use 'overpressure match' with fingerprint and oem_state")
         return
     if args.command == "check-unlocked":
         serial = android.select_device(args.fastboot, args.serial, run)
@@ -487,7 +487,7 @@ def unlock_step(fastboot: str, serial: str, command: list[str]) -> None:
 
 def parser() -> argparse.ArgumentParser:
     """Return the device command line's parser."""
-    ap = argparse.ArgumentParser(prog="python -m overpressure device", description=__doc__)
+    ap = argparse.ArgumentParser(prog="overpressure device", description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
     token = sub.add_parser("token", help="derive an OEM command offline; execute nothing")
     token.add_argument("chip_id")

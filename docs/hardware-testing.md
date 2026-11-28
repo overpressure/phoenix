@@ -1,6 +1,6 @@
 # Hardware testing
 
-**TL;DR.** Three commands (`python -m overpressure ...`) test a prepared headset
+**TL;DR.** Three commands (`overpressure ...`) test a prepared headset
 ([device-preparation.md](device-preparation.md)). `dev` is the everyday route: the headset stays in
 [development mode](#development-mode), each attempt installs a system image and runs the stage-2 checks. `cycle`
 is the way back to stock, not a step of every task.
@@ -13,7 +13,7 @@ is the way back to stock, not a step of every task.
 | `cycle` | [tooling/cycle.py](../tooling/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
 
 Every command that touches the headset first shows the disclaimer and asks y or n; `--accept-disclaimer`
-(`python -m overpressure --accept-disclaimer dev ...`) or `OVERPRESSURE_ACCEPT_DISCLAIMER=1` accepts it for
+(`overpressure --accept-disclaimer dev ...`) or `OVERPRESSURE_ACCEPT_DISCLAIMER=1` accepts it for
 unattended runs. Every ADB and fastboot action names the headset's serial and every wait is bounded. Linux
 writes the headset's storage only through `pico4-install` and the installed system's data partition;
 device-side deadlines return the headset to fastboot when the host stops answering.
@@ -28,13 +28,13 @@ so every acceptance boot writes `boot` and restores it.
   backup, unlocked bootloader, engineering ABL, Firehose loader. `hwtest`, `cycle` and `dev stage-abl`
   start from PICO OS with USB debugging authorized, `dev flash` from PICO OS or development mode, the other
   `dev` commands from development mode. `adb reboot edl` works from PICO OS, `dev edl` from our systems, and EDL needs no buttons.
-- **Host**: Python 3.12+ (the app's, or `uv run` in a checkout), `adb`, `fastboot` and edl-ng (`python -m overpressure tools` fetches them), OpenSSH
+- **Host**: Python 3.12+ (the app's, or `uv run` in a checkout), `adb`, `fastboot` and edl-ng (`overpressure tools` fetches them), OpenSSH
   (`ssh`, `ssh-keygen`), a USB network driver for the NCM link and a route to 172.16.42.1; on Windows, for a
   stage 1 on the stock kernel (`hwtest flash-run`, `cycle`), the
   [NCM initialization](#windows-ncm-initialization). The tools install no drivers and change no host network
   settings.
 - **Images** ([development.md](development.md)): `out/pico4-stage1-<firmware>.img` from
-  `python -m overpressure build --firmware <firmware>` (the entry `python -m overpressure match` finds); for
+  `overpressure build --firmware <firmware>` (the entry `overpressure match` finds); for
   the installed system, the images in [install.md](install.md#install-and-update).
 - **One run at a time** against one headset.
 
@@ -72,21 +72,21 @@ until `dev normal`. Nothing is restored when a task ends. Enter it once, from PI
 [install.md](install.md#install-and-update) built:
 
 ```sh
-python -m overpressure dev stage-abl        # engineering ABL through EDL
-python -m overpressure dev image
-python -m overpressure dev flash            # dev image into recovery; the maintenance stage 1 starts
-python -m overpressure dev install          # boot, super, userdata; the installed system starts
+overpressure dev stage-abl        # engineering ABL through EDL
+overpressure dev image
+overpressure dev flash            # dev image into recovery; the maintenance stage 1 starts
+overpressure dev install          # boot, super, userdata; the installed system starts
 ```
 
 Then iterate:
 
 ```sh
-python -m overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
-python -m overpressure dev recovery         # into the maintenance stage 1
-python -m overpressure dev install          # writes what changed; the installed system starts
-python -m overpressure dev check            # the runner's stage-2 checks
-python -m overpressure dev installed        # after a later reboot: connect again
+overpressure dev recovery         # into the maintenance stage 1
+overpressure dev install          # writes what changed; the installed system starts
+overpressure dev check            # the runner's stage-2 checks
+overpressure dev installed        # after a later reboot: connect again
 ```
 
 - The session runs only on Valve's kernel, so `dev check` runs on the installed system.
@@ -100,24 +100,24 @@ python -m overpressure dev installed        # after a later reboot: connect agai
 ### Back to stock
 
 Only when PICO OS is needed, or to verify the way back (for example before a release). The installer's
-restore workflow (`python -m overpressure restore`, [install.md](install.md#back-to-stock)) runs the same:
+restore workflow (`overpressure restore`, [install.md](install.md#back-to-stock)) runs the same:
 
 ```sh
-python -m overpressure dev restore          # PICO OS's system, boot and recovery from the backup; the ABL stays engineering
-python -m overpressure cycle --restore-only # EDL readback of boot, stock ABL, PICO OS
+overpressure dev restore          # PICO OS's system, boot and recovery from the backup; the ABL stays engineering
+overpressure cycle --restore-only # EDL readback of boot, stock ABL, PICO OS
 ```
 
-`python -m overpressure cycle --skip-stage` after `dev restore` also verifies stage 1 and ends on stock.
+`overpressure cycle --skip-stage` after `dev restore` also verifies stage 1 and ends on stock.
 
 ## Acceptance runner
 
-`python -m overpressure hwtest preflight|flash-run`. A pass establishes a Linux shell on the stock kernel with
+`overpressure hwtest preflight|flash-run`. A pass establishes a Linux shell on the stock kernel with
 USB-network diagnostics, read-only storage and a verified return to the same stock PICO OS. Audio is not
 tested; the session's checks run through `dev check`. `flash-run` never unlocks the bootloader, resets user
 data or modifies the source image.
 
 ```sh
-python -m overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SERIAL \
+overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SERIAL \
     --confirm-device ADB_SERIAL --backup backup/phoenix/stock \
     --image out/pico4-stage1-5.13.7-global-seko.img \
     --windows-ncm-python python   # Windows: a Python with pyusb and libusb-package
@@ -192,7 +192,7 @@ as it is.
 `PICO4_NCM_PYTHON` (cycle, dev loop) enables it. Install [UsbDk](https://github.com/daynix/UsbDk/releases)
 (`winget install daynix.UsbDk`, as administrator; the helper loads `UsbDkHelper.dll` from
 `%ProgramFiles%\UsbDk Runtime Library`) and run overpressure on a Python with pyusb and libusb-package (the
-app's and `uv sync`'s have them). `python -m overpressure doctor` checks both ("NCM Python and
+app's and `uv sync`'s have them). `overpressure doctor` checks both ("NCM Python and
 UsbDk"). The helper's `--check` tests them without a device; `--serial FASTBOOT_SERIAL` initializes a running
 stage 1 by hand.
 
@@ -225,7 +225,7 @@ directory, matches the backup's hash.
 In fastboot it checks the pinned image again, requires a known unlocked state and `getvar all` listing exactly
 `boot` with the backed-up size and no `boot_a`/`boot_b` (this ABL has no `getvar has-slot`), and sends the
 engineering ABL's per-session authorization `fastboot oem <token> unlock` (token from the SoC ID,
-`python -m overpressure device token`; not `flashing unlock`, resets nothing).
+`overpressure device token`; not `flashing unlock`, resets nothing).
 
 `result.json` records `boot_restore_required: true` and `manual_restore_commands` before the write, so a
 failed or interrupted write is restored too. A running stage 1 is asked to reboot to the bootloader; a
@@ -267,8 +267,8 @@ the suspend, the tone is 10 dB above the room at its frequency both times and th
 start it detached:
 
 ```sh
-python -m overpressure dev ssh "systemd-run --unit=pico4-suspend-test --no-block pico4-suspend-check"
-python -m overpressure dev ssh "cat /run/pico4-suspend-check.json"
+overpressure dev ssh "systemd-run --unit=pico4-suspend-test --no-block pico4-suspend-check"
+overpressure dev ssh "cat /run/pico4-suspend-check.json"
 ```
 
 ### Device deadlines
@@ -332,16 +332,16 @@ image.
 ### Preflight only
 
 ```sh
-python -m overpressure hwtest preflight --serial ADB_SERIAL --rootfs out/pico4-stage1-5.13.7-global-seko-rootfs.tar
+overpressure hwtest preflight --serial ADB_SERIAL --rootfs out/pico4-stage1-5.13.7-global-seko-rootfs.tar
 ```
 
 Phases 2 and 4 only: PICO OS keeps running, no unlock, fastboot or SSH. `--serial` may be left out with one
 authorized ADB device, `--rootfs` for the newest tar (the window's "Preflight on PICO OS" step does so). The
-recorded fingerprint and OEM state select the firmware entry (`python -m overpressure match`).
+recorded fingerprint and OEM state select the firmware entry (`overpressure match`).
 
 ## Acceptance cycle
 
-`python -m overpressure cycle [--skip-stage] [--keep-abl | --restore-only]` verifies stage 1 and the way back
+`overpressure cycle [--skip-stage] [--keep-abl | --restore-only]` verifies stage 1 and the way back
 unattended and ends on stock boot and stock ABL, so tasks do not run it ([Back to stock](#back-to-stock)).
 Settings come from [`.env`](#settings-for-cycle-and-dev).
 
@@ -384,7 +384,7 @@ Evidence goes to `out/cycle-<YYYYmmdd-HHMMSS>/` (full partition readbacks: keep 
 
 ## Development loop
 
-`python -m overpressure dev COMMAND` works on a headset in [development mode](#development-mode). `install`,
+`overpressure dev COMMAND` works on a headset in [development mode](#development-mode). `install`,
 `recovery`, `normal`, `installed` and `restore-partition` are in [install.md](install.md#install-and-update).
 Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `boot-image` touch the headset.
 
@@ -437,14 +437,14 @@ storage policy and the NCM helper. They do not replace a run on the headset.
 
 ## Support bundle
 
-`python -m overpressure dev support-bundle` (or `pico4-support-bundle` on the headset) collects what a bug
+`overpressure dev support-bundle` (or `pico4-support-bundle` on the headset) collects what a bug
 report needs into one archive in `out/support`: version, the journals of this boot and the last, kernel log,
 pstore, failed units, the coredumps' list, Steam's and SteamVR's logs, packages, power, temperatures and
 network state. It works with the session down. Serials (the SoC's also in hex), MAC and IP addresses, Steam
 IDs, account and network names are masked; Steam's config and login data and the network connections are not
 read. It is plain text and the command lists its files: read it before sending it.
 
-What an owner sends is the app's *Save logs* (`python -m overpressure support-bundle FILE`): one zip with
+What an owner sends is the app's *Save logs* (`overpressure support-bundle FILE`): one zip with
 the installer's logs, this computer's system and, from the PICO 4 (`support_files` in
 [tooling/\_\_init\_\_.py](../tooling/__init__.py)), the dev loop's state and the text files of its three newest
 `stage-abl-*` and `check-*` runs, plus this archive when the installed system answers over SSH. Nothing else of

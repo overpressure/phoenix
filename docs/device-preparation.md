@@ -1,8 +1,8 @@
 # Device preparation
 
-**TL;DR.** `python -m overpressure device` ([tooling/device.py](../tooling/device.py)) makes an original PICO 4
+**TL;DR.** `overpressure device` ([tooling/device.py](../tooling/device.py)) makes an original PICO 4
 recoverable and unlocked, and returns it to stock: identity, a verified EDL backup, the engineering ABL, the
-unlock, and later the stock ABL, or, after an EDL accident, the whole backup. The installer (`python -m overpressure install`,
+unlock, and later the stock ABL, or, after an EDL accident, the whole backup. The installer (`overpressure install`,
 [install.md](install.md#the-installer)) runs these steps itself; `dev stage-abl` and `cycle` run `stage` and `restore-abl` unattended
 ([Development mode](#development-mode)). `backup`, `stage`, `unlock`, `restore-abl` and `restore-all` only print
 their external commands unless `--execute` is given. Every command that touches the headset (`probe`,
@@ -29,12 +29,12 @@ are out of scope.
 
 ## Tools and device scope
 
-`adb` and `fastboot` come from `python -m overpressure tools`; the EDL client is installed separately:
+`adb` and `fastboot` come from `overpressure tools`; the EDL client is installed separately:
 [bkerler/edl](https://github.com/bkerler/edl) (the default, `--edl-backend bkerler`: its `rl`, `r`, `w`,
 `--genxml`, `--memory=ufs` and `--loader` interface) or [edl-ng](https://github.com/strongtz/edl-ng)
 (`--edl-backend edl-ng --edl PATH`: `--memory Ufs`, `read-part`, `write-part`, `dump-rawprogram`; also fetched
-by `python -m overpressure tools`). `cycle` and `dev` use edl-ng. QFIL syntax is not supported.
-`python -m overpressure device fetch-unlock-files` fetches the signed Firehose loader and the engineering ABL
+by `overpressure tools`). `cycle` and `dev` use edl-ng. QFIL syntax is not supported.
+`overpressure device fetch-unlock-files` fetches the signed Firehose loader and the engineering ABL
 from PICO's public Neo 3 downloads and checks them by hash ([distribution.md](distribution.md)). No driver is
 installed automatically.
 
@@ -106,7 +106,7 @@ copies them (`stock-files`):
 The extractors (`tooling/ledmodel.py`, `tooling/aimgrip.py`) know each library build's addresses by its
 SHA-256, and refuse an unknown build before anything is written.
 
-`python -m overpressure bootchain` compares those members of each package with 5.13.7 `global-seko`'s: an image
+`overpressure bootchain` compares those members of each package with 5.13.7 `global-seko`'s: an image
 runs the same code when every segment but its hash segment (hashes, signature, certificates) is byte-identical;
 `dtbo` is compared overlay by overlay, by `compatible` and `qcom,board-id` (kona MTP and kona-iot MTP share a
 board-id; the order changes between builds). PICO signs every build anew, so no image is byte-identical. The
@@ -138,7 +138,7 @@ What the packages also say (their `updater-script` and firmware):
 ## Entering and leaving EDL
 
 * From PICO OS with USB debugging authorized: `adb reboot edl`. No buttons are needed.
-* From the installed system or the maintenance stage 1: `python -m overpressure dev edl` (a restart with the
+* From the installed system or the maintenance stage 1: `overpressure dev edl` (a restart with the
   argument `edl`, [kernel.md](kernel.md)). No buttons are needed.
 * By hand: hold both volume buttons while connecting USB to the powered-off headset.
 * In EDL the headset is Qualcomm HS-USB QDLoader 9008 (`05c6:9008`).
@@ -151,8 +151,8 @@ What the packages also say (their `updater-script` and firmware):
 With PICO OS running and USB debugging authorized:
 
 ```sh
-python -m overpressure device probe
-python -m overpressure device token CHIP_ID
+overpressure device probe
+overpressure device token CHIP_ID
 ```
 
 `probe` reads `ro.build.fingerprint`, `ro.oem.state`, `pxr.vendorhw.product.model`, `ro.vendor.ddr_type` and
@@ -160,7 +160,7 @@ python -m overpressure device token CHIP_ID
 (`--output` for another path; an existing file is never overwritten; `--serial` with several ADB devices). The
 SoC ID (chip ID) is a decimal or `0x` hexadecimal integer, **not** the USB or ADB serial. `token` only prints the
 derived fastboot command. The fingerprint and OEM state select the stage-1 firmware:
-`python -m overpressure match --fingerprint "..." --oem-state false` ([stage1.md](stage1.md)).
+`overpressure match --fingerprint "..." --oem-state false` ([stage1.md](stage1.md)).
 
 ## 2. Backup
 
@@ -168,7 +168,7 @@ Capture the recovery files before modifying anything. In EDL, check that the int
 This previews the external command and does not contact EDL:
 
 ```sh
-python -m overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf
+overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf
 ```
 
 Add `--execute --confirm-device ADB_SERIAL` to dump. The backup directory must not exist yet, unless
@@ -185,14 +185,14 @@ included: no tool writes them, they are the way back after an EDL accident.
 On this computer the images' zero runs take no space ([overpressure/holes.py](https://github.com/overpressure/overpressure/blob/main/overpressure/holes.py)):
 they are handed back to the file system right after the manifest is written (sparse files on NTFS, ext4 and
 APFS; elsewhere the files keep their full size), and the files read the same, byte for byte. The PICO 4's
-backup of 9.8 GiB takes about 6.9 GiB. `python -m overpressure backup compact` does the same for a backup
+backup of 9.8 GiB takes about 6.9 GiB. `overpressure backup compact` does the same for a backup
 taken before.
 
 With edl-ng, list the LUNs first (`edl-ng --loader assets/phoenix/firehose.elf --memory Ufs printgpt`) and pass **all
 LUNs that device reports**:
 
 ```sh
-python -m overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng --edl cache/tools/edl-ng-1.6.0/edl-ng.exe --edl-luns 4 1 2 3 5 0 --include-userdata
+overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng --edl cache/tools/edl-ng-1.6.0/edl-ng.exe --edl-luns 4 1 2 3 5 0 --include-userdata
 ```
 
 Each LUN goes to its own `lun<N>/` with `rawprogram<N>.xml`, which keeps duplicate partition names apart. Every
@@ -232,7 +232,7 @@ rawprogram maps and, when requested, userdata; a failed dump has none and cannot
 the client's output.
 
 ```sh
-python -m overpressure device verify-backup --backup backup/phoenix/stock
+overpressure device verify-backup --backup backup/phoenix/stock
 ```
 
 `manifest.json` records the identity, the EDL backend, the LUNs and the size and SHA-256 of every file.
@@ -241,7 +241,7 @@ dumped every partition correctly. Inspect the GPT and rawprogram files and `edl.
 `abl`, `devinfo` and the calibration partitions (`persist`, `fsg`) are present, and keep an independent copy.
 `stage`, `unlock`, `restore-abl` and `hwtest flash-run` verify the backup against its manifest, and its identity
 against the identity file, before they act. The dumped `boot` also works with
-`python -m overpressure build --stock-boot PATH`; find its name in the dump (no A/B layout).
+`overpressure build --stock-boot PATH`; find its name in the dump (no A/B layout).
 
 ## 3. Engineering ABL
 
@@ -249,7 +249,7 @@ Use the exact partition names of the captured GPT (an unsuffixed `abl` on the PI
 table says so). A devinfo image is staged the same way with `--partition devinfo`.
 
 ```sh
-python -m overpressure device stage --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --image assets/phoenix/engineering-abl.elf --sha256 EXPECTED_SHA256 --readback out/engineering-abl-readback.bin
+overpressure device stage --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --image assets/phoenix/engineering-abl.elf --sha256 EXPECTED_SHA256 --readback out/engineering-abl-readback.bin
 ```
 
 `--execute --confirm-device ADB_SERIAL` writes. The partition needs exactly one hash-verified original in the
@@ -266,7 +266,7 @@ In fastboot with the engineering ABL active (`adb reboot bootloader` on a headse
 one is there already):
 
 ```sh
-python -m overpressure device unlock --identity backup/phoenix/device.json --backup backup/phoenix/stock
+overpressure device unlock --identity backup/phoenix/device.json --backup backup/phoenix/stock
 ```
 
 This previews, in order: `reboot bootloader`, `oem <token> unlock`, `oem setenforce 0`, `flashing unlock`,
@@ -285,7 +285,7 @@ engineering ABL on 5.13.7, `flashing unlock` before `oem setenforce 0` fails wit
 locked, missing or contradictory state is a failure; there is no automatic retry. To inspect without a change:
 
 ```sh
-python -m overpressure device check-unlocked --critical
+overpressure device check-unlocked --critical
 ```
 
 `check-unlocked` reads `fastboot oem device-info` (without `--critical` it falls back to `getvar unlocked`) and
@@ -314,11 +314,11 @@ Keep the engineering ABL active while working with stage 1:
 ## 6. Stock ABL
 
 When the headset leaves development mode, restore each staged ABL partition from its verified original in EDL;
-after `python -m overpressure dev restore`, `python -m overpressure cycle --restore-only` does it unattended (the
+after `overpressure dev restore`, `overpressure cycle --restore-only` does it unattended (the
 installer's restore workflow too):
 
 ```sh
-python -m overpressure device restore-abl --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --readback out/stock-abl-readback.bin
+overpressure device restore-abl --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --readback out/stock-abl-readback.bin
 ```
 
 `--execute --confirm-device ADB_SERIAL` writes and verifies by EDL readback. It does not require an unlocked
@@ -333,12 +333,12 @@ normal PICO OS boot after restoring the ABL (`cycle` waits for it). The manual b
 ## 7. The whole backup
 
 A headset that no bootloader starts any more (an EDL accident: a broken boot chain or partition table) gets every
-partition of its verified backup back from EDL, which the chip's ROM always answers. `python -m overpressure cycle
+partition of its verified backup back from EDL, which the chip's ROM always answers. `overpressure cycle
 --restore-all` does it unattended from EDL entered by hand ([install.md](install.md#the-whole-backup-over-edl)), the
 installer's *Restore to stock* when it finds the headset in EDL:
 
 ```sh
-python -m overpressure device restore-all --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng
+overpressure device restore-all --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng
 ```
 
 The preview lists each `write-sector` and writes nothing. `--execute --confirm-device ADB_SERIAL --edl-serial
@@ -361,8 +361,8 @@ enters development mode, in which the headset stays between tasks; the second re
 
 | Command | Steps |
 | --- | --- |
-| `python -m overpressure dev stage-abl` | `adb reboot edl` (unless exactly one EDL device is attached), `device stage --partition abl` with hash check and readback, EDL reset, then wait for PICO OS (a headset unlocked before) or for fastboot with the bootloader locked (a new headset, ready for the unlock); fastboot on an unlocked headset, or neither within 5 minutes, stops. A headset whose engineering ABL already waits in fastboot, locked, from an earlier run is staged already: no EDL, the unlock goes on. The engineering ABL tells itself apart in fastboot by its `oem device-info` (`Device unlocked: no`); PICO's stock ABL answers `DeviceUnlocked=` or refuses oem commands without the unlock token. A headset in fastboot with any other ABL is not staged: `adb reboot edl` needs PICO OS and the stock ABL's EDL command the unlock token, so the step stops and names EDL by hand (the installer asks for it and goes on) |
-| `python -m overpressure cycle` | the same staging (`--skip-stage` skips it; a locked headset stops it), `hwtest flash-run`, then EDL, a readback of `boot` that must match the backup and come from `PICO4_EDL_SERIAL`, `device restore-abl` with readback, EDL reset, PICO OS. `--keep-abl` stops before the ABL restore; `--restore-only` runs only the readback, the restore and the reset; `--restore-all` the [whole backup](#7-the-whole-backup) from EDL, then the reset into PICO OS's first setup |
+| `overpressure dev stage-abl` | `adb reboot edl` (unless exactly one EDL device is attached), `device stage --partition abl` with hash check and readback, EDL reset, then wait for PICO OS (a headset unlocked before) or for fastboot with the bootloader locked (a new headset, ready for the unlock); fastboot on an unlocked headset, or neither within 5 minutes, stops. A headset whose engineering ABL already waits in fastboot, locked, from an earlier run is staged already: no EDL, the unlock goes on. The engineering ABL tells itself apart in fastboot by its `oem device-info` (`Device unlocked: no`); PICO's stock ABL answers `DeviceUnlocked=` or refuses oem commands without the unlock token. A headset in fastboot with any other ABL is not staged: `adb reboot edl` needs PICO OS and the stock ABL's EDL command the unlock token, so the step stops and names EDL by hand (the installer asks for it and goes on) |
+| `overpressure cycle` | the same staging (`--skip-stage` skips it; a locked headset stops it), `hwtest flash-run`, then EDL, a readback of `boot` that must match the backup and come from `PICO4_EDL_SERIAL`, `device restore-abl` with readback, EDL reset, PICO OS. `--keep-abl` stops before the ABL restore; `--restore-only` runs only the readback, the restore and the reset; `--restore-all` the [whole backup](#7-the-whole-backup) from EDL, then the reset into PICO OS's first setup |
 
 Both read `.env` at the overpressure checkout's root (a new one starts with this repository's
 [env.example](../env.example)); the keys are in

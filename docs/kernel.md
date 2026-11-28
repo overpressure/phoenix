@@ -283,8 +283,8 @@ The installer downloads the pinned release. `kernel build` builds its commit ins
 names, and accepts the result only if every file equals the release's:
 
 ```sh
-python -m overpressure --device phoenix kernel build   # the commit's tree (280 MB, no history), built; its DTB, config, version checked
-python -m overpressure dev boot-image                   # out/kernel/valve-boot.img, the installed system's boot image
+overpressure --device phoenix kernel build   # the commit's tree (280 MB, no history), built; its DTB, config, version checked
+overpressure dev boot-image                   # out/kernel/valve-boot.img, the installed system's boot image
 ```
 
 `uname -v` names the commit and carries its time (such as `#e05939d36466 SMP PREEMPT Thu Nov 12 08:35:14 UTC 2026`),
@@ -350,7 +350,7 @@ waiting.
 ## Sources
 
 - The stock kernel's configuration: embedded in the PICO OS 5.13.8 boot image (`IKCONFIG`), read with
-  `python -m overpressure inspect`.
+  `overpressure inspect`.
 - The Frame's kernel: `linux-72-deckard` 7.2.0 from Valve's hotfix repository
   (`archlinux-deckard-hotfixes/release/0.3.x`), configuration embedded in its image.
 - The PICO 4's hardware: the stock device tree and `dtbo`.

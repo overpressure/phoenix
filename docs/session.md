@@ -655,7 +655,7 @@ files, [`pico4-xr`](https://github.com/overpressure/packages/tree/main/phoenix/p
 
 ## Run
 
-Valve's session starts at boot. As root on the headset (`python -m overpressure dev ssh COMMAND...`),
+Valve's session starts at boot. As root on the headset (`overpressure dev ssh COMMAND...`),
 minding the heat:
 
 ```sh
@@ -721,7 +721,7 @@ passed performance verdict.
 
 ### Acceptance
 
-`python -m overpressure dev check` runs the stage-2 checks on the installed system
+`overpressure dev check` runs the stage-2 checks on the installed system
 ([hardware-testing.md](hardware-testing.md)). After the userspace check and the head IMU, when the
 archive's manifest lists `deckard-steamvr-rel`, it stops the session (until SteamVR and the client have
 exited), waits until the hottest zone is below 70 °C (180 s at most), runs

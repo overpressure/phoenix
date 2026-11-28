@@ -50,7 +50,7 @@ checks the links; a link may not leave this repository, so links to overpressure
 
 ## Layout
 
-- `tooling/`: the PICO 4's host tooling, reached as `python -m overpressure
+- `tooling/`: the PICO 4's host tooling, reached as `overpressure
   build|inspect|match|assets|stock-files|bootchain|device|hwtest|dev|cycle`. `__init__.py` holds `HEADSET`
   (its commands, the window's steps, the installer's workflows, its backup); `install.py` the
   installer's plans (install, upgrade, restore); `device.py` EDL/fastboot/ADB and the verified
@@ -112,26 +112,26 @@ python -m unittest discover -t . -s devices/phoenix/tests   # host tests, second
 uv run ruff format --check devices/phoenix && uv run ruff check devices/phoenix && uv run ty check devices/phoenix
                                                          # formatting, lint and types (make lint: also overpressure's)
 bash devices/phoenix/scripts/c-tests.sh                  # the C tests of src/
-python -m overpressure build --firmware 5.13.7-global-seko   # stage-1 image -> out/, from the backup's boot
+overpressure build --firmware 5.13.7-global-seko   # stage-1 image -> out/, from the backup's boot
 # In the build container, as root (incremental; the project's packages from the pinned release of
 # overpressure/packages; --refresh for new Valve packages; --packages DIR takes a checkout of it and
 # builds the recipes that differ from the pinned commit's, --build-packages every recipe, with native
 # clang/lld on x86-64). The image holds no file of PICO OS's: dev install writes them to the data
 # partition from the headset's own backup (docs/install.md#pico-oss-files):
-python -m overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
     /var/tmp/pico4-userspace-build out/userspace
 # The headset stays in development mode (settings from .env). The installed system is the integration
 # test (docs/install.md): the image in the build container, then from the maintenance stage 1:
-python -m overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 # Commands that touch the headset ask the disclaimer first; unattended (an agent, a script):
-# python -m overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
-python -m overpressure dev recovery && python -m overpressure dev install   # boot, super, data; starts it
-python -m overpressure dev install --on-headset   # the headset builds the system itself (the installer's way)
-python -m overpressure dev installed && python -m overpressure dev check    # reconnect after a reboot; check
-# Back to stock only when the user asks: the installer's restore (python -m overpressure restore, or
-# the app's Restore to stock), or by hand python -m overpressure dev restore, then after PICO OS's setup
-python -m overpressure cycle --restore-only              # verified stock boot and ABL, PICO OS
+# overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
+overpressure dev recovery && overpressure dev install   # boot, super, data; starts it
+overpressure dev install --on-headset   # the headset builds the system itself (the installer's way)
+overpressure dev installed && overpressure dev check    # reconnect after a reboot; check
+# Back to stock only when the user asks: the installer's restore (overpressure restore, or
+# the app's Restore to stock), or by hand overpressure dev restore, then after PICO OS's setup
+overpressure cycle --restore-only              # verified stock boot and ABL, PICO OS
 ```
 
 - The userspace build snapshots its inputs at the start: the tree can be edited during a build.
@@ -168,7 +168,7 @@ python -m overpressure cycle --restore-only              # verified stock boot a
   exception is the owner's: `steamos-readonly disable` makes `super` and the root writable until `enable` or
   the next upgrade, as on SteamOS; every other partition stays read-only in both states.
 - **Hardware actions need a recoverable path.** Boot flashing goes through
-  `python -m overpressure hwtest flash-run`, `python -m overpressure cycle`, `python -m overpressure dev flash` or the
+  `overpressure hwtest flash-run`, `overpressure cycle`, `overpressure dev flash` or the
   documented fastboot sequence. Check every write against the backup hash and verify it by
   readback. The way back to stock (`dev restore`, `cycle --restore-only`) must keep working,
   but tasks do not end on stock: the headset stays in development mode. Ask the user before the
@@ -202,7 +202,7 @@ passed.
   `dev connect`. It runs unattended: `adb reboot edl` works from PICO OS, `dev edl` from our systems, and EDL
   needs no buttons. `.env` holds the headset's serials and the paths of its backup, loader and
   engineering ABL (see `env.example`).
-- **Engineering ABL.** Flashing stage 1 needs the engineering ABL (`python -m overpressure dev
+- **Engineering ABL.** Flashing stage 1 needs the engineering ABL (`overpressure dev
   stage-abl`). The stock ABL reports `DeviceUnlocked=true`, and the runner refuses it. Writing
   boot also needs the per-session `fastboot oem <token> unlock` authorization, which the tools
   derive from the identity.
@@ -212,13 +212,13 @@ passed.
   kernel comes from `kernel fetch` (or `kernel build`) and `dev boot-image`;
   `dev installed` reconnects after a reboot, `dev check` runs the acceptance runner's stage-2 checks,
   `dev ssh CMD` a command. The session runs only on Valve's kernel, not in the maintenance stage 1. A
-  changed stage-1 image needs `python -m overpressure build`, `dev image` and `dev flash` (dev image takes
+  changed stage-1 image needs `overpressure build`, `dev image` and `dev flash` (dev image takes
   the stage-1 image as it is); the installed system's boot image holds no stage 1. `dev install
   --on-headset` sends the tree's build part and builds on the data partition: in the installed system when it
   runs, else in stage 1; scripts/build-on-headset.sh comes with the tree, `pico4-install` with stage 1.
 - **Deadlines.** Device-side deadlines return the headset to fastboot; `dev reboot` starts
   stage 1 from there without a flash. The dev image's maximum runtime (an hour) counts from the
-  last `python -m overpressure dev` command, which renews it; plain `ssh` does not. A kernel panic reboots after 5 s (`panic=5`, the
+  last `overpressure dev` command, which renews it; plain `ssh` does not. A kernel panic reboots after 5 s (`panic=5`, the
   tree's PS_HOLD reset).
 - **Heat.** `pico4-fan.service` drives the fan with PICO OS's policy: the 30 s Valve session check
   peaks at about 65 °C. Qualcomm's `thermal-engine` does not run (it is off on PICO OS too), and
@@ -241,6 +241,6 @@ passed.
 ## Environment quirks
 
 overpressure's CLAUDE.md lists the Windows ones. For the PICO 4: `adb`, `fastboot`
-and edl-ng come from `python -m overpressure tools` (cache/tools) unless `.env` names other
+and edl-ng come from `overpressure tools` (cache/tools) unless `.env` names other
 copies (`PICO4_PLATFORM_TOOLS`, `PICO4_EDL`); the Windows NCM initialization runs on the
 project's own Python (pyusb, libusb-package) unless `PICO4_NCM_PYTHON` names another.
