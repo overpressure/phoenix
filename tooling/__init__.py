@@ -519,49 +519,36 @@ class Phoenix(Headset):
         return look.found(USB_MODES, qualcomm.EDL_MODE)
 
     def after_install(self) -> AfterInstall:
-        """Return the finished page: sign in to Steam; upgrade, back to PICO OS or a support bundle."""
+        """Return the finished page: sign in to Steam, after a check if the owner likes (the app adds Save logs)."""
         return AfterInstall(
             "Unplug it and put it on",
-            "Your headset is ready. "
-            + (
-                "If you like, check that everything works first: a few minutes with the headset on a table. Then "
-                if CHECK_WORKFLOW
-                else ""
-            )
-            + "Unplug the cable, put the headset on and sign in to Steam.",
-            (
-                *((Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else ()),
-                Action("Upgrade later", workflow=UPGRADE),
-                Action("Restore to stock", workflow=RESTORE),
-                Action("Get help", "support-bundle"),
-            ),
+            "Your headset is ready. Unplug the cable, put it on and sign in to Steam."
+            + (" To check it first, keep it on a table for a few minutes." if CHECK_WORKFLOW else ""),
+            (Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else (),
         )
 
     def finished_page(self, workflow: str) -> AfterInstall:
-        """Return the finished page of WORKFLOW: the install's, the upgrade's, or the way back's."""
+        """Return the finished page of WORKFLOW: the install's, the upgrade's, the check's or the way back's.
+
+        Each offers what makes sense right after it: the install and the upgrade a check, nothing else.
+        """
         if workflow == UPGRADE:
             return AfterInstall(
                 "Upgraded",
                 "Unplug the cable and put the headset on: your account, games, settings and Wi-Fi are as you left "
                 "them.",
-                (
-                    *((Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else ()),
-                    Action("Restore to stock", workflow=RESTORE),
-                    Action("Get help", "support-bundle"),
-                ),
+                (Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else (),
             )
         if workflow == CHECK:
             return AfterInstall(
                 "Checked",
                 "Every check ran; what it found is listed with each one. Unplug the cable and put the headset on.",
-                (Action("Upgrade later", workflow=UPGRADE), Action("Get help", "support-bundle")),
             )
         if workflow == RESTORE:
             return AfterInstall(
                 "Back on PICO OS",
                 "Your headset runs PICO OS with the system and bootloader from your backup; its bootloader stays "
                 "unlocked. Keep the backup: the installer can install the system again from here.",
-                (Action("Install again", workflow=INSTALL),),
             )
         return self.after_install()
 
