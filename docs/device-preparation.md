@@ -142,7 +142,7 @@ What the packages also say (their `updater-script` and firmware):
   argument `edl`, [kernel.md](kernel.md)). No buttons are needed.
 * By hand: hold both volume buttons while connecting USB to the powered-off headset.
 * In EDL the headset is Qualcomm HS-USB QDLoader 9008 (`05c6:9008`).
-* `edl-ng --loader assets/firehose.elf --memory Ufs reset --mode Reset` leaves EDL and starts the headset (the
+* `edl-ng --loader assets/phoenix/firehose.elf --memory Ufs reset --mode Reset` leaves EDL and starts the headset (the
   other modes power it off or return to EDL). If it stays off, a hard reset (power button held for more than
   10 s) starts it.
 
@@ -156,7 +156,7 @@ python -m overpressure device token CHIP_ID
 ```
 
 `probe` reads `ro.build.fingerprint`, `ro.oem.state`, `pxr.vendorhw.product.model`, `ro.vendor.ddr_type` and
-`/sys/devices/soc0/serial_number` through ADB and writes them with the ADB serial to `backup/device.json`
+`/sys/devices/soc0/serial_number` through ADB and writes them with the ADB serial to `backup/phoenix/device.json`
 (`--output` for another path; an existing file is never overwritten; `--serial` with several ADB devices). The
 SoC ID (chip ID) is a decimal or `0x` hexadecimal integer, **not** the USB or ADB serial. `token` only prints the
 derived fastboot command. The fingerprint and OEM state select the stage-1 firmware:
@@ -168,7 +168,7 @@ Capture the recovery files before modifying anything. In EDL, check that the int
 This previews the external command and does not contact EDL:
 
 ```sh
-python -m overpressure device backup --identity backup/device.json --backup backup/stock --loader assets/firehose.elf
+python -m overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf
 ```
 
 Add `--execute --confirm-device ADB_SERIAL` to dump. The backup directory must not exist yet, unless
@@ -188,11 +188,11 @@ APFS; elsewhere the files keep their full size), and the files read the same, by
 backup of 9.8 GiB takes about 6.9 GiB. `python -m overpressure backup compact` does the same for a backup
 taken before.
 
-With edl-ng, list the LUNs first (`edl-ng --loader assets/firehose.elf --memory Ufs printgpt`) and pass **all
+With edl-ng, list the LUNs first (`edl-ng --loader assets/phoenix/firehose.elf --memory Ufs printgpt`) and pass **all
 LUNs that device reports**:
 
 ```sh
-python -m overpressure device backup --identity backup/device.json --backup backup/stock --loader assets/firehose.elf --edl-backend edl-ng --edl cache/tools/edl-ng-1.6.0/edl-ng.exe --edl-luns 4 1 2 3 5 0 --include-userdata
+python -m overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng --edl cache/tools/edl-ng-1.6.0/edl-ng.exe --edl-luns 4 1 2 3 5 0 --include-userdata
 ```
 
 Each LUN goes to its own `lun<N>/` with `rawprogram<N>.xml`, which keeps duplicate partition names apart. Every
@@ -232,7 +232,7 @@ rawprogram maps and, when requested, userdata; a failed dump has none and cannot
 the client's output.
 
 ```sh
-python -m overpressure device verify-backup --backup backup/stock
+python -m overpressure device verify-backup --backup backup/phoenix/stock
 ```
 
 `manifest.json` records the identity, the EDL backend, the LUNs and the size and SHA-256 of every file.
@@ -249,7 +249,7 @@ Use the exact partition names of the captured GPT (an unsuffixed `abl` on the PI
 table says so). A devinfo image is staged the same way with `--partition devinfo`.
 
 ```sh
-python -m overpressure device stage --identity backup/device.json --backup backup/stock --loader assets/firehose.elf --partition abl --image assets/engineering-abl.elf --sha256 EXPECTED_SHA256 --readback out/engineering-abl-readback.bin
+python -m overpressure device stage --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --image assets/phoenix/engineering-abl.elf --sha256 EXPECTED_SHA256 --readback out/engineering-abl-readback.bin
 ```
 
 `--execute --confirm-device ADB_SERIAL` writes. The partition needs exactly one hash-verified original in the
@@ -266,7 +266,7 @@ In fastboot with the engineering ABL active (`adb reboot bootloader` on a headse
 one is there already):
 
 ```sh
-python -m overpressure device unlock --identity backup/device.json --backup backup/stock
+python -m overpressure device unlock --identity backup/phoenix/device.json --backup backup/phoenix/stock
 ```
 
 This previews, in order: `reboot bootloader`, `oem <token> unlock`, `oem setenforce 0`, `flashing unlock`,
@@ -318,7 +318,7 @@ after `python -m overpressure dev restore`, `python -m overpressure cycle --rest
 installer's restore workflow too):
 
 ```sh
-python -m overpressure device restore-abl --identity backup/device.json --backup backup/stock --loader assets/firehose.elf --partition abl --readback out/stock-abl-readback.bin
+python -m overpressure device restore-abl --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --partition abl --readback out/stock-abl-readback.bin
 ```
 
 `--execute --confirm-device ADB_SERIAL` writes and verifies by EDL readback. It does not require an unlocked
@@ -338,7 +338,7 @@ partition of its verified backup back from EDL, which the chip's ROM always answ
 installer's *Restore to stock* when it finds the headset in EDL:
 
 ```sh
-python -m overpressure device restore-all --identity backup/device.json --backup backup/stock --loader assets/firehose.elf --edl-backend edl-ng
+python -m overpressure device restore-all --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng
 ```
 
 The preview lists each `write-sector` and writes nothing. `--execute --confirm-device ADB_SERIAL --edl-serial

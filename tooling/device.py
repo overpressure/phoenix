@@ -495,7 +495,7 @@ def parser() -> argparse.ArgumentParser:
     probe = sub.add_parser("probe", help="read stock headset identity via ADB")
     probe.add_argument("--adb", help="adb to run (default: the settings' tool)")
     probe.add_argument("--serial")
-    probe.add_argument("--output", type=Path, default=Path("backup/device.json"))
+    probe.add_argument("--output", type=Path, default=Path("backup/phoenix/device.json"))
     check = sub.add_parser("check-unlocked", help="read fastboot unlock state; fail closed")
     check.add_argument("--fastboot", help="fastboot to run (default: the settings' tool)")
     check.add_argument("--serial")

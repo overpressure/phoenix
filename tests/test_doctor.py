@@ -82,24 +82,24 @@ class PicoDoctorTests(unittest.TestCase):
 
     def test_a_prepared_checkout_passes_and_a_changed_abl_does_not(self):
         (self.root / ".env").write_text("PICO4_ADB_SERIAL=ABC\n")
-        (self.root / "backup/stock").mkdir(parents=True)
-        (self.root / "backup/device.json").write_text(json.dumps(IDENTITY))
-        (self.root / "backup/stock/boot.bin").write_bytes(b"boot")
-        (self.root / "backup/stock/manifest.json").write_text(
-            json.dumps({"schema": 1, "files": {"boot.bin": backup.digest(self.root / "backup/stock/boot.bin")}})
+        (self.root / "backup/phoenix/stock").mkdir(parents=True)
+        (self.root / "backup/phoenix/device.json").write_text(json.dumps(IDENTITY))
+        (self.root / "backup/phoenix/stock/boot.bin").write_bytes(b"boot")
+        (self.root / "backup/phoenix/stock/manifest.json").write_text(
+            json.dumps({"schema": 1, "files": {"boot.bin": backup.digest(self.root / "backup/phoenix/stock/boot.bin")}})
         )
-        (self.root / "assets").mkdir()
+        (self.root / "assets/phoenix").mkdir(parents=True)
         for name in ("firehose.elf", "engineering-abl.elf"):
-            (self.root / "assets" / name).write_bytes(name.encode())
+            (self.root / "assets/phoenix" / name).write_bytes(name.encode())
         (self.root / "edl-ng").write_bytes(b"x")
-        abl_sha = backup.digest(self.root / "assets/engineering-abl.elf")["sha256"]
+        abl_sha = backup.digest(self.root / "assets/phoenix/engineering-abl.elf")["sha256"]
         s = self.settings(
             adb_serial="A", fastboot_serial="F", edl_serial="E", edl="edl-ng", engineering_abl_sha256=abl_sha
         )
         found = checks.settings_checks(FakeHost(), s, self.root)
         self.assertEqual([c.name for c in doctor.failed(found)], [])
-        (self.root / "backup/stock/boot.bin").write_bytes(b"boot, longer")
-        (self.root / "assets/engineering-abl.elf").write_bytes(b"another")
+        (self.root / "backup/phoenix/stock/boot.bin").write_bytes(b"boot, longer")
+        (self.root / "assets/phoenix/engineering-abl.elf").write_bytes(b"another")
         found = by_name(checks.settings_checks(FakeHost(), s, self.root))
         self.assertEqual(found["EDL backup"].status, doctor.MISSING)
         self.assertIn("sha256 differs", found["engineering ABL"].detail)

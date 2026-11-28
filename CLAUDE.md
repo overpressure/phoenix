@@ -98,8 +98,8 @@ checks the links; a link may not leave this repository, so links to overpressure
   adaptation packages' tests run in their builds). `device.mk`: its Makefile targets.
 - `headset.json` (codename, name, version, the headset interface it was made for; a release zip carries
   its commit and date), `env.example` (its `.env` keys, added to a new `.env`).
-- Private and generated, ignored, at the overpressure checkout's root: `backup/` (identity
-  `backup/device.json`, EDL backups), `assets/`, `cache/`, `out/` (`out/dev/` for the dev loop,
+- Private and generated, ignored, at the overpressure checkout's root: `backup/phoenix/` (identity
+  `backup/phoenix/device.json`, EDL backups), `assets/phoenix/` (the loader, the engineering ABL), `assets/`, `cache/`, `out/` (`out/dev/` for the dev loop,
   `out/cycle-*/` evidence), `.env`.
 
 ## Commands

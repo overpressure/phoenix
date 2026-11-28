@@ -62,8 +62,8 @@ disclaimer, the power check and the build container are overpressure's own: this
 run it. overpressure's `scripts/stock-lib.sh` serves the kernel build (a file out of the stock vendor image,
 through its ext4 reader).
 
-Private and generated, out of Git, at the overpressure checkout's root: `backup/` (identity and EDL backups), `assets/` (Firehose loader,
-engineering ABL, GPU firmware, sensor data), `cache/` (downloads), `out/` (build output and test evidence;
+Private and generated, out of Git, at the overpressure checkout's root: `backup/phoenix/` (identity and EDL backups), `assets/phoenix/` (Firehose loader and
+engineering ABL), `assets/` (GPU firmware, sensor data), `cache/` (downloads), `out/` (build output and test evidence;
 `out/dev/` for the development loop) and `.env` (the headset's settings, see [env.example](../env.example)).
 
 ## Build host

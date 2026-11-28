@@ -704,8 +704,8 @@ class PlanTests(unittest.TestCase):
         self.backup.mkdir(parents=True)
         (self.backup / "edl.log").write_text("half a dump")
         self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        new = self.settings().backup
-        self.assertTrue(new.startswith("backup/stock-"), new)
+        new = Path(self.settings().backup)
+        self.assertEqual((new.parent, new.name[:6]), (self.backup.parent, "stock-"))  # beside the one there
         self.assertTrue((self.backup / "edl.log").exists())
 
     def test_this_headsets_unfinished_backup_goes_on_where_it_stopped(self):
@@ -722,7 +722,8 @@ class PlanTests(unittest.TestCase):
         (self.backup / qualcomm.UNFINISHED).write_text(json.dumps(record))
         self.spawned.clear()
         self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertTrue(self.settings().backup.startswith("backup/stock-"), self.settings().backup)
+        new = Path(self.settings().backup)
+        self.assertEqual((new.parent, new.name[:6]), (self.backup.parent, "stock-"))
         backup = next(argv for argv, _, _ in self.spawned if "backup" in argv and "--execute" in argv)
         self.assertNotIn("--resume", backup)
 
@@ -900,7 +901,7 @@ class BackupSetTests(unittest.TestCase):
             )
             with mock.patch("overpressure.localconfig.update", side_effect=saved.update):
                 HEADSET.adopt_backup(imported)
-        self.assertEqual(saved["PICO4_BACKUP"], "backup/stock-2")
+        self.assertEqual(saved["PICO4_BACKUP"], "backup/phoenix/stock-2")
         self.assertEqual(saved["PICO4_FASTBOOT_SERIAL"], "FB1")  # .env had none
         self.assertNotIn("PICO4_ADB_SERIAL", saved)  # .env's own stays
         self.assertNotIn("PICO4_NOPE", saved)

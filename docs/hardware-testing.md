@@ -51,10 +51,10 @@ command-line options instead; the cycle passes these settings to it.
 | `PICO4_ADB_SERIAL` | required | serial in `adb devices` |
 | `PICO4_FASTBOOT_SERIAL` | required | serial in `fastboot devices`; also the USB gadget's serial in stage 1 and the installed system |
 | `PICO4_EDL_SERIAL` | required for EDL writes | `Serial Number` in edl-ng's output; no ABL is written to another device |
-| `PICO4_IDENTITY` | `backup/device.json` | identity record (`device probe`); its SoC ID derives the OEM authorization and is checked at login |
-| `PICO4_BACKUP` | `backup/stock` | verified EDL backup with the stock `boot` and `abl` |
-| `PICO4_LOADER` | `assets/firehose.elf` | signed Firehose loader |
-| `PICO4_ENGINEERING_ABL` | `assets/engineering-abl.elf` | engineering ABL image |
+| `PICO4_IDENTITY` | `backup/phoenix/device.json` | identity record (`device probe`); its SoC ID derives the OEM authorization and is checked at login |
+| `PICO4_BACKUP` | `backup/phoenix/stock` | verified EDL backup with the stock `boot` and `abl` |
+| `PICO4_LOADER` | `assets/phoenix/firehose.elf` | signed Firehose loader |
+| `PICO4_ENGINEERING_ABL` | `assets/phoenix/engineering-abl.elf` | engineering ABL image |
 | `PICO4_ENGINEERING_ABL_SHA256` | the hash of the file `device fetch-unlock-files` fetches | its expected SHA-256; the cycle refuses an empty one |
 | `PICO4_EDL` | the fetched edl-ng, else `PATH` | edl-ng executable |
 | `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/firmware.json](../tooling/firmware.json); selects `out/pico4-stage1-<firmware>.img` |
@@ -118,7 +118,7 @@ data or modifies the source image.
 
 ```sh
 python -m overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SERIAL \
-    --confirm-device ADB_SERIAL --backup backup/stock \
+    --confirm-device ADB_SERIAL --backup backup/phoenix/stock \
     --image out/pico4-stage1-5.13.7-global-seko.img \
     --windows-ncm-python python   # Windows: a Python with pyusb and libusb-package
 ```

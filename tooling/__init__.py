@@ -562,7 +562,7 @@ class Phoenix(Headset):
         return BackupSet(settings.path("backup"), settings.path("identity"), files, serials)
 
     def adopt_backup(self, imported: BackupSet) -> None:
-        """Name the imported backup in .env, and the serials it came with where .env has none."""
+        """Record the backup as the way back, and the serials it came with where none are recorded."""
         from overpressure.api.v1 import REPO  # noqa: PLC0415  # only here
         from overpressure.api.v1 import localconfig as base  # noqa: PLC0415  # only here
 
@@ -579,6 +579,12 @@ class Phoenix(Headset):
                 values[key] = value
         base.update(values)
         print("Saved in .env: " + ", ".join(sorted(values)))
+
+    def settle_files(self) -> None:
+        """Move the backups and private files an earlier release kept in backup/ and assets/ into this headset's own."""
+        from . import localconfig  # noqa: PLC0415  # it imports this package's modules: circular otherwise
+
+        localconfig.take_over()
 
     def support_files(self, folder: Path) -> None:
         """Add the dev loop's logs of its newest steps, and the headset's own bundle when its installed system answers.

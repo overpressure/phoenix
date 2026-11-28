@@ -1677,5 +1677,28 @@ class SupportFilesTests(unittest.TestCase):
         self.assertEqual(self.masks('{"serial": "ADB1"}'), {})
 
 
+
+class OwnFolderTests(unittest.TestCase):
+    """The PICO 4's backups and private files in backup/phoenix/ and assets/phoenix/, moved there once."""
+
+    def test_an_earlier_layout_moves_into_its_own_folders(self):
+        from overpressure.api.v1 import localconfig as base  # noqa: PLC0415  # only here
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(base, "ROOT", Path(folder)):
+            root = Path(folder)
+            for name in ("backup/stock/manifest.json", "backup/stock-20261016/manifest.json", "backup/device.json"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("{}", encoding="utf-8")
+            (root / "assets").mkdir()
+            (root / "assets/firehose.elf").write_bytes(b"loader")
+            HEADSET.settle_files()
+            for name in ("stock/manifest.json", "stock-20261016/manifest.json", "device.json"):
+                self.assertTrue((root / "backup/phoenix" / name).is_file(), name)
+            self.assertTrue((root / "assets/phoenix/firehose.elf").is_file())
+            settings = localconfig.load(environ={})
+            self.assertEqual(settings.path("backup"), root / "backup/phoenix/stock")
+            self.assertEqual(HEADSET.backup_set().folder, root / "backup/phoenix/stock")
+
+
 if __name__ == "__main__":
     unittest.main()
