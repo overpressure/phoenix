@@ -250,6 +250,21 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([t.id for t in reset.tasks][3:5], ["unlock", "reset"])
         self.assertTrue(HEADSET.install_plan())
 
+    def test_a_headset_prepared_already_goes_on_with_the_install_without_pico_os(self):
+        # Its progress is gone (a new release of this tooling starts over), and the headset is in this computer's
+        # maintenance system: PICO OS may be gone, so nothing may wait for it or write the bootloader again.
+        self.dev.return_value.maintenance_running.return_value = True
+        ui = self.run_stages(("connect", "prepare"), {})
+        self.assertEqual(ui.finished()["status"], "done")
+        self.assertFalse([e for e in ui.events if e["event"] == "ask"])
+        self.assertFalse([argv for argv in self.captured if Path(argv[0]).stem in ("adb", "fastboot")])
+        self.assertFalse({"stage-abl", "unlock", "flash", "backup"} & {c.split()[0] for c in self.commands()})
+        skipped = {e["task"] for e in ui.events if e["event"] == "task" and e.get("status") == "skipped"}
+        self.assertLessEqual(
+            {"find", "identity", "panel", "consent", "backup", "stage-abl", "unlock", "flash", "maintenance"}, skipped
+        )
+        self.dev.return_value.maintenance_running.assert_called_once()  # asked once per run: it may take 10 s
+
     def test_the_builds_run_the_steps_command_lines_and_the_headset_builds_the_system(self):
         argv = self.plan.argv(self.ctx(), "stage1")
         self.assertEqual(argv[-4:], ["phoenix", "build", "--firmware", "5.13.7-global-seko"])

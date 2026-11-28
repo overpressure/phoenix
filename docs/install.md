@@ -378,7 +378,9 @@ A started workflow goes on where it stopped; after an earlier run the window ope
 off* and *Start over from…* a stage (starting over at Prepare your headset or Install repeats the backup and the
 writes). A stop (*Stop*, closing the window, Ctrl-C) ends any wait at once, such as the up to ten minutes
 Connect your headset waits for USB; a task that writes (`dev stage-abl`, the unlock, `dev flash`, `dev install`,
-the Wi-Fi profile) finishes its write first.
+the Wi-Fi profile) finishes its write first. A headset in this computer's maintenance system was found, backed up,
+unlocked and flashed already: an install whose progress is gone (another release of this tooling starts it over)
+skips Connect your headset and Prepare your headset and goes on with the install, without asking to connect it.
 
 The install takes a headset from PICO OS to the installed system in four stages, with the commands of this
 document and of [device-preparation.md](device-preparation.md):
