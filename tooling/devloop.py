@@ -744,6 +744,25 @@ class Dev(Headset):
         print(f"stage 1 authenticated, started from {name}, which holds the dev image")
         return name
 
+    def holds_dev_image(self) -> bool:
+        """Tell whether recovery holds out/dev's current dev image, read back from the running stage 1.
+
+        The images are made anew when the install starts over: a maintenance system that answers may be an
+        earlier one, which dev install refuses (connect). Only the current one spares the flash.
+        """
+        image = self.work / "dev-recovery.img"
+        try:
+            expected = json.loads((self.work / "dev-image.json").read_text(encoding="utf-8")).get("recovery_sha256")
+        except (OSError, ValueError, AttributeError):
+            return False
+        if not expected or not image.is_file():
+            return False
+        try:
+            output = self.ssh(f"pico4-install hash recovery {image.stat().st_size}", 60, check=False).split()
+        except subprocess.TimeoutExpired:
+            return False
+        return output[:1] == [expected]
+
     def check_battery(self) -> None:
         """Refuse partition writes on an almost empty battery that does not charge (power.headset_refusal)."""
         reading = self.ssh(f"cat {BATTERY}/capacity {BATTERY}/status 2>/dev/null", 10, check=False)

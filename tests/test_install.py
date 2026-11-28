@@ -254,16 +254,29 @@ class PlanTests(unittest.TestCase):
         # Its progress is gone (a new release of this tooling starts over), and the headset is in this computer's
         # maintenance system: PICO OS may be gone, so nothing may wait for it or write the bootloader again.
         self.dev.return_value.maintenance_running.return_value = True
+        self.dev.return_value.holds_dev_image.return_value = True
         ui = self.run_stages(("connect", "prepare"), {})
         self.assertEqual(ui.finished()["status"], "done")
         self.assertFalse([e for e in ui.events if e["event"] == "ask"])
         self.assertFalse([argv for argv in self.captured if Path(argv[0]).stem in ("adb", "fastboot")])
-        self.assertFalse({"stage-abl", "unlock", "flash", "backup"} & {c.split()[0] for c in self.commands()})
+        # Only the images are made (here, on this computer): nothing reads the headset over EDL or writes to it.
+        self.assertEqual(self.commands(), ["build --firmware", "kernel fetch", "dev image", "dev boot-image"])
         skipped = {e["task"] for e in ui.events if e["event"] == "task" and e.get("status") == "skipped"}
         self.assertLessEqual(
             {"find", "identity", "panel", "consent", "backup", "stage-abl", "unlock", "flash", "maintenance"}, skipped
         )
         self.dev.return_value.maintenance_running.assert_called_once()  # asked once per run: it may take 10 s
+
+    def test_a_prepared_headset_with_an_earlier_maintenance_system_gets_this_one(self):
+        # The images were made anew: recovery's earlier one would be refused by the install, so the flash runs.
+        self.dev.return_value.maintenance_running.return_value = True
+        self.dev.return_value.holds_dev_image.return_value = False
+        ui = self.run_stages(("connect", "prepare"), {})
+        self.assertEqual(ui.finished()["status"], "done")
+        self.assertFalse([e for e in ui.events if e["event"] == "ask"])
+        self.assertEqual(self.commands()[-1:], ["dev flash"])
+        self.assertFalse({"device probe", "device backup", "dev stage-abl", "device unlock"} & set(self.commands()))
+        self.dev.return_value.connect.assert_called()  # the new maintenance system, logged in to
 
     def test_the_builds_run_the_steps_command_lines_and_the_headset_builds_the_system(self):
         argv = self.plan.argv(self.ctx(), "stage1")

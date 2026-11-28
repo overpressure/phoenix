@@ -762,6 +762,16 @@ class DevTests(HeadsetFixture):
         self.assertTrue(any("pico4-install hash recovery " in t for t in self.texts()))
         self.assertFalse(any("pico4-install hash boot " in t for t in self.texts()))
 
+    def test_recovery_holds_the_current_dev_image_or_not(self):
+        dev = self.make({"pico4-install hash recovery": "e" * 64})
+        self.assertFalse(dev.holds_dev_image())  # no dev image made: nothing to compare
+        (self.root / "dev/dev-recovery.img").write_bytes(b"dev image")
+        (self.root / "dev/dev-image.json").write_text(json.dumps({"recovery_sha256": "e" * 64}))
+        self.assertTrue(dev.holds_dev_image())
+        self.assertTrue(any(f"pico4-install hash recovery {len(b'dev image')}" in t for t in self.texts()))
+        (self.root / "dev/dev-image.json").write_text(json.dumps({"recovery_sha256": "a" * 64}))  # made anew
+        self.assertFalse(dev.holds_dev_image())
+
     def install_setup(
         self,
         cmdline: str = "console=x overpressure.part=recovery",
