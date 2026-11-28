@@ -863,22 +863,16 @@ class ParserTests(unittest.TestCase):
 
 
 class AfterInstallTests(unittest.TestCase):
-    def test_the_finished_page_offers_the_upgrade_the_way_back_and_help(self):
+    def test_the_finished_page_offers_only_the_check(self):
         after = HEADSET.after_install()
         self.assertEqual(after.title, "Unplug it and put it on")
         self.assertIn("sign in to Steam", after.text)
-        self.assertEqual(
-            [(a.label, a.step, a.workflow) for a in after.actions],
-            [
-                *([("Check the headset", "", "check")] if tooling.CHECK_WORKFLOW else []),
-                ("Upgrade later", "", "upgrade"),
-                ("Restore to stock", "", "restore"),
-                ("Get help", "support-bundle", ""),
-            ],
-        )
+        check = [("Check the headset", "", "check")] if tooling.CHECK_WORKFLOW else []
+        self.assertEqual([(a.label, a.step, a.workflow) for a in after.actions], check)
+        self.assertEqual([(a.label, a.step, a.workflow) for a in HEADSET.finished_page("upgrade").actions], check)
         self.assertEqual(HEADSET.finished_page("check").title, "Checked")
-        if tooling.CHECK_WORKFLOW:
-            self.assertIn("check", [a.workflow for a in HEADSET.finished_page("upgrade").actions])
+        self.assertEqual(HEADSET.finished_page("check").actions, ())
+        self.assertEqual(HEADSET.finished_page("restore").actions, ())
         keys = {step.key for step in HEADSET.steps()}
         workflows = {w.key for w in HEADSET.workflows()}
         for workflow in workflows:
