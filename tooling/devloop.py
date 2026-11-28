@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, TypeVar, cast
 
 from devices.phoenix.kernel import recovery_image
+from overpressure.api import v1 as interface
 from overpressure.api.v1 import (
     REPO,
     android,
@@ -134,6 +135,7 @@ DOWNLOAD_HOSTS = (
 )
 #: What the build reads of this repository: its scripts, the userspace definition, the stage-1 files it shares,
 #: the prebuilt helpers and the overpressure package (elfdeps), and the version.
+#: What the headset's build reads, by its path there: overpressure's files, then this headset's (build_source).
 BUILD_TREE = (
     "pyproject.toml",
     "overpressure",
@@ -149,6 +151,16 @@ BUILD_TREE = (
 
 #: This headset's folder: a development checkout (its own Git) or a downloaded release (headset.json).
 HERE = Path(__file__).resolve().parents[1]
+#: overpressure's own files, its package and pyproject.toml: the overpressure that runs this. The app's engine keeps
+#: them apart from the data root (REPO), which holds the headsets; in a checkout both are one folder.
+CODE = Path(interface.__file__).resolve().parents[3]
+#: BUILD_TREE's names under this headset's folder.
+HEADSET_PART = "devices/phoenix/"
+
+
+def build_source(name: str) -> Path:
+    """Return where BUILD_TREE's NAME is on this computer: this headset's files in HERE, overpressure's in CODE."""
+    return HERE / name.removeprefix(HEADSET_PART) if name.startswith(HEADSET_PART) else CODE / name
 
 
 def _git(*words: str) -> str:
@@ -858,7 +870,7 @@ class Dev(Headset):
 
         with tarfile.open(fileobj=target, mode="w:gz", compresslevel=1) as tar:
             for name in BUILD_TREE:
-                tar.add(ROOT / name, arcname=name, filter=keep)
+                tar.add(build_source(name), arcname=name, filter=keep)
             if packages is not None:
                 tar.add(packages, arcname="packages", filter=keep)
             for path in prefetched:

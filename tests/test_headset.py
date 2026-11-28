@@ -1359,13 +1359,26 @@ class DevTests(HeadsetFixture):
         ):
             (packages / name).parent.mkdir(parents=True, exist_ok=True)
             (packages / name).write_text("x", encoding="utf-8")
-        for name in devloop.BUILD_TREE:
-            (Path(self.root) / name).mkdir(parents=True, exist_ok=True)
-        with patch.object(devloop, "ROOT", Path(self.root)), tempfile.TemporaryFile() as tree:
-            dev.build_tree(tree, packages=packages)
-            tree.seek(0)
-            with tarfile.open(fileobj=tree, mode="r:gz") as tar:
-                names = tar.getnames()
+        # The app's layout: overpressure's files in its engine, the headset in the data root, apart.
+        code, here = Path(self.root) / "engine", Path(self.root) / "data" / "devices" / "phoenix"
+        data = Path(self.root) / "data"
+        with (
+            patch.object(devloop, "CODE", code),
+            patch.object(devloop, "HERE", here),
+            patch.object(devloop, "ROOT", data),
+        ):
+            for name in devloop.BUILD_TREE:
+                (devloop.build_source(name)).mkdir(parents=True, exist_ok=True)
+            (code / "overpressure/build").mkdir()
+            (code / "overpressure/build/build-on-headset.sh").write_text("x", encoding="utf-8")
+            (here / "scripts/build-on-headset.sh").write_text("x", encoding="utf-8")
+            with tempfile.TemporaryFile() as tree:
+                dev.build_tree(tree, packages=packages)
+                tree.seek(0)
+                with tarfile.open(fileobj=tree, mode="r:gz") as tar:
+                    names = tar.getnames()
+        self.assertIn("overpressure/build/build-on-headset.sh", names)
+        self.assertIn("devices/phoenix/scripts/build-on-headset.sh", names)
         self.assertIn("packages/headsets/phoenix/layers", names)
         self.assertIn("packages/phoenix/pico4-base/PKGBUILD", names)
         self.assertFalse([n for n in names if ".git" in n or "__pycache__" in n])
