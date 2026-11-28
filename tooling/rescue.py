@@ -416,7 +416,8 @@ def write_pins(path: Path, build: str, found: Mapping[str, Pin]) -> None:
     catalog = json.loads(path.read_text(encoding="utf-8"))
     entry = catalog["builds"][build]
     entry["rescue"] = {**entry.get("rescue", {}), **found}
-    path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8", newline="\n")
+    with path.open("w", encoding="utf-8", newline="\n") as stream:  # 3.9: no write_text(newline=)
+        stream.write(json.dumps(catalog, indent=2) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
