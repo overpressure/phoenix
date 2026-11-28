@@ -8,13 +8,16 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING
 from unittest import mock
 
 from devices.phoenix.tests.test_kernel_poc import camera_module
 from devices.phoenix.tooling import HEADSET, assets
 from overpressure.api.v1.assets import AssetError, StockFolder
 from tests.images import Ext4Image, FatImage, stock_folder
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 

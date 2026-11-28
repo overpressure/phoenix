@@ -39,7 +39,7 @@ class SendTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.cache = Path(self.tmp.name)
         self.listed = ["downloads/host/server", f"{prefetch.PACKAGE_CACHE}/alsa-1:1.6-1-aarch64.pkg.tar.zst"]
-        for path, data in zip(self.listed, (b"server\n", b"alsa")):
+        for path, data in zip(self.listed, (b"server\n", b"alsa"), strict=False):
             local = self.cache / prefetch.local(path)
             local.parent.mkdir(parents=True, exist_ok=True)
             local.write_bytes(data)

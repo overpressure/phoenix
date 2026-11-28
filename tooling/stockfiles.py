@@ -26,8 +26,9 @@ import json
 import sys
 import tarfile
 import tempfile
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import IO, Callable
+from typing import IO
 
 from overpressure.api.v1 import REPO
 from overpressure.api.v1.assets import AssetError

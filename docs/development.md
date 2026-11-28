@@ -68,13 +68,13 @@ engineering ABL), `assets/` (GPU firmware, sensor data), `cache/` (downloads), `
 
 ## Build host
 
-`python -m overpressure doctor` (*Check dependencies* in the window) checks this computer and says how to fix
+`python -m overpressure doctor` (*Check dependencies* in the app's Advanced mode) checks this computer and says how to fix
 what is missing; `python -m overpressure tools` fetches adb, fastboot and edl-ng
 ([tooling/doctor.py](../tooling/doctor.py), [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#dependencies)).
 
 | Task | Needs |
 | --- | --- |
-| Stage-1 image, assets, host tests, headset commands | Python 3.9+ on Windows, Linux or macOS (the start scripts or `uv sync` add the pinned pyusb and libusb-package); platform-tools and OpenSSH for the headset |
+| Stage-1 image, assets, host tests, headset commands | Python 3.12+ on Windows, Linux or macOS: the app's own, or a checkout's through `uv run` (`uv sync` adds the pinned pyusb and libusb-package); platform-tools and OpenSSH for the headset |
 | Userspace archive, system image, Valve's kernel, the QEMU test kernel | the build container ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)): Docker or Podman on any host. Its image has every tool, LLVM 20 and qemu-user-static, and registers the aarch64 binfmt handler (F flag) on an x86-64 engine that has none |
 | Windows NCM initialization (a stage 1 on the stock kernel: the acceptance runner's) | UsbDk; pyusb and libusb-package |
 

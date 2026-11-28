@@ -43,7 +43,7 @@ import re
 import sys
 import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, ClassVar, TypeVar
+from typing import TYPE_CHECKING, ClassVar, TypeVar
 
 from overpressure.api.v1 import REPO, android, doctor, install, qualcomm, runner, ssh, tools, usbaccess, usblink, wifi
 from overpressure.api.v1 import backup as backups
@@ -67,7 +67,7 @@ from . import doctor as checks
 from . import kernel as pinned_kernel
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from overpressure.api.v1.doctor import Check
     from overpressure.api.v1.headset import Headset, Step
@@ -235,7 +235,7 @@ PUT_DOWN = Ask(
     decline="Not now",
 )
 CHECK_WHERE = (
-    "Nothing was changed: the system stays installed. Save logs… has what the checks found; you can run them "
+    "Nothing was changed: the system stays installed. Save logs has what the checks found; you can run them "
     "again any time."
 )
 CHECKED = "The checks are done: you can pick the headset up, unplug it and put it on."
@@ -287,7 +287,7 @@ def link_problem() -> str:
     return usblink.problem(GADGET)
 
 
-def replug_until(ctx: Context, what: str, seconds: float, operation: Callable[[], T]) -> T:
+def replug_until[T](ctx: Context, what: str, seconds: float, operation: Callable[[], T]) -> T:
     """Wait as overpressure's install.replug_until does, for the PICO 4: its USB modes, its USB link."""
     return install.replug_until(ctx, what, seconds, operation, modes=USB_MODES, link=link_problem)
 
@@ -712,7 +712,7 @@ class Plan:
         backup task then takes a new backup, since the named backup is of another identity (backup_there).
         """
         settings = ctx.settings(Settings)
-        name = "device-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S") + ".json"
+        name = "device-" + dt.datetime.now(dt.UTC).strftime("%Y%m%d-%H%M%S") + ".json"
         path = old.with_name(name)
         ctx.note(
             f"PICO OS changed since {old.name} was saved ({build_version(self.saved_build(old))} to "
@@ -886,7 +886,7 @@ class Plan:
             ctx.note(f"{settings.path('backup')} holds this headset's unfinished backup: it goes on from there.")
             return True
         # Beside the backup there: a headset's backups share its own folder (backup/phoenix/).
-        new = settings.path("backup").with_name("stock-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S"))
+        new = settings.path("backup").with_name("stock-" + dt.datetime.now(dt.UTC).strftime("%Y%m%d-%H%M%S"))
         folder = new.relative_to(REPO).as_posix() if new.is_relative_to(REPO) else str(new)
         ctx.note(
             f"{settings.path('backup')} holds another or an unfinished backup: it stays, this one goes to {folder}."

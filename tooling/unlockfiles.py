@@ -8,11 +8,12 @@ are read from the archives over HTTP ranges, a few MB out of about 5 GB, and che
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from overpressure.api.v1 import ota
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 #: The hashes these downloads were verified with; PICO4_ENGINEERING_ABL_SHA256 defaults to this one.

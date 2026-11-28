@@ -117,7 +117,7 @@ def normals(
             raise LedModelError(msg)
     # The LEDs face away from the ring's centre: most normals share the sign of y with their LED.
     centre_y = sum(p[1] for p in result["right"]) / LEDS
-    agree = sum(1 for n, p in zip(right, result["right"]) if n[1] * (p[1] - centre_y) > 0)
+    agree = sum(1 for n, p in zip(right, result["right"], strict=False) if n[1] * (p[1] - centre_y) > 0)
     if agree < LEDS // 2:
         msg = "the LED normals do not belong to these models"
         raise LedModelError(msg)
@@ -135,7 +135,7 @@ def validate(result: dict[str, list[list[float]]]) -> None:
         if min(radii) < MIN_RADIUS_M or max(radii) > MAX_RADIUS_M:
             msg = f"{side}: LEDs {min(radii):.3f}-{max(radii):.3f} m from the origin, not a controller ring"
             raise LedModelError(msg)
-    worst = max(math.dist((x, -y, z), r) for (x, y, z), r in zip(result["left"], result["right"]))
+    worst = max(math.dist((x, -y, z), r) for (x, y, z), r in zip(result["left"], result["right"], strict=False))
     if worst > MIRROR_TOLERANCE_M:
         msg = f"the left model is not the right one mirrored in y ({worst * 1000:.1f} mm off)"
         raise LedModelError(msg)

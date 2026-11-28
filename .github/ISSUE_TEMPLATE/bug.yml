@@ -43,8 +43,8 @@ body:
     attributes:
       label: Logs
       description: >-
-        Attach the file Save logs… on the PICO 4's page in the window saves (in a terminal:
-        `python -m overpressure support-bundle FILE`). It holds the installer's logs, and the headset's own when its
+        Attach the file Save logs on the PICO 4's page in the app saves (in a terminal:
+        `overpressure support-bundle FILE`). It holds the installer's logs, and the headset's own when its
         system runs; serial numbers are masked. Read it before attaching it.
     validations:
       required: true

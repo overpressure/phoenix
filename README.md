@@ -107,13 +107,13 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 
 ## Install
 
-1. Download [overpressure](https://github.com/overpressure/overpressure/releases) and unpack it.
-2. Start it: double-click `Install.cmd` on Windows or `Install.command` on macOS, or run `sh install.sh` on Linux.
-3. Accept the disclaimer, choose the PICO 4 and click **Download**.
-4. Click **Install** and follow the window. It checks your computer and the headset, backs the headset up, then
+1. Download [the overpressure app](https://github.com/overpressure/overpressure#quick-start) for your computer
+   and start it.
+2. Accept the disclaimer, add the PICO 4 with **+** and open it.
+3. Click **Install** and follow the app. It checks your computer and the headset, backs the headset up, then
    installs. In between you switch on developer mode and USB debugging in PICO OS; the headset builds its new
    system itself, over your computer's internet connection.
-5. When the window says so, unplug the headset and put it on.
+4. When the app says so, unplug the headset and put it on.
 
 **Upgrade** installs a newer release and keeps your data. **Restore to stock** brings PICO OS back from the
 backup; wear the headset on the cable through PICO OS's setup, whose first start may update the lens and fan
@@ -122,9 +122,9 @@ controller. Without a backup, **Rescue PICO OS** brings it back from PICO's own 
 
 ## If something goes wrong
 
-The window says what state the headset is in and what to do next; starting it again goes on where it stopped. If
+The app says what state the headset is in and what to do next; starting it again goes on where it stopped. If
 the headset doesn't answer, hold its power button for about 10 seconds until PICO OS or the system starts, then
-start the window again. To report a problem, click **Save logs…** on the PICO 4's page in the window and attach
+start the app again. To report a problem, click **Save logs** on the PICO 4's page in the app and attach
 the file to [an issue](https://github.com/overpressure/phoenix/issues/new/choose); it leaves out your headset's
 serial numbers.
 

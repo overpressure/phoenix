@@ -49,7 +49,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Callable, TypeVar, cast
+from typing import IO, TYPE_CHECKING, TypeVar, cast
 
 from devices.phoenix.kernel import recovery_image
 from overpressure.api.v1 import (
@@ -80,7 +80,7 @@ from . import hardware_test as hw
 from .cycle import Headset, run
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Sequence
+    from collections.abc import Callable, Generator, Sequence
 
     from overpressure.api.v1.process import Timing
 
@@ -1039,7 +1039,7 @@ class Dev(Headset):
             json.dumps(
                 {
                     "system": str(system),
-                    "since": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                    "since": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
                 }
             )
             + "\n",
@@ -1169,7 +1169,7 @@ class Dev(Headset):
         if found is not None:
             state = hw.userspace_state(found)
             state["installed"] = True
-            state["booted"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+            state["booted"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
             (self.work / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         print(f"installed system running (from archive {archive[:12]})")
 
@@ -1215,7 +1215,7 @@ class Dev(Headset):
 
         Each runs whatever the others found, and the result file is the release's record.
         """
-        folder = self.work.parent / "release" / dt.datetime.now(dt.timezone.utc).astimezone().strftime("%Y%m%d-%H%M%S")
+        folder = self.work.parent / "release" / dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S")
         folder.mkdir(parents=True, exist_ok=True)
         checks = {"listeners": "pico4-listeners", "still gate": "pico4-still-gate 60"}
         results: dict = {"acceptance": "passed" if self.check() == 0 else "failed"}
@@ -1232,7 +1232,7 @@ class Dev(Headset):
         for name, command in checks.items():
             try:
                 results[name] = {"status": "passed", "output": self.ssh(command, 600)}
-            except (RuntimeError, subprocess.TimeoutExpired) as exc:  # noqa: PERF203  # each check fails on its own
+            except (RuntimeError, subprocess.TimeoutExpired) as exc:  # each check fails on its own
                 results[name] = {"status": "failed", "output": str(exc)[-2000:]}
         if attended:
             try:
@@ -1309,7 +1309,7 @@ class Dev(Headset):
         part only (DevChecks.PARTS), as the installer's check workflow does, one task each.
         """
         state = json.loads((self.work / "state.json").read_text(encoding="utf-8"))
-        stamp = dt.datetime.now(dt.timezone.utc).astimezone().strftime("%Y%m%d-%H%M%S")
+        stamp = dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S")
         folder = self.work / (f"check-{stamp}" + (f"-{part}" if part else ""))
         checks = DevChecks(self, folder, self.boot_build_info(), self.identity())
         checks.installer_check = installer
@@ -1577,7 +1577,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915 
     dev = Dev(localconfig.load())
     try:
         if args.command == "stage-abl":
-            folder = WORK / ("stage-abl-" + dt.datetime.now(dt.timezone.utc).astimezone().strftime("%Y%m%d-%H%M%S"))
+            folder = WORK / ("stage-abl-" + dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S"))
             folder.mkdir(parents=True)
             Headset(dev.s, folder).stage_abl()
         elif args.command == "check":

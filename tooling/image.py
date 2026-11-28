@@ -12,7 +12,7 @@ verified list). Nothing of PICO OS's is downloaded unless --stock-boot names a U
 overpressure's stage 1 (overpressure/stage1.py) with the PICO 4's spec: its packages, its
 overlay (initramfs/), the prebuilt pico4-reboot, its kernel arguments, and its
 own files in the root (hostname, build record). The stock kernel, device tree, load addresses
-and OS version/patch level stay byte for byte. Pure Python 3.9+, no dependencies.
+and OS version/patch level stay byte for byte. Pure Python 3.12+, no dependencies.
 """
 
 from __future__ import annotations
@@ -211,7 +211,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     # SOURCE_DATE_EPOCH makes the whole image byte-reproducible.
     epoch = os.environ.get("SOURCE_DATE_EPOCH")
-    when = dt.datetime.fromtimestamp(int(epoch), dt.timezone.utc) if epoch else dt.datetime.now(dt.timezone.utc)
+    when = dt.datetime.fromtimestamp(int(epoch), dt.UTC) if epoch else dt.datetime.now(dt.UTC)
     build_info = {
         "built": when.strftime("%Y-%m-%d %H:%M UTC"),
         "stock": label,

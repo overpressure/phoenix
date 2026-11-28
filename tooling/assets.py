@@ -45,9 +45,9 @@ import shutil
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from devices.phoenix.kernel import imx471_mode
 from overpressure.api.v1 import REPO
