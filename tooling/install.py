@@ -885,7 +885,9 @@ class Plan:
         if self.unfinished_here(ctx):
             ctx.note(f"{settings.path('backup')} holds this headset's unfinished backup: it goes on from there.")
             return True
-        folder = "backup/stock-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+        # Beside the backup there: a headset's backups share its own folder (backup/phoenix/).
+        new = settings.path("backup").with_name("stock-" + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S"))
+        folder = new.relative_to(REPO).as_posix() if new.is_relative_to(REPO) else str(new)
         ctx.note(
             f"{settings.path('backup')} holds another or an unfinished backup: it stays, this one goes to {folder}."
         )
