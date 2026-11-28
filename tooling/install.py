@@ -127,24 +127,17 @@ PLUG_IN = Ask(
     "plug-in",
     "action",
     "Connect your headset",
-    "In PICO OS, turn on developer mode and USB debugging (Settings, General, About: tap the software "
-    "version seven times; then Developer, USB debugging). Plug the headset into this computer with a USB-C "
-    'data cable, put it on and accept the USB debugging prompt ("Always allow from this computer").',
+    "In PICO OS, tap Settings, General, About, Software version seven times, then turn on Developer, USB "
+    "debugging. Plug the headset in with a USB-C data cable, put it on and allow USB debugging.",
 )
 CONSENT = Ask(
     "consent",
     "confirm",
     "Erase your headset?",
-    "Preparing erases your headset: unlocking its bootloader wipes PICO OS's apps, games and data, and the "
-    "install then replaces PICO OS. What is left of the warranty ends.\n\n"
-    "First the installer copies the headset's storage, except your apps and data, to this computer. That "
-    "backup is your way back to PICO OS, and every later write to the headset is checked against it: keep "
-    "it, and a copy of it somewhere safe.\n\n"
-    "This has run on one headset so far. If a step fails, the installer says what state the headset is in "
-    "and what to do; keep the cable in until it says so.",
+    "PICO OS, its apps, games and data are replaced, and the warranty ends. A backup goes to this computer "
+    "first: it is your way back to PICO OS, so keep it safe.",
     accept="Erase and continue",
-    consent="I agree that my headset is erased: PICO OS, its apps, games and data are replaced, after a backup to "
-    "this computer.",
+    consent="I agree to have my headset and all its data erased.",
 )
 FACTORY_RESET = Ask(
     "factory-reset",
@@ -196,9 +189,8 @@ RESCUE_CONSENT = Ask(
     "consent",
     "confirm",
     "Rescue PICO OS?",
-    "The rescue writes PICO OS back over whatever is on your headset: its system, apps and data are erased. Its "
-    "own partitions (calibration, the modem's) stay as they are.",
-    consent="I agree that whatever is on my headset is erased and PICO OS written back over it.",
+    "PICO OS is written back over whatever is on the headset. Its calibration stays.",
+    consent="I agree to have my headset and all its data erased.",
 )
 RESCUED = (
     "PICO OS starts its first-time setup; the first start takes a few minutes. Turn on developer mode and USB "
@@ -232,9 +224,8 @@ PUT_DOWN = Ask(
     "put-down",
     "action",
     "Put the headset on a table",
-    "Keep the cable in and put the headset on a stable table, its front cameras facing the room. Switch the "
-    "controllers on and lay them next to it if you like. Then don't touch it until every check is ticked off: "
-    "about 5 minutes. Nothing is changed on the headset.",
+    "Cable in, front cameras facing the room, controllers on beside it if you like. Don't touch it for about "
+    "5 minutes. Nothing on it changes.",
     accept="Start the checks",
     decline="Not now",
 )
@@ -247,26 +238,22 @@ UPGRADE_PLUG_IN = Ask(
     "plug-in",
     "action",
     "Connect your headset",
-    "Switch the headset on and plug it into this computer with its USB-C data cable. It may be running the "
-    "system or be off in its charger screen; the installer starts its maintenance system from there.",
+    "Switch the headset on and plug it in with a USB-C data cable.",
 )
 UPGRADED = "Upgraded. Unplug the headset and put it on: your account, games, settings and Wi-Fi are as you left them."
 RESTORE_CONSENT = Ask(
     "consent",
     "confirm",
     "Erase the system?",
-    "Restoring erases the SteamOS-compatible system and everything on it: your Steam account on the headset, "
-    "games, settings and Wi-Fi. PICO OS comes back from your backup as it came, with a fresh setup.\n\n"
-    "Keep the cable in until the installer says so; each step can be started again if it stops.",
+    "Your Steam account, games, settings and Wi-Fi on the headset go. PICO OS comes back from your backup.",
     accept="Erase and restore",
-    consent="I agree that the system on my headset and everything on it is erased: my Steam account, games, "
-    "settings and Wi-Fi there.",
+    consent="I agree to have the system on my headset and all its data erased.",
 )
 RESTORE_PLUG_IN = Ask(
     "plug-in",
     "action",
     "Connect your headset",
-    "Switch the headset on and plug it into this computer with its USB-C data cable.",
+    "Switch the headset on and plug it in with a USB-C data cable.",
 )
 PICO_OS_SETUP = Ask(
     "pico-os",
