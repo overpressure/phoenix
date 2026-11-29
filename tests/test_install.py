@@ -17,6 +17,7 @@ from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import install as plan
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import doctor, qualcomm, ssh, tools, usbaccess, wifi
+from overpressure.api.v1 import progress as progress_lines
 from overpressure.api.v1.doctor import Check
 from overpressure.api.v1.headset import BackupSet
 from overpressure.api.v1.install import Ask, Context, Engine, Stage, Stopped, Task
@@ -241,6 +242,13 @@ class PlanTests(unittest.TestCase):
                 # overpressure the install checks at its end.
                 ["wifi", "ssh-key", "install", "installed", "wifi-profile", *END_CHECK, "ready"],
             ],
+        )
+        # The build and install shows its parts: their estimates make the task's.
+        build = next(t for t in stages[3].tasks if t.id == "install")
+        self.assertEqual([p.title for p in build.parts][1], "Build the system")
+        self.assertEqual(
+            sum(progress_lines.estimate_seconds(p.estimate) or 0 for p in build.parts),
+            progress_lines.estimate_seconds(build.estimate),
         )
         writes = [t.id for s in stages for t in s.tasks if t.writes]
         self.assertEqual(writes, ["stage-abl", "unlock", "flash", "install", "wifi-profile"])

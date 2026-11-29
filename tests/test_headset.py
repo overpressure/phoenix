@@ -888,8 +888,10 @@ class DevTests(HeadsetFixture):
             dev.install(system)
         shown = [found for found in map(progress.parse, out.getvalue().splitlines()) if found is not None]
         writes = [f for f, text in shown if text.startswith("writing ") and f is not None]
-        self.assertEqual(writes, sorted(writes))  # boot, then super, on one meter
-        self.assertAlmostEqual(writes[-1], devloop.INSTALL_WRITES)
+        self.assertEqual(writes, sorted(writes))  # boot, then super, on one meter: the part of the writes
+        self.assertAlmostEqual(writes[-1], 1.0)
+        begun = [found[0] + 1 for found in map(progress.parse_part, out.getvalue().splitlines()) if found is not None]
+        self.assertEqual(begun, [devloop.WRITE, devloop.START])  # the image came from this computer: no send, no build
         self.assertEqual(
             [text for _, text in shown if not text.startswith("writing ")],
             [
@@ -1429,8 +1431,13 @@ class DevTests(HeadsetFixture):
             patch.object(devloop.Dev, "build_tree", lambda _self, target, *_, **__: target.write(b"tree")),
         ):
             # From the installed system (its session stops), and from stage 1 (pico4-install build).
-            installed = dev.build_on_headset(stage1=False)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                installed = dev.build_on_headset(stage1=False)
             first = dev.build_on_headset(stage1=True)
+        # Its parts: the send, then the build once everything is sent (the install's progress, INSTALL_PARTS).
+        begun = [found[0] + 1 for found in map(progress.parse_part, out.getvalue().splitlines()) if found is not None]
+        self.assertEqual(begun, [devloop.SEND, devloop.BUILD])
         for built, (argv, tree) in zip((installed, first), streamed, strict=False):
             self.assertEqual(built["path"], f"{devloop.HEADSET_BUILD}/out/pico4-system.img.zst")
             self.assertEqual(tree, b"tree")
