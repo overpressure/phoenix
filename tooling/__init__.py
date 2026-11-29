@@ -171,7 +171,7 @@ class Phoenix(Headset):
                 "Userspace archive",
                 "Image",
                 (
-                    "scripts/build-userspace.sh",
+                    "build-userspace.sh",
                     "{build_root}",
                     "{output}",
                     "{refresh}",
@@ -192,20 +192,20 @@ class Phoenix(Headset):
                         help="every recipe, instead of the pinned release's packages; slow on x86-64",
                     ),
                 ),
-                script=True,
+                builder=True,
                 linux_root=True,
             ),
             Step(
                 "system",
                 "System image for super",
                 "Image",
-                ("scripts/build-system-image.sh", "{archive}", "{image}"),
+                ("build-system-image.sh", "{archive}", "{image}"),
                 "The installed system's read-only ext4 image from the userspace archive.",
                 (
                     Param("archive", "Userspace archive", archive, "path"),
                     Param("image", "System image", system, "path"),
                 ),
-                script=True,
+                builder=True,
                 linux_root=True,
             ),
             Step(

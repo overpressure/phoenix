@@ -5,7 +5,7 @@
 | What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
 | Install, upgrade, back to stock | `overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
-| Code | [`tooling/installer/install.py`](../tooling/installer/install.py), [`tooling/development/devloop.py`](../tooling/development/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
+| Code | [`tooling/installer/install.py`](../tooling/installer/install.py), [`tooling/development/devloop.py`](../tooling/development/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 
 Installing replaces PICO OS's system and data. The way back writes them from the EDL backup; PICO OS then
 starts with fresh data, as after a factory reset, because the backup does not hold its userdata. The
@@ -245,9 +245,9 @@ chunks.
 ## Built on the headset
 
 The headset builds its own system: no build on the owner's computer, and no Docker or Podman there. This
-repository's build part (its scripts, the userspace definition and pin, the `overpressure` package, the stage-1
+repository's build part (its sources, the userspace definition and pin with its build hooks, the `overpressure` package, the stage-1
 files the image shares; about 1 MB) goes over SSH, and
-[`scripts/build-on-headset.sh`](../scripts/build-on-headset.sh) runs on the data partition, in
+[overpressure's `build/build-on-headset.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-on-headset.sh) runs on the data partition, in
 `/data/var/tmp/pico4-build`:
 
 - **The build host.** Holo Core aarch64's rootfs, the one the pinned overpressure/packages builds in (its hash in
@@ -327,7 +327,7 @@ About 3 GB, kept in `cache/headset/phoenix` for the next upgrade, laid out as th
 an earlier pin go. A package whose version has an epoch (`1:1.6.8`) lies there with `%3A` for the colon, which Windows
 allows in no file name; the headset gets the name pacman gives it. The install sends the files in the tree's stream
 (`src/prefetch`), all of them to an empty build folder, only those it lacks to one a stopped build left, and
-[build-on-headset.sh](../scripts/build-on-headset.sh) moves each into place before the build starts. The upstream
+[build-on-headset.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-on-headset.sh) moves each into place before the build starts. The upstream
 packages lie beside the build environment (`root/downloads/packages`), whose package cache a new environment empties:
 `build-userspace.sh` links them into it. The build then
 starts a new base root with the PC's databases (`build-userspace.sh --databases`) and installs the build host's python
@@ -506,7 +506,7 @@ overpressure dev flash              # a new dev image: the maintenance stage 1; 
 overpressure dev recovery           # or, with the dev image in recovery already: into it
 overpressure dev install --on-headset   # the headset builds the system; boot, super, userdata (if new)
 # Or a system image built here, in the build container, then dev install without --on-headset:
-overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 overpressure dev check              # the acceptance checks, on the installed system (both controllers on)
 overpressure dev installed          # after a later reboot: connect to it again

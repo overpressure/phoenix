@@ -95,12 +95,13 @@ checks the links; a link may not leave this repository, so links to overpressure
   tag there and the pin here.
 - `src/`: the project's C sources outside the packages (`reboot/`, `splash/`). `pico4-slamd`, which
   runs PICO OS's head tracker (libSlam) in a bionic root, is a package of overpressure/packages.
-- `scripts/`: `build-userspace.sh`, `build-system-image.sh`, `build-kernel-step.sh`, `build-on-headset.sh` (the
-  headset's own build, its fan in `build-on-headset-hook.sh`): overpressure's `overpressure/build/` scripts with this
-  folder, whose part of the userspace build is `userspace/build.sh` (its prefix, masks, ELF exceptions and adaptation
-  hooks); `upgrade-check.sh` (the weekly build on Valve's newest packages), `c-tests.sh`,
-  `upstream.py`, `windows-share-internet.ps1` and the on-headset preflight
-  (`preflight-device.sh`). The image holds no file of PICO OS's, only links
+- The builds are overpressure's `overpressure/build/` scripts, run with this folder (the window's builder steps,
+  the headset's own build, `kernel build`, the weekly `upgrade-check.sh`); this headset's parts of them are
+  `userspace/build.sh` (its prefix, masks, ELF exceptions and adaptation hooks) and
+  `userspace/build-on-headset-hook.sh` (the fan during the headset's own build). `scripts/`: `c-tests.sh` (the C
+  tests of `src/`) and `preflight-hook.sh` (the PICO 4's checks in overpressure's preflight under PICO OS).
+  Sharing a Windows PC's internet over USB is overpressure's `windows-share-internet.ps1`. The image holds no file
+  of PICO OS's, only links
   (`userspace/stock-links.txt`) to the data partition's copy, which `dev install` writes from the headset's backup,
   and to PICO OS's modem, dsp and bluetooth partitions, mounted read-only at boot (docs/install.md#pico-oss-files).
   The headset's own factory data is not extracted: the image links to persist, mounted read-only at boot
@@ -128,11 +129,11 @@ overpressure build --firmware 5.13.7-global-seko   # stage-1 image -> out/, from
 # builds the recipes that differ from the pinned commit's, --build-packages every recipe, with native
 # clang/lld on x86-64). The image holds no file of PICO OS's: dev install writes them to the data
 # partition from the headset's own backup (docs/install.md#pico-oss-files):
-overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 # The headset stays in development mode (settings from .env). The installed system is the integration
 # test (docs/install.md): the image in the build container, then from the maintenance stage 1:
-overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 # Commands that touch the headset ask the disclaimer first; unattended (an agent, a script):
 # overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
@@ -225,7 +226,7 @@ passed.
   changed stage-1 image needs `overpressure build`, `dev image` and `dev flash` (dev image takes
   the stage-1 image as it is); the installed system's boot image holds no stage 1. `dev install
   --on-headset` sends the tree's build part and builds on the data partition: in the installed system when it
-  runs, else in stage 1; scripts/build-on-headset.sh comes with the tree, `pico4-install` with stage 1.
+  runs, else in stage 1; overpressure's build/build-on-headset.sh comes with the tree, `pico4-install` with stage 1.
 - **Deadlines.** Device-side deadlines return the headset to fastboot; `dev reboot` starts
   stage 1 from there without a flash. The dev image's maximum runtime (an hour) counts from the
   last `overpressure dev` command, which renews it; plain `ssh` does not. A kernel panic reboots after 5 s (`panic=5`, the

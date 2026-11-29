@@ -26,8 +26,7 @@ class Runner(acceptance.AcceptanceRunner):
     STOCK = "PICO OS"
     NAME = "an original PICO 4"
     PREFIX = "pico4"
-    PREFLIGHT_SCRIPT = ROOT / "scripts/preflight-device.sh"
-    PREFLIGHT_DIR_VARIABLE = "PICO4_PREFLIGHT_DIR"
+    PREFLIGHT_HOOK = ROOT / "scripts/preflight-hook.sh"
     STATUS_MARKER = b"PICO 4 Linux"
     REBOOT = "pico4-reboot"
 

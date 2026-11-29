@@ -8,7 +8,7 @@ ASSETS/KIND-VERSION (VERSION: the backup's firmware number, 5.13.7), each into a
 that replaces the old one only when it is complete. stock-files packs the same kinds for the
 install (tooling/stock/stockfiles.py). Python on any system: the images are read by
 overpressure's ext4 and FAT readers (docs/development.md#stock-firmware). Each folder holds a
-manifest.json with its sources and every file's SHA-256, which scripts/build-userspace.sh reads:
+manifest.json with its sources and every file's SHA-256, which overpressure's build/build-userspace.sh reads:
 
   graphics-firmware  a650_gmu.bin, a650_sqe.fw, a650_zap.mdt and .b00-.b02 (vendor /firmware),
                      venus.mdt and .bNN, the video codec (modem /image)

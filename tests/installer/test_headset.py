@@ -703,11 +703,12 @@ class DevTests(HeadsetFixture):
         self.assertEqual(devloop.PROFILE.build_tree, devloop.BUILD_TREE)
         self.assertEqual(devloop.PROFILE.build_dir, devloop.HEADSET_BUILD)
         # Its own paths from this headset's folder, wherever it lies (the app keeps it apart from overpressure's).
-        self.assertEqual(dev.build_source("devices/phoenix/scripts"), devloop.HERE / "scripts")
+        self.assertEqual(dev.build_source("devices/phoenix/userspace"), devloop.HERE / "userspace")
         self.assertEqual(dev.build_source("overpressure"), devloop.maintenance.CODE / "overpressure")
         for name in devloop.BUILD_TREE:
             self.assertTrue(dev.build_source(name).exists(), name)
-        self.assertTrue((devloop.HERE / "scripts/build-on-headset.sh").is_file())  # its part of the build
+        # Its part of the build on the headset: the fan beside it (overpressure's build-on-headset.sh sources it).
+        self.assertTrue((devloop.HERE / "userspace/build-on-headset-hook.sh").is_file())
 
     def test_the_installed_system_s_build_is_looked_for_in_the_dev_s_out_folder_only(self):
         (self.root / "dev").mkdir(exist_ok=True)

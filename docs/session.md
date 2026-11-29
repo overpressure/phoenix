@@ -286,7 +286,7 @@ the session (`wait-first-run --pending`). During the setup:
   (`layout_english_overlay.json`) has no underscore on any of its three planes: its shift plane repeats
   the number row and its symbols plane has two tildes, so an underscore can be typed nowhere the keyboard
   is shown. The image build puts the underscore in the second tilde's place
-  ([build-userspace.sh](../scripts/build-userspace.sh)); a layout of Valve's that has an underscore
+  ([build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh)); a layout of Valve's that has an underscore
   stays as it is.
 - **Room view on** (the compositor's `set_camera_roomview_enabled`, [xr.md](xr.md#passthrough)); the dark
   room shows only while the cameras have no image. The system UI sets the room view as it starts, so the
@@ -638,7 +638,7 @@ so they run in both sessions.
 
 ## Build
 
-The session's parts are packages of the userspace archive (`scripts/build-userspace.sh`,
+The session's parts are packages of the userspace archive (overpressure's `build/build-userspace.sh`,
 [development.md](development.md)):
 
 | Package | Sources | Installs |

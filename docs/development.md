@@ -59,10 +59,11 @@ kernel/           the pinned release of overpressure/linux (release.json), build
                   recovery_image.py
 src/              C sources outside the packages: reboot/ (pico4-reboot), splash/ (pico4-splash)
 prebuilt/         static aarch64 pico4-reboot and pico4-splash, so stage 1 builds without a compiler
-scripts/          build-userspace.sh, build-system-image.sh, build-on-headset.sh (with its fan hook),
-                  build-kernel-step.sh: overpressure's build/ scripts with this folder; upgrade-check.sh (with
-                  upstream.py), c-tests.sh and the on-headset preflight
-userspace/build.sh  this headset's part of the userspace build: its prefix, masks and adaptation hooks
+scripts/          c-tests.sh (the C tests of src/), preflight-hook.sh (the PICO 4's part of overpressure's
+                  preflight under PICO OS)
+userspace/build.sh  this headset's part of the userspace build: its prefix, masks and adaptation hooks;
+                  build-on-headset-hook.sh its part of the build on the headset (the fan). The builds themselves
+                  are overpressure's build/ scripts, run with this folder
 .github/          CI (against overpressure's main), the release, the weekly upgrade check
 tests/            host tests (unittest), in the tooling's folders (installer/, development/, stock/,
                   controllers/, checks/), qemu/
@@ -177,7 +178,7 @@ user's backup remains the way back to stock and the reference of the write check
 ```sh
 # In the build container, as root (the window's "Userspace archive" step and make userspace do the
 # same with these defaults):
-overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 ```
 
@@ -243,15 +244,15 @@ Valve publishes meanwhile is checked weekly in CI on GitHub's ARM64 runner
 Mondays, or by hand), and on any computer with the build container:
 
 ```sh
-overpressure container run -- bash devices/phoenix/scripts/upgrade-check.sh \
+overpressure container run -- bash overpressure/build/upgrade-check.sh devices/phoenix \
     /var/tmp/pico4-upgrade-check out/upgrade-check
 ```
 
-[`upgrade-check.sh`](../scripts/upgrade-check.sh) needs none of PICO OS's files:
+[overpressure's `upgrade-check.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/upgrade-check.sh) needs none of PICO OS's files:
 
 | Part | What it does | Fails when |
 | --- | --- | --- |
-| Userspace | `build-userspace.sh --refresh --update-lock` in its own build root; [`upstream.py lock-diff`](../scripts/upstream.py) lists every package that moved since the pinned `packages.lock`, the session's packages first | a project package does not build, a patch does not apply, or a dependency stays unresolved |
+| Userspace | `build-userspace.sh --refresh --update-lock` in its own build root; [`upstream.py lock-diff`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/upstream.py) lists every package that moved since the pinned `packages.lock`, the session's packages first | a project package does not build, a patch does not apply, or a dependency stays unresolved |
 
 `out/upgrade-check/upgrade-check.md` is the summary; the CI run's page shows it. A moved package that still
 builds fails nothing: whether the session runs on it is the headset's check before a release.
