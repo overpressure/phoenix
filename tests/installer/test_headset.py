@@ -292,9 +292,20 @@ class CycleTests(HeadsetFixture):
     def test_a_boot_that_differs_from_the_backup_goes_back_before_the_stock_abl(self):
         # The restore's debug start leaves its own boot image: the backup's goes back over EDL, then the ABL.
         self.readback = b"the debug start's boot image"
-        self.run_cycle(self.make())
+        c = self.make()
+        drained: list[int] = []
+
+        def reader() -> int:
+            drained.append(len([w for w in self.calls if "device restore-abl" in " ".join(w)]))
+            return 0
+
+        c.stale_reader = reader
+        self.run_cycle(c)
         writes = [" ".join(w) for w in self.calls if "device restore-abl" in " ".join(w)]
         self.assertEqual([w.split("--partition ")[1].split()[0] for w in writes], ["boot", "abl"])
+        # Between the two: what the loader still sent after the boot's readback is read (it broke the ABL's session).
+        self.assertTrue(drained)
+        self.assertEqual(set(drained), {1})
         self.assertTrue(all("--readback" in w and "--execute" in w for w in writes))
 
     def test_the_restore_ends_on_pico_os_with_or_without_usb_debugging(self):

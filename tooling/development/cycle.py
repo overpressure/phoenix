@@ -314,6 +314,12 @@ class Cycle(Headset):
         if backups.digest(self.folder / "boot-readback.bin")["sha256"] != expected["sha256"]:
             print(f"   boot differs from {stock.name} (the debug start's): the backup's goes back", flush=True)
             self.write_back("boot")
+            # What the loader sent after the boot's readback waits in front of the next session's answers, which
+            # then met it and found no partitions (on the headset): read it first.
+            read = self.stale_reader or (
+                qualcomm.ComReader() if sys.platform == "win32" else qualcomm.UsbReader().queued
+            )
+            print(f"   read {qualcomm.drain_session(read, self.clock)} bytes the loader still sent", flush=True)
         self.write_back("abl")
         self.edl("reset", "--mode", "Reset", log="reset-final")
         self.drain()  # Linux: the loader resets only once its last message is read

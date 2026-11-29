@@ -155,7 +155,8 @@ USB_DEBUGGING = Ask(
     "USB debugging in PICO OS",
     "The restore turns USB debugging on for PICO OS's first start, so that it finishes by itself, and off again at "
     "the end. Keep it on to reach PICO OS over USB right away, to install the system again later, say: as its own "
-    "switch in Developer settings does. You can turn it off there whenever you like.",
+    "switch in Developer settings does. PICO OS then lets any computer on the cable use it without asking. You can "
+    "turn it off there whenever you like.",
     fields=(Field("keep", "Keep USB debugging on in PICO OS", choice=True),),
 )
 #: PICO OS's first start after the restore wrote its system: the debug start, which the installer goes on from.

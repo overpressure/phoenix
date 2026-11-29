@@ -748,7 +748,8 @@ class Plan(roles.Roles[Settings]):
             Stage(
                 "bootloader",
                 "Stock bootloader",
-                "The stock boot image is checked, then PICO OS's own bootloader goes back from the backup.",
+                "The boot image goes back from the backup where the first start had its own, then PICO OS's own "
+                "bootloader; PICO OS starts.",
                 (
                     self.step_task(
                         "restore-abl",
