@@ -195,7 +195,7 @@ PROFILE = maintenance.Profile(
 )
 
 
-class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
+class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
     """The development loop's steps on a headset in development mode, on overpressure's maintenance client."""
 
     profile = PROFILE
