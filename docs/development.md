@@ -50,7 +50,7 @@ tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
   controllers/      controller data from PICO OS's libraries: ledmodel.py, aimgrip.py, leverarm.py,
                     controllermodel.py
   checks/           validators of the on-headset checks: userspace.py, graphics.py
-initramfs/        stage 1: files added to the Alpine ramdisk (pico4-init, services, pico4-install)
+initramfs/        stage 1: the PICO 4's values for overpressure's runtime (etc/overpressure/headset) and pico4-install
 userspace/        stage 2: the SteamOS-compatible userspace
   packages.json     the release of overpressure/packages the image is built from: its definition, the
                     project's packages and the adaptation layer (its pico4-* packages)
@@ -269,7 +269,7 @@ builds fails nothing: whether the session runs on it is the headset's check befo
 | Shellcheck over every tracked shell script, down to warnings (CI runs it) | `overpressure container run -- python3 scripts/run-shellcheck.py --repo devices/phoenix` | seconds |
 | Links, private data (CI runs them) | `python scripts/check-docs.py --repo devices/phoenix`, `python scripts/check-private.py --repo devices/phoenix --history` | seconds |
 | On the headset: the integration test | `overpressure dev install` and `dev check`, on the installed system | minutes; [hardware-testing.md](hardware-testing.md) |
-| Optional: stage 1 on a QEMU test kernel (from `tests/qemu/build-test-kernel.sh`) | `devices/phoenix/tests/qemu/run-selftest.sh` (`make qemu-stage1`) | about 3 min |
+| Optional: stage 1 on a QEMU test kernel (from overpressure's `tests/qemu/build-test-kernel.sh`) | `tests/qemu/run-selftest.sh` (`make qemu-stage1`) | about 3 min |
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs overpressure's checks of a headset repository
 ([headset-ci.yml](https://github.com/overpressure/overpressure/blob/main/.github/workflows/headset-ci.yml)), with the

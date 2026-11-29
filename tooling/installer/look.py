@@ -27,7 +27,6 @@ from overpressure.api.v1.usbaccess import UsbMode
 if TYPE_CHECKING:
     from devices.phoenix.tooling.localconfig import Settings
 
-HOST = "172.16.42.1"
 #: What PICO OS is asked over adb, one line each, in this order.
 PROPERTIES = (
     "ro.build.fingerprint",

@@ -12,7 +12,9 @@ shares with other headsets come from the overpressure package.
 
 from __future__ import annotations
 
+import ipaddress
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import backup, maintenance, qualcomm, ssh, usblink, wifi
@@ -31,13 +33,13 @@ from overpressure.api.v1.headset import (
     Workflow,
     tools_step,
 )
+from overpressure.api.v1.localconfig import parse
 from overpressure.api.v1.usbaccess import UsbMode
 
 from .installer import texts  # the owner's words alone: it imports nothing of this package
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
-    from pathlib import Path
 
     from overpressure.api.v1.doctor import Check, Host
     from overpressure.api.v1.headset import Found
@@ -48,9 +50,21 @@ if TYPE_CHECKING:
 ADB_MODE = UsbMode("PICO OS with USB debugging", "2d40", "00b7")
 FASTBOOT_MODE = UsbMode("fastboot mode", "18d1", "d00d")
 USB_MODES = (ADB_MODE, FASTBOOT_MODE, qualcomm.EDL_MODE)
-#: Its maintenance system's and installed system's USB network gadget (usb-gadget): generic IDs, its product
-#: string, the network and the one lease it hands the PC, and the NetworkManager profile a fix adds.
-GADGET = usblink.Gadget("1d6b", "0104", "PICO 4 Linux", "172.16.42.0/24", "172.16.42.2", "overpressure-phoenix")
+#: Its values for overpressure's runtime, written once in initramfs/etc/overpressure/headset (the maintenance
+#: system and the installed system source them): its names, its USB link, its programs, its data partition.
+VALUES = parse((Path(__file__).resolve().parents[1] / "initramfs/etc/overpressure/headset").read_text(encoding="utf-8"))
+#: The headset's address on its USB link, and the PC's.
+HOST, HOST_IP = VALUES["OP_IP"], VALUES["OP_HOST_IP"]
+#: Its maintenance system's and installed system's USB network gadget (usb-gadget): the runtime's generic IDs, its
+#: product string, the network and the one lease it hands the PC, and the NetworkManager profile a fix adds.
+GADGET = usblink.Gadget(
+    "1d6b",
+    "0104",
+    VALUES["OP_USB_PRODUCT"],
+    str(ipaddress.ip_interface(f"{HOST}/{VALUES['OP_PREFIX']}").network),
+    HOST_IP,
+    "overpressure-phoenix",
+)
 #: The way out of a stale EDL session: the power button ends EDL mode, and the next attempt enters it afresh.
 EDL_RESTART = (
     "Hold the power button for about 10 s until the headset restarts, keep the cable in, then run the step "

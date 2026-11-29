@@ -222,15 +222,15 @@ password accepted) and `-W 4194304`: a 4 MiB receive window carries 26 to 28 MB/
 25 MB/s); the readback checks it. Runner and dev images also carry an `authorized_keys` entry for the run's or
 the loop's key ([hardware-testing.md](hardware-testing.md)).
 
-The web server is BusyBox `httpd` on port 80 (`/srv/www`):
+The web server is BusyBox `httpd` on port 80, with overpressure's status page (`/srv/www`, [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#the-maintenance-system)) in the PICO 4's words:
 
 | Path | Content |
 | --- | --- |
 | `/` | status, refreshed every 5 s; links; buttons to rerun the probe and to reboot into PICO OS, fastboot or recovery |
-| `/cgi-bin/status` | `pico4-info` as text |
+| `/cgi-bin/status` | `overpressure-info` as text |
 | `/cgi-bin/log?boot`, `?dmesg`, `?services`, `?pstore` | `boot.log`, kernel log, service logs (last 200 lines each), pstore of the previous boot |
 | `/report/`, `/cgi-bin/report` | the hardware report, browsable and as `report.tar.gz` (collected first if missing) |
-| `POST /cgi-bin/probe` | rerun `pico4-probe` |
+| `POST /cgi-bin/probe` | rerun `overpressure-probe` |
 | `POST /cgi-bin/reboot`, body `target=android`, `bootloader` or `recovery` | reboot after 2 s |
 
 The USB device is a composite gadget `1d6b:0104` (class `EF/02/01` with interface association descriptors for
@@ -252,7 +252,7 @@ The runtime's steps ([runtime.md](https://github.com/overpressure/overpressure/b
 | 4 | USB gadget: NCM, ACM if the kernel has it; `usb0` = `172.16.42.1/24`, `udhcpd` gives the PC `172.16.42.2` | amber once bound, green when a PC configures it |
 | 5 | CPU power management as PICO OS's post-boot script: `schedutil`, deep idle states after 30 s, Qualcomm crash-dump mode off | |
 | 6 | `overpressure-init` becomes PID 1: `udhcpd`, `telnetd`, `dropbear`, `httpd`, the serial getty, the USB link watcher, the recovery deadline | |
-| 7 | `pico4-probe` collects a hardware inventory 15 s after the USB setup | |
+| 7 | `overpressure-probe` collects a hardware inventory 15 s after the USB setup | |
 
 Steps 4 to 7 run concurrently. The stock kernel boots with `performance` and deep idle disabled
 (`lpm_levels.sleep_disabled=1`); without step 5 every core stays at its maximum clock. Firmware requests fall
@@ -310,14 +310,14 @@ earlycon parser dereferences the missing argument and the kernel panics before a
 
 | Command | Purpose |
 | --- | --- |
-| `pico4-info` | status summary, also the login banner |
-| `pico4-probe` | hardware inventory into `/run/overpressure/report/` and `report.tar.gz` |
+| `overpressure-info` | status summary, also the login banner |
+| `overpressure-probe` | hardware inventory into `/run/overpressure/report/` and `report.tar.gz` |
 | `overpressure-mount-ro PART [DIR]` | mount a stock partition read-only (default `/mnt/PART`): ext4 with `noload` (no journal replay), f2fs with `norecovery`, vfat; not the partitions inside `super` |
 | `pico4-reboot [bootloader\|recovery\|edl\|poweroff]` | reboot into a mode (`edl`: EDL mode, [kernel.md](kernel.md)), without argument a normal reboot; `-r STRING` passes another reason; unknown words are refused; aliases `fastboot-mode`, `android` |
 | `pico4-install write\|format-data\|keys\|stock\|stock-hash\|build\|build-file\|hash\|wipe\|bootmode\|status` | the maintenance stage 1's installer (overpressure's `overpressure-install` under the PICO 4's name), the only writer of `boot`, `super`, `userdata` (its file system, the SSH keys, install ID, PICO OS's files and the headset's build on it), `metadata` and `misc`'s bootloader message, each against the backup's size and read back where it writes raw ([install.md](install.md#install-and-update)) |
 | `drm_info`, `modetest`, `evtest`, `i2cdetect`, `gpioinfo`, `tinymix`, `lsusb`, `lspci`, `lsblk`, `dtc`, `dmsetup`, `strace`, `htop` | exploration tools |
 
-`pico4-probe` reads procfs, sysfs and device-tree data only. It skips debugfs GPIO and clock dumps, PCIe
+`overpressure-probe` reads procfs, sysfs and device-tree data only. It skips debugfs GPIO and clock dumps, PCIe
 configuration reads and audio mixer reads, **which can hard-crash Qualcomm SoCs**; run those by hand knowing the
 risk. Its progress also goes to pstore, so a crash during the probe can be located. A PC terminal that echoes
 text back cannot run commands on the serial console: the getty asks for a login name first, every line of the
@@ -391,7 +391,7 @@ configuration.
 
 ### QEMU self-test
 
-[tests/qemu/](../tests/qemu/) boots the exact ramdisk on a mainline arm64 kernel (6.18.56) configured like the
+overpressure's [tests/qemu/](https://github.com/overpressure/overpressure/blob/main/tests/qemu/) boots the exact ramdisk on a mainline arm64 kernel (6.18.56) configured like the
 stock one where it matters (no devtmpfs, no modules, a configfs gadget, 4K pages, 39-bit VA). `dummy_hcd`
 connects the gadget to a virtual host controller in the same kernel, so the VM is both headset and PC. A 32 MiB
 GPT disk has a `stage1_test` partition for the read-only checks and a `stage1_export` partition for the report.
@@ -399,8 +399,8 @@ Optional; it covers stage 1 only.
 
 ```sh
 # once, in the build container: cache/qemu/Image
-overpressure container run -- bash devices/phoenix/tests/qemu/build-test-kernel.sh
-devices/phoenix/tests/qemu/run-selftest.sh            # Linux, with qemu-system-aarch64: PASS or FAIL
+overpressure container run -- bash tests/qemu/build-test-kernel.sh
+tests/qemu/run-selftest.sh            # Linux, with qemu-system-aarch64: PASS or FAIL
 ```
 
 Further arguments are kernel arguments: `overpressure.usbserial=none` gives the stock kernel's functions,

@@ -164,8 +164,6 @@ def load_stock(args: argparse.Namespace) -> tuple[str, bytes]:
 def build_rootfs(stock_entries: Iterable[tuple[str, cpio.Node]], build_info: dict) -> cpio.Tree:
     """Build overpressure's stage-1 root with the PICO 4's own files."""
     tree = stage1.build_rootfs(SPEC, CACHE, stock_entries, build_info, log=log)
-    tree.add_symlink("srv/www/report", "/run/overpressure/report")  # browsable via httpd
-    tree.add_file("etc/motd", b"")  # the login banner comes from pico4-info
     tree.add_file("etc/hostname", b"pico4\n")
     tree.add_file("etc/hosts", b"127.0.0.1\tlocalhost pico4\n::1\tlocalhost\n")
     tree.add_file("etc/overpressure/build-info", json.dumps(build_info, indent=2).encode() + b"\n")

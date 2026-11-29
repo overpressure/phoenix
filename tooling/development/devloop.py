@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 from devices.phoenix.kernel import recovery_image
-from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, USB_MODES, localconfig, prefetch
+from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, HOST, USB_MODES, VALUES, localconfig, prefetch
 from devices.phoenix.tooling.stock import stockfiles
 from overpressure.api.v1 import (
     REPO,
@@ -75,7 +75,6 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 ROOT = REPO
 WORK = ROOT / "out" / "dev"
-HOST = "172.16.42.1"
 RUN_ID = "dev-loop"
 ARCHIVE = ROOT / "out" / "userspace" / "pico4-userspace.tar.zst"
 #: Boot images the dev loop writes through fastboot: the dev image to recovery, stock boot back.
@@ -184,15 +183,15 @@ def still_gate_lost(output: str) -> bool:
 
 #: The PICO 4's names for overpressure's maintenance client: earlier maintenance systems know pico4-install.
 PROFILE = maintenance.Profile(
-    stock="PICO OS",
-    image_prefix="pico4",
-    headset_dir="devices/phoenix",
+    stock=VALUES["OP_STOCK"],
+    image_prefix=VALUES["OP_IMAGE_PREFIX"],
+    headset_dir=VALUES["OP_HEADSET_DIR"],
     build_tree=BUILD_TREE,
     host=HOST,
     installer="pico4-install",
-    reboot="pico4-reboot",
+    reboot=VALUES["OP_REBOOT"],
     session_unit="pico4-session.service",
-    data_label="pico4-data",
+    data_label=VALUES["OP_DATA_LABEL"],
     run_id=RUN_ID,
 )
 
