@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from devices.phoenix.tests.test_kernel_poc import camera_module
+from devices.phoenix.tests.stock.test_imx471_mode import camera_module
 from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling.stock import assets
 from overpressure.api.v1.assets import AssetError, StockFolder

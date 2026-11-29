@@ -55,7 +55,9 @@ from overpressure.api.v1.kernelimage import DEBUG, appended, files_archive, keye
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-DTB = "sm8250-pico4-phoenix.dtb"
+#: The device tree, as kernel.json names it for the kernel's build.
+KERNEL = json.loads((Path(__file__).resolve().parents[2] / "kernel.json").read_text(encoding="utf-8"))
+DTB = KERNEL["build"]["dtb"] + ".dtb"
 #: The ABL passes only the boot image header's first command line field (512 bytes with its
 #: terminator) and drops the extra one, so everything has to fit there.
 MAX_CMDLINE = 511

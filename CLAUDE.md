@@ -4,7 +4,7 @@ Guidance for working on the PICO 4's headset module for overpressure, this repos
 (overpressure's [CLAUDE.md](https://github.com/overpressure/overpressure/blob/main/CLAUDE.md) has the general
 rules): Linux and a SteamOS-compatible userspace on the original PICO 4 (2022,
 codename *phoenix*, Snapdragon XR2), on **Valve's kernel** (the Steam Frame's 7.2 with the project's
-changes in [overpressure/linux](https://github.com/overpressure/linux), pinned by `kernel/release.json`,
+changes in [overpressure/linux](https://github.com/overpressure/linux), pinned by `kernel.json`,
 [docs/kernel.md](docs/kernel.md)) with Valve's Mesa.
 The maintenance stage 1 in `recovery` runs on Valve's kernel too. The stock Android kernel (4.19.81-perf+,
 PICO OS 5.13.7/5.13.8) runs neither: it stays in the acceptance runner's boot image and on the way back to
@@ -77,10 +77,12 @@ checks the links; a link may not leave this repository, so links to overpressure
   maintenance systems' restores call). The status page, `overpressure-info`, `overpressure-probe`, the login
   profile and the QEMU self-test (overpressure's `tests/qemu/`) are the runtime's. The runtime's `overpressure-init`
   is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel threads that accept signals.
-- `kernel/`: Valve's kernel: `release.json` (the pinned release of overpressure/linux: tag, commit,
-  build image, file hashes), `build-tree.sh` (builds a checkout of it), `imx471_mode.py` (the RGB
-  camera's table for the assets), `recovery_image.py` for its boot images (`--direct --boot`: the
-  installed system's, from `dev boot-image`). `tooling/kernel.py`: `kernel fetch|build|check|contracts`.
+- `kernel.json`: Valve's kernel: the pinned release of overpressure/linux (tag, commit, build image, file
+  hashes) and, under `build`, what overpressure's `build/build-kernel.sh` builds it with (the device tree, the
+  config fragment, the host name), as overpressure/linux's CI and `kernel build` run it. `tooling/kernel.py`:
+  `kernel fetch|build|check|contracts`; `tooling/stock/imx471_mode.py` the RGB camera's table for the assets,
+  `tooling/development/recovery_image.py` the boot images with Valve's kernel (`--direct --boot`: the installed
+  system's, from `dev boot-image`).
   The kernel's source, its drivers, device tree, `pico4.config` and driver tests are in overpressure/linux.
 - `userspace/`: stage 2. `packages.json` pins the release of
   [overpressure/packages](https://github.com/overpressure/packages) the image is built from: its
@@ -166,7 +168,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
 - **Valve's kernel.** The kernel and device tree are ours to change, as commits on overpressure/linux's
   layer branches (`common/7.2`, `sm8250/7.2`, `phoenix/7.2`), by pull request merged with a merge commit
   (no rebase, no force-push; changes move up the layers by pull request), following the stock kernel's behaviour
-  where it is the reference. Its tags never move; this repository pins one in `kernel/release.json`,
+  where it is the reference. Its tags never move; this repository pins one in `kernel.json`,
   and `kernel contracts` checks the names both sides share. A new boot image goes through
   `dev boot-image` and `dev install`.
 - **systemd 257.x.** systemd stays at the Frame's version, pinned with `IgnorePkg` on the device.

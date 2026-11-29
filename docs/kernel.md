@@ -3,8 +3,8 @@
 | | |
 | --- | --- |
 | What | The Steam Frame's kernel, `linux-valve` 7.2.0, close to mainline, with the PICO 4's changes, drivers and device tree; `boot` carries it and it runs the installed system and the maintenance stage 1 in `recovery` ([stage1.md](stage1.md#in-recovery-valves-kernel)) |
-| How | Its source is [overpressure/linux](https://github.com/overpressure/linux): Valve's commit and the project's commits on it, in layers (`common/7.2`, `sm8250/7.2`, `phoenix/7.2`). [kernel/release.json](../kernel/release.json) pins one of its releases; the installer downloads it, checked by hash, or builds the same commit, with the same result |
-| Code | [kernel/](../kernel/): `release.json`, `build-tree.sh`, `imx471_mode.py`, `recovery_image.py`; [tooling/kernel.py](../tooling/kernel.py) |
+| How | Its source is [overpressure/linux](https://github.com/overpressure/linux): Valve's commit and the project's commits on it, in layers (`common/7.2`, `sm8250/7.2`, `phoenix/7.2`). [kernel/release.json](../kernel.json) pins one of its releases; the installer downloads it, checked by hash, or builds the same commit, with the same result |
+| Code | [kernel.json](../kernel.json); [tooling/kernel.py](../tooling/kernel.py), [tooling/stock/imx471_mode.py](../tooling/stock/imx471_mode.py), [tooling/development/recovery_image.py](../tooling/development/recovery_image.py) |
 | State | [Results](#results): boot, display, GPU, DSPs, sensors, cameras, audio, Wi-Fi, Bluetooth, video codec, battery and Valve's VR session verified on the headset |
 
 ## The two kernels
@@ -29,11 +29,11 @@ As shipped:
 
 | File | Purpose |
 | --- | --- |
-| [release.json](../kernel/release.json) | the pin: overpressure/linux's tag (`phoenix/7.2-10`), its commit, the build image it was built with, and the SHA-256 of `Image.gz`, the device tree, `config` and `version` |
+| [kernel.json](../kernel.json) | the pin: overpressure/linux's tag (`phoenix/7.2-10`), its commit, the build image it was built with, and the SHA-256 of `Image.gz`, the device tree, `config` and `version`; under `build` the device tree (`sm8250-pico4-phoenix`), the config fragment (`pico4.config`) and the host name (`pico4`) the kernel is built with |
 | [tooling/kernel.py](../tooling/kernel.py) | `kernel fetch` (the installer's step: the release's files into `out/kernel`), `kernel build` (the pinned commit built here in the release's build image, [below](#building-it-yourself)), `kernel check DIR`, `kernel contracts` ([below](#contracts)) |
-| [build-tree.sh](../kernel/build-tree.sh) | a checkout of overpressure/linux's `phoenix/7.2` to `Image.gz`, the device tree, `config`, `version` and `build.json` (release, commit, banner, camera table, the tooling's commit, the build image, hashes); `uname -v` names the commit. That repository's CI builds each change with it once, through ccache when `CCACHE_DIR` is set (its check builds), and each tag twice on two machines without it, and releases a tag whose builds agree |
-| [imx471_mode.py](../kernel/imx471_mode.py) | the RGB camera's register table, from the camera module in the stock vendor image: the file the driver loads |
-| [recovery_image.py](../kernel/recovery_image.py) | boot images with Valve's kernel ([A one-shot test boot](#a-one-shot-test-boot)) |
+| overpressure's [build-kernel.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-kernel.sh) | a checkout of overpressure/linux's `phoenix/7.2` to `Image.gz`, the device tree, `config`, `version` and `build.json` (release, commit, banner, the tooling's commit, the build image, hashes), by `kernel.json`'s build values; `uname -v` names the commit. That repository's CI builds each change with it once, through ccache when `CCACHE_DIR` is set (its check builds), and each tag twice on two machines without it, and releases a tag whose builds agree |
+| [imx471_mode.py](../tooling/stock/imx471_mode.py) | the RGB camera's register table, from the camera module in the stock vendor image: the file the driver loads |
+| [recovery_image.py](../tooling/development/recovery_image.py) | boot images with Valve's kernel ([A one-shot test boot](#a-one-shot-test-boot)) |
 
 `recovery_image.py KERNEL_OUT STOCK_RECOVERY [DEV_RECOVERY] OUT` builds on the dev image's recovery image:
 

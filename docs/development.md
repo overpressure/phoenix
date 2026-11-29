@@ -55,8 +55,7 @@ userspace/        stage 2: the SteamOS-compatible userspace
   packages.json     the release of overpressure/packages the image is built from: its definition, the
                     project's packages and the adaptation layer (its pico4-* packages)
   stock-links.txt   the image's links to PICO OS's files on the data partition and its partitions
-kernel/           the pinned release of overpressure/linux (release.json), build-tree.sh, imx471_mode.py,
-                  recovery_image.py
+kernel.json       the pinned release of overpressure/linux and the values its kernel is built with
 src/              C sources outside the packages: reboot/ (pico4-reboot), splash/ (pico4-splash)
 prebuilt/         static aarch64 pico4-reboot and pico4-splash, so stage 1 builds without a compiler
 scripts/          c-tests.sh (the C tests of src/), preflight-hook.sh (the PICO 4's part of overpressure's

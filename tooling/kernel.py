@@ -7,7 +7,7 @@
     overpressure --device phoenix kernel contracts     the names and paths the kernel and this
                                                                  repository share, against the pinned commit
 
-The kernel's source is overpressure/linux (phoenix/7.2 and its layers); kernel/release.json pins one
+The kernel's source is overpressure/linux (phoenix/7.2 and its layers); kernel.json pins one
 of its tags: the commit, the build image it was built with and every file's SHA-256. The installer
 downloads those files from the tag's release and checks them. `kernel build` builds the same commit
 here instead (overpressure's build/build-kernel-step.sh with this folder, in the build image the release
@@ -35,7 +35,7 @@ Log = Callable[[str], None]
 __all__ = ["BUILD_DIFFERS", "IN_PACKAGES", "Contract", "Release", "mismatches", "sha256"]
 
 #: The pin: overpressure/linux's tag, its commit, the build image and its files' hashes.
-RELEASE = Path(__file__).resolve().parents[1] / "kernel" / "release.json"
+RELEASE = Path(__file__).resolve().parents[1] / "kernel.json"
 #: Where the files go, for the boot image (dev boot-image).
 OUT = REPO / "out" / "kernel"
 #: The pinned commit's files the contracts read, kept per commit.
@@ -122,7 +122,7 @@ CONTRACTS = (
         "the RGB camera's width: the mode imx471_mode.py takes and Monado's frames, the size the driver gives",
         (("drivers/media/i2c/pico4-imx471.c", r"#define IMX471_WIDTH\s+(\d+)"),),
         (
-            ("devices/phoenix/kernel/imx471_mode.py", r"^WIDTH, HEIGHT, \w+, \w+, \w+, \w+ = (\d+),"),
+            ("devices/phoenix/tooling/stock/imx471_mode.py", r"^WIDTH, HEIGHT, \w+, \w+, \w+, \w+ = (\d+),"),
             (f"{_MONADO}/pico4_cam.h", r"#define PICO4_CAM_RGB_WIDTH (\d+)"),
         ),
     ),
@@ -130,7 +130,7 @@ CONTRACTS = (
         "the RGB camera's height",
         (("drivers/media/i2c/pico4-imx471.c", r"#define IMX471_HEIGHT\s+(\d+)"),),
         (
-            ("devices/phoenix/kernel/imx471_mode.py", r"^WIDTH, HEIGHT, \w+, \w+, \w+, \w+ = \d+, (\d+),"),
+            ("devices/phoenix/tooling/stock/imx471_mode.py", r"^WIDTH, HEIGHT, \w+, \w+, \w+, \w+ = \d+, (\d+),"),
             (f"{_MONADO}/pico4_cam.h", r"#define PICO4_CAM_RGB_HEIGHT (\d+)"),
         ),
     ),
@@ -139,7 +139,7 @@ CONTRACTS = (
         (("drivers/media/i2c/pico4-imx471.c", r"#define IMX471_MAX_LINES\s+(\d+)"),),
         (
             (
-                "devices/phoenix/kernel/imx471_mode.py",
+                "devices/phoenix/tooling/stock/imx471_mode.py",
                 r"^WIDTH, HEIGHT, \w+, \w+, \w+, \w+ = \d+, \d+, \d+, \d+, (\d+),",
             ),
         ),
@@ -205,8 +205,8 @@ CONTRACTS = (
     ),
     Contract(
         "the device tree the boot image takes",
-        (("arch/arm64/boot/dts/qcom/Makefile", r"\+= (sm8250-pico4-[\w-]+\.dtb)$"),),
-        (("devices/phoenix/kernel/recovery_image.py", r'^DTB = "([^"]+)"'),),
+        (("arch/arm64/boot/dts/qcom/Makefile", r"\+= (sm8250-pico4-[\w-]+)\.dtb$"),),
+        (("devices/phoenix/kernel.json", r'"dtb": "([^"]+)"'),),
     ),
 )
 
