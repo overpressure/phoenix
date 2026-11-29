@@ -59,7 +59,6 @@ from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Part, St
 
 from . import (
     ADB_MODE,
-    CHECK_WORKFLOW,
     FASTBOOT_MODE,
     GADGET,
     USB_MODES,
@@ -158,16 +157,6 @@ FACTORY_RESET = Ask(
 )
 #: Where the installer keeps the owner's public key; .env names it, and every install and upgrade enrolls it.
 OWNER_KEY = "owner-key.pub"
-#: What the restore's maintenance task records when PICO OS ran already: its writes are not needed.
-PICO_OS_RAN = roles.STOCK_RAN
-#: What it records when the headset, after an install that stopped early, cannot start PICO OS and comes back to
-#: its bootloader: its writes are not needed either, but the stock bootloader goes back first, from EDL mode.
-PICO_OS_STUCK = roles.STOCK_STUCK
-#: What the stock bootloader's first write records once it is done: the restore's last stage needs no second one.
-BOOTLOADER_WRITTEN = roles.BOOTLOADER_WRITTEN
-#: What it records when the headset is in EDL mode, where nothing else answers (no bootloader starts any more):
-#: the whole backup goes back over EDL instead of the restore's other writes, the stock bootloader with it.
-EDL_ONLY = roles.EDL_ONLY
 #: What the restore says before it writes the whole backup over EDL.
 EDL_RESTORE = (
     "Your headset is in EDL mode. Every partition of its backup goes back over EDL, its boot chain and stock "
@@ -217,13 +206,9 @@ STOPPED_EARLY = (
 )
 READY = (
     "Unplug the headset and put it on. Sign in to Steam, pair the controllers and set up your room in the "
-    "headset. If you skipped Wi-Fi, join a network in its settings first. The installer can "
-    + (
-        "check that everything works (Check the headset; overpressure install --workflow check), "
-        if CHECK_WORKFLOW
-        else ""
-    )
-    + "upgrade the system later, take the headset back to PICO OS, or collect the logs for a bug report."
+    "headset. If you skipped Wi-Fi, join a network in its settings first. The installer can check that everything "
+    "works (Check the headset; overpressure install --workflow check), upgrade the system later, take the headset "
+    "back to PICO OS, or collect the logs for a bug report."
 )
 #: The check workflow: a few minutes with the headset left alone, a checklist of what runs.
 PUT_DOWN = Ask(
@@ -277,7 +262,7 @@ SETUP_SECONDS = 1800
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 15 min"
 UPGRADE_ESTIMATE = "about 8 min"
-#: The install's parts (dev install --on-headset names them, devloop.SEND to START): the build is most of it.
+#: The install's parts (dev install --on-headset names them, maintenance.SEND to START): the build is most of it.
 INSTALL_PARTS = (
     Part("Send the downloads", "about 3 min"),
     Part("Build the system", "about 8 min"),
@@ -308,10 +293,6 @@ def replug_until[T](ctx: Context, what: str, seconds: float, operation: Callable
     return install.replug_until(ctx, what, seconds, operation, modes=USB_MODES, link=link_problem)
 
 
-edl_serial = qualcomm.edl_serial
-edl_luns = qualcomm.edl_luns
-
-
 class AskingDev(maintenance.InRun[Settings], devloop.Dev):
     """The dev loop for the installer's own steps (overpressure's InRun): replug asks, serials recorded."""
 
@@ -323,9 +304,6 @@ class AskingDev(maintenance.InRun[Settings], devloop.Dev):
     def link_problem(self) -> str:
         """Return why the PICO 4's USB link is up without its address (link_problem)."""
         return link_problem()
-
-
-computer_problems = roles.computer_problems
 
 
 class Plan(roles.Roles[Settings]):
@@ -348,7 +326,6 @@ class Plan(roles.Roles[Settings]):
     LEAVE_FASTBOOT_SECONDS = LEAVE_FASTBOOT_SECONDS
     BACK_IN_FASTBOOT_SECONDS = BACK_IN_FASTBOOT_SECONDS
     EDL_SECONDS = EDL_SECONDS
-    pico_os_running = roles.Roles.stock_running
     LINK_LOST_WHERE = LINK_LOST_WHERE
 
     def __init__(  # noqa: PLR0913  # the headset; where things live and the host's hooks keyword-only for tests
@@ -387,16 +364,6 @@ class Plan(roles.Roles[Settings]):
         if key == "install":
             values["on_headset"] = "1"
         return values
-
-    def end_checks(self, where: str) -> tuple[Task, ...]:
-        """Return the checks at the end of an install or upgrade: none, or with an older overpressure all of them.
-
-        Without the check workflow (CHECK_WORKFLOW), the install and the upgrade check as they did: dev check's
-        parts in one task, whose warnings show in the window.
-        """
-        if CHECK_WORKFLOW:
-            return ()
-        return (Task("check", "Acceptance checks", self.acceptance_checks, "about 3 min", where=where),)
 
     @staticmethod
     def put_down(ctx: Context) -> None:
@@ -838,7 +805,7 @@ class Plan(roles.Roles[Settings]):
         """
         self.edl_by_hand(ctx)
         self.run_step(ctx, "restore-abl")
-        ctx.remember(BOOTLOADER_WRITTEN)
+        ctx.remember(roles.BOOTLOADER_WRITTEN)
 
     def restore_stages(self) -> tuple[Stage, ...]:
         """Return the way back to stock: the backup checked, PICO OS's system, its setup, the stock bootloader."""
@@ -880,7 +847,7 @@ class Plan(roles.Roles[Settings]):
                         "restore-all",
                         "Your backup over EDL",
                         "about 15 min",
-                        done=lambda ctx: ctx.recall("maintenance") != EDL_ONLY or ctx.completed("restore-all"),
+                        done=lambda ctx: ctx.recall("maintenance") != roles.EDL_ONLY or ctx.completed("restore-all"),
                         where="The headset is in EDL mode, its partitions written back up to where it stopped; what "
                         "was written is read back. " + written,
                     ),
@@ -920,7 +887,7 @@ class Plan(roles.Roles[Settings]):
                         self.bootloader_first,
                         "about 10 min",
                         writes=True,
-                        done=lambda ctx: ctx.recall("maintenance") != PICO_OS_STUCK,
+                        done=lambda ctx: ctx.recall("maintenance") != roles.STOCK_STUCK,
                         where="The headset is in EDL mode or starting PICO OS; its bootloader may still be the "
                         "engineering one. " + written,
                     ),
@@ -951,8 +918,8 @@ class Plan(roles.Roles[Settings]):
                         "Stock bootloader",
                         "about 10 min",
                         done=lambda ctx: (
-                            ctx.recall("bootloader-first") == BOOTLOADER_WRITTEN
-                            or ctx.recall("maintenance") == EDL_ONLY
+                            ctx.recall("bootloader-first") == roles.BOOTLOADER_WRITTEN
+                            or ctx.recall("maintenance") == roles.EDL_ONLY
                         ),
                         where="PICO OS runs; its bootloader may still be the engineering one. " + written,
                     ),
@@ -1029,7 +996,6 @@ class Plan(roles.Roles[Settings]):
                         parts=UPGRADE_PARTS,
                     ),
                     self.step_task("installed", "Start the installed system", "about 2 min", where=installed_where),
-                    *self.end_checks(installed_where),
                     Task("ready", "Unplug it and put it on", lambda ctx: ctx.note(UPGRADED), ""),
                 ),
             ),
@@ -1207,7 +1173,6 @@ class Plan(roles.Roles[Settings]):
                         writes=True,
                         where=installed_where,
                     ),
-                    *self.end_checks(installed_where),
                     Task("ready", "Unplug it and put it on", lambda ctx: ctx.note(READY), ""),
                 ),
             ),

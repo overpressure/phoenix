@@ -65,10 +65,6 @@ class Headset(edl.QualcommHeadset[localconfig.Settings]):
     fastboot_mode = FASTBOOT_MODE
     STOCK = "PICO OS"
     EDL_RESTART = EDL_RESTART
-    #: The names the PICO 4's tooling knows them by.
-    wait_pico_os = edl.QualcommHeadset.wait_stock
-    reset_to_pico_os = edl.QualcommHeadset.reset_to_stock
-    pico_os_booted = edl.QualcommHeadset.stock_booted
 
     def before_leaving_stock(self) -> None:
         """Wait until PICO OS is through with the lens and fan MCU (device.wait_mcu)."""
@@ -134,14 +130,14 @@ class Headset(edl.QualcommHeadset[localconfig.Settings]):
         A headset unlocked before starts PICO OS on it. A locked one cannot: the engineering ABL refuses
         PICO OS's signing key (vbmeta, boot state red) and falls back to fastboot, where the unlock goes
         on. Anything else within the deadline (nothing on USB, or fastboot on an unlocked headset) stops
-        as reset_to_pico_os does.
+        as reset_to_stock does.
         """
         self.edl("reset", "--mode", "Reset", log=log)
         self.drain()  # Linux: the loader resets only once its last message is read
 
         def started() -> bool:
             try:
-                print(f"   PICO OS with engineering ABL: {self.pico_os_booted()}", flush=True)
+                print(f"   PICO OS with engineering ABL: {self.stock_booted()}", flush=True)
             except (RuntimeError, subprocess.TimeoutExpired):
                 pass  # not (yet) in PICO OS: fastboot?
             else:
@@ -283,7 +279,7 @@ class Cycle(Headset):
         print(f"   runner: {result.get('status')} {result.get('error', '')}".rstrip(), flush=True)
         if result.get("boot_restore_required"):
             self.restore_boot(result)
-        print(f"   PICO OS after the run: {self.wait_pico_os()}", flush=True)
+        print(f"   PICO OS after the run: {self.wait_stock()}", flush=True)
         return code
 
     def restore_boot(self, result: dict) -> None:
@@ -334,7 +330,7 @@ class Cycle(Headset):
             900,
             log=self.folder / "restore-abl.log",
         )
-        print(f"   final PICO OS: {self.reset_to_pico_os('reset-final')}", flush=True)
+        print(f"   final PICO OS: {self.reset_to_stock('reset-final')}", flush=True)
 
     def restore_all(self) -> None:
         """Write the whole backup back over EDL (device restore-all), then reset the headset into PICO OS's first setup.

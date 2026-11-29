@@ -8,33 +8,12 @@ import json
 import time
 from pathlib import Path
 
-from overpressure.api.v1 import REPO, acceptance, contract, stage1
+from overpressure.api.v1 import REPO, acceptance
 from overpressure.api.v1.evidence import require
 
 from . import device, userspace
 
 ROOT = Path(__file__).resolve().parent.parent  # devices/phoenix
-#: The boot image header versions whose fields the stock and test images are compared by.
-MAX_HEADER_VERSION = 2
-#: What PICO OS shows to identify the headset, one line each.
-IDENTITY_COMMANDS = (
-    "getprop ro.build.fingerprint",
-    "getprop ro.oem.state",
-    "cat /sys/devices/soc0/serial_number",
-    "getprop sys.boot_completed",
-)
-#: What stage 1 shows to prove it is this test run on this headset: the run ID and the SoC serial.
-STAGE1_PROOF = (contract.TEST_RUN, "/sys/devices/soc0/serial_number")
-PROOF_COMMAND = "; ".join(f"cat {path}" for path in STAGE1_PROOF)
-
-
-prepare_image = stage1.prepare_image
-#: overpressure's acceptance runner's names, as the PICO 4's tooling knows them.
-proven = acceptance.proven
-PROOF_COMMAND, STAGE1_PROOF = acceptance.PROOF_COMMAND, acceptance.STAGE1_PROOF
-validate_preflight, validate_report = acceptance.validate_preflight, acceptance.validate_report
-prepare_restore_image = acceptance.prepare_restore_image
-system_counted_read_only = acceptance.system_counted_read_only
 manifest_archive_sha256 = functools.partial(acceptance.manifest_archive_sha256, prefix="pico4")
 userspace_state = functools.partial(acceptance.userspace_state, prefix="pico4")
 

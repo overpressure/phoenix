@@ -19,7 +19,7 @@ from typing import IO, TYPE_CHECKING
 from unittest.mock import patch
 
 from devices.phoenix.tooling import HEADSET, cycle, device, devloop, localconfig
-from overpressure.api.v1 import REPO, progress, qualcomm
+from overpressure.api.v1 import REPO, maintenance, progress, qualcomm
 from overpressure.api.v1 import headset as headsets
 from overpressure.api.v1.headset import Found
 from overpressure.api.v1.localconfig import parse
@@ -181,8 +181,8 @@ class HeadsetFixture(unittest.TestCase):
             output = "List of devices attached\n" + "".join(f"{s}\tdevice\n" for s in listed)
         elif "getprop sys.boot_completed" in text:
             output = "1\nPico/Phoenix_ovs/PICOA8110:10/5.13.7/test:user/dev-keys" if self.booted else ""
-        elif f"echo {devloop.REACHED}" in text:
-            output = devloop.REACHED  # its own system answers over SSH
+        elif f"echo {maintenance.REACHED}" in text:
+            output = maintenance.REACHED  # its own system answers over SSH
         elif "getprop sys.pxr.init.status" in text:
             output = "1\n"  # PICO OS is through with the MCU
         elif "hwtest flash-run" in text:
@@ -449,7 +449,7 @@ class CycleTests(HeadsetFixture):
         # #55: a sek headset's PICO OS answered with another serial under the engineering ABL.
         self.adb_listed = {"PHONE1": 7654321, "OTHER1": 1234567}
         c = self.make()
-        self.assertEqual(c.pico_os_booted(), "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/test:user/dev-keys")
+        self.assertEqual(c.stock_booted(), "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/test:user/dev-keys")
         asked = [w[w.index("-s") + 1] for w in self.calls if "soc0/serial_number" in " ".join(w)]
         self.assertEqual(asked, ["PHONE1", "OTHER1"])  # the phone answered with another SoC ID: not the headset
 
@@ -457,20 +457,20 @@ class CycleTests(HeadsetFixture):
         # The headset still boots: only a phone answers adb, and it has finished booting.
         self.adb_listed = {"PHONE1": 7654321}
         with self.assertRaisesRegex(RuntimeError, "PICO OS has not finished booting"):
-            self.make().pico_os_booted()
+            self.make().stock_booted()
 
     def test_without_an_identity_only_the_saved_serial_counts(self):
         (self.root / "device.json").unlink()
         self.adb_listed = {"OTHER1": 1234567}
         with self.assertRaisesRegex(RuntimeError, "PICO OS has not finished booting"):
-            self.make().pico_os_booted()
+            self.make().stock_booted()
         self.adb_listed = {"ADB1": 1234567}
-        self.assertTrue(self.make().pico_os_booted())
+        self.assertTrue(self.make().stock_booted())
 
     def test_a_just_started_adb_server_gets_a_few_seconds_to_list_the_headset(self):
         # Linux and macOS: the fastboot check stops adb's server; the next one lists nothing at first.
         self.adb_empty = 2
-        self.assertTrue(self.make().pico_os_booted())
+        self.assertTrue(self.make().stock_booted())
         lists = [w for w in self.calls if w[0].endswith("adb") and w[-1] == "devices"]
         self.assertEqual(len(lists), 3)
 
@@ -711,15 +711,6 @@ class DevTests(HeadsetFixture):
                 dev.flash_boot(image)
             self.assertNotIn("flash-boot", self.steps())
 
-    def test_only_a_stage_1_on_the_stock_kernel_gets_the_windows_ncm_initialization(self):
-        dev = self.make()
-        record = self.root / "dev/dev-image.json"
-        record.parent.mkdir(exist_ok=True)
-        with patch.object(type(dev.s), "ncm", lambda _self: Path("ncm-python")):
-            self.assertEqual(dev.stage1_ncm(), Path("ncm-python"))  # no record: an older dev image, stock kernel
-            record.write_text(json.dumps({"recovery_kernel": "valve"}))
-            self.assertIsNone(dev.stage1_ncm())  # Windows 11's own driver; the initialization disturbs it
-
     def test_recovery_gets_the_same_checks_and_is_started(self):
         backup = Path(self.settings.backup)
         (backup / "lun0").mkdir()
@@ -818,7 +809,7 @@ class DevTests(HeadsetFixture):
         dev = self.make(
             {
                 **responses,
-                f"cat {devloop.BATTERY}/capacity": battery,
+                f"cat {maintenance.BATTERY}/capacity": battery,
                 "cat /etc/overpressure/test-run": "dev-loop\n1234567",
                 "cat /proc/cmdline": cmdline + " msm_drm.dsi_display0=qcom,mdss_dsi_sharp_ls026b3sa_90_video:",
                 "pico4-install write boot": f"written boot {boot_sha}",
@@ -879,7 +870,7 @@ class DevTests(HeadsetFixture):
         with patch.object(devloop.stockfiles, "from_backup", unreadable), self.assertRaises(RuntimeError):
             dev.install(system)
         self.assertFalse([t for t in self.texts() if "pico4-install" in t and "pico4-install hash" not in t])
-        self.assertFalse((dev.work / devloop.INSTALLED).exists())
+        self.assertFalse((dev.work / maintenance.INSTALLED).exists())
 
     def test_install_reports_its_progress_the_writes_first(self):
         dev, system = self.install_setup()
@@ -891,7 +882,8 @@ class DevTests(HeadsetFixture):
         self.assertEqual(writes, sorted(writes))  # boot, then super, on one meter: the part of the writes
         self.assertAlmostEqual(writes[-1], 1.0)
         begun = [found[0] + 1 for found in map(progress.parse_part, out.getvalue().splitlines()) if found is not None]
-        self.assertEqual(begun, [devloop.WRITE, devloop.START])  # the image came from this computer: no send, no build
+        # The image came from this computer: no send, no build.
+        self.assertEqual(begun, [maintenance.WRITE, maintenance.START])
         self.assertEqual(
             [text for _, text in shown if not text.startswith("writing ")],
             [
@@ -1009,15 +1001,15 @@ class DevTests(HeadsetFixture):
             raise subprocess.TimeoutExpired(msg, 10)
 
         self.fastboot_listed = False
-        dev = self.make({f"echo {devloop.REACHED}": silent})
-        with self.assertRaises(devloop.UnreachableError) as caught:
+        dev = self.make({f"echo {maintenance.REACHED}": silent})
+        with self.assertRaises(maintenance.UnreachableError) as caught:
             dev.to_fastboot()
-        self.assertGreaterEqual(self.clock.monotonic(), devloop.REACH_SECONDS)
+        self.assertGreaterEqual(self.clock.monotonic(), maintenance.REACH_SECONDS)
         self.assertFalse(any("reboot-argument" in t for t in self.texts()))
         self.assertIn("cannot be restarted into fastboot", str(caught.exception))
 
     def test_a_headset_that_answers_late_is_restarted(self):
-        answers = iter(["", "", f"{devloop.REACHED}\n"])
+        answers = iter(["", "", f"{maintenance.REACHED}\n"])
         self.fastboot_listed = False
 
         def into_fastboot() -> str:
@@ -1025,7 +1017,7 @@ class DevTests(HeadsetFixture):
             return ""
 
         dev = self.make(
-            {f"echo {devloop.REACHED}": lambda: next(answers), "--reboot-argument=bootloader": into_fastboot}
+            {f"echo {maintenance.REACHED}": lambda: next(answers), "--reboot-argument=bootloader": into_fastboot}
         )
         dev.to_fastboot()
         self.assertTrue(self.fastboot_listed)
@@ -1064,10 +1056,6 @@ class DevTests(HeadsetFixture):
         self.edl = 1
         self.edl_dev().to_edl()
         self.assertEqual(self.calls, [])
-
-    def test_on_linux_the_error_points_to_the_doctor(self):
-        self.assertIn("overpressure doctor", devloop.unanswered(linux=True))
-        self.assertNotIn("doctor", devloop.unanswered(linux=False))
 
     def test_a_headset_in_fastboot_that_udev_grants_late_is_waited_for_not_restarted(self):
         # Linux: fastboot leaves out a device it may not read; the bus holds it until udev grants it.
@@ -1319,11 +1307,11 @@ class DevTests(HeadsetFixture):
     def test_write_partition_hashes_the_partition_only_when_its_start_matches(self):
         dev, _ = self.install_setup()
         image = self.root / "big.img"
-        data = b"A" * (devloop.PREFIX_BYTES + 10)
+        data = b"A" * (maintenance.PREFIX_BYTES + 10)
         image.write_bytes(data)
         sha = hashlib.sha256(data).hexdigest()
         answers = {
-            f"pico4-install hash super {devloop.PREFIX_BYTES}": "0" * 64,
+            f"pico4-install hash super {maintenance.PREFIX_BYTES}": "0" * 64,
             "pico4-install write super": f"written super {sha}",
         }
         seen: list[str] = []
@@ -1349,11 +1337,16 @@ class DevTests(HeadsetFixture):
         self.assertFalse(seen[-1].endswith(" --zstd"))
         # Only the compressed copy kept (build-system-image.sh): its record stands in for the image.
         (self.root / "big.img.zst.sha256").write_text(sha + "\n")
-        record = {"bytes": len(data), "sha256": sha, "prefix_bytes": devloop.PREFIX_BYTES, "prefix_sha256": "c" * 64}
+        record = {
+            "bytes": len(data),
+            "sha256": sha,
+            "prefix_bytes": maintenance.PREFIX_BYTES,
+            "prefix_sha256": "c" * 64,
+        }
         (self.root / "big.img.json").write_text(json.dumps(record))
         image.unlink()
         self.assertTrue(dev.image_there(image))
-        answers[f"pico4-install hash super {devloop.PREFIX_BYTES}"] = "c" * 64  # the start matches the record's
+        answers[f"pico4-install hash super {maintenance.PREFIX_BYTES}"] = "c" * 64  # the start matches the record's
         answers[f"pico4-install hash super {len(data)}"] = "0" * 64
         seen.clear()
         dev.write_partition("super", image, 60)
@@ -1437,12 +1430,12 @@ class DevTests(HeadsetFixture):
             first = dev.build_on_headset(stage1=True)
         # Its parts: the send, then the build once everything is sent (the install's progress, INSTALL_PARTS).
         begun = [found[0] + 1 for found in map(progress.parse_part, out.getvalue().splitlines()) if found is not None]
-        self.assertEqual(begun, [devloop.SEND, devloop.BUILD])
+        self.assertEqual(begun, [maintenance.SEND, maintenance.BUILD])
         for built, (argv, tree) in zip((installed, first), streamed, strict=False):
             self.assertEqual(built["path"], f"{devloop.HEADSET_BUILD}/out/pico4-system.img.zst")
             self.assertEqual(tree, b"tree")
             # The headset downloads through this PC: a SOCKS proxy on its loopback.
-            self.assertEqual(argv[argv.index("-R") + 1], f"127.0.0.1:{devloop.HEADSET_PROXY_PORT}")
+            self.assertEqual(argv[argv.index("-R") + 1], f"127.0.0.1:{maintenance.PROXY_PORT}")
         self.assertIn("systemctl stop pico4-session.service", streamed[0][0][-1])
         self.assertIn("SOURCE_DATE_EPOCH=1700000000 OVERPRESSURE_COMMIT=abc123", streamed[0][0][-1])
         self.assertIn("pico4-install build --size 113885655040 --epoch 1700000000 --commit abc123", streamed[1][0][-1])
@@ -1468,7 +1461,7 @@ class DevTests(HeadsetFixture):
         with self.assertRaisesRegex(RuntimeError, "battery is at 7 %"):
             dev.install(system)
         self.assertFalse(any("pico4-install write" in t for t in self.texts()))
-        self.assertFalse((dev.work / devloop.INSTALLED).exists())
+        self.assertFalse((dev.work / maintenance.INSTALLED).exists())
 
     def test_install_keeps_existing_data(self):
         dev, system = self.install_setup(data="pico4-data")
@@ -1587,7 +1580,7 @@ class DevTests(HeadsetFixture):
             }
         )
         dev.reboot()
-        self.assertTrue(any(devloop.INSTALL_ID in t for t in self.texts()))
+        self.assertTrue(any(maintenance.INSTALL_ID in t for t in self.texts()))
         self.assertFalse(any("cat /etc/overpressure/test-run" in t for t in self.texts()))
         # With the request in misc, the maintenance stage 1 starts from recovery.
         self.calls.clear()
@@ -1600,7 +1593,7 @@ class DevTests(HeadsetFixture):
         )
         dev.reboot()
         self.assertTrue(any("cat /etc/overpressure/test-run" in t for t in self.texts()))
-        self.assertFalse(any(devloop.INSTALL_ID in t for t in self.texts()))
+        self.assertFalse(any(maintenance.INSTALL_ID in t for t in self.texts()))
 
     def test_the_installed_system_s_build_is_looked_for_in_the_dev_s_out_folder_only(self):
         (self.root / "dev").mkdir(exist_ok=True)
@@ -1635,14 +1628,14 @@ class DevTests(HeadsetFixture):
         boots = iter(["old", "old", "old"])
         dev = self.make(
             {
-                devloop.BOOT_ID: lambda: next(boots, "new") + "\n",
+                maintenance.BOOT_ID: lambda: next(boots, "new") + "\n",
                 "cat /proc/1/comm /proc/cmdline": "systemd\nconsole=x",
                 "cat /proc/1/comm /etc/overpressure/install-id": "systemd\ndev-loop\n1234567",
                 "userspace-archive.sha256": "abc",
             }
         )
         dev.reboot()
-        self.assertEqual(sum(devloop.BOOT_ID in t for t in self.texts()), 5)
+        self.assertEqual(sum(maintenance.BOOT_ID in t for t in self.texts()), 5)
         # 3 s, then a retry for each of the two answers of the old boot (every 3 s).
         self.assertEqual(self.clock.now, 9)
 

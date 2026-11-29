@@ -15,8 +15,7 @@ results live in out/dev/.
                                                kernel) and the runner's boot image (stage 1 on the stock kernel)
   overpressure dev boot-image        the installed system's boot image, out/kernel/valve-boot.img
   overpressure dev flash             write the dev image to recovery (fastboot) and start it
-  overpressure dev connect           stage-1 login (the Windows NCM initialization only for a stage 1
-                                               on the stock kernel)
+  overpressure dev connect           stage-1 login
   overpressure dev recovery          into the maintenance stage 1, until dev normal
   overpressure dev install [SYSTEM]  boot, super and data from it; starts the installed system
                                                (--on-headset: the headset builds the system image itself;
@@ -48,13 +47,13 @@ from typing import TYPE_CHECKING, TypeVar
 from devices.phoenix.kernel import recovery_image
 from overpressure.api.v1 import (
     REPO,
+    acceptance,
     contract,
     devcli,
     maintenance,
     process,
     qualcomm,
     usblink,
-    windows_ncm,
 )
 from overpressure.api.v1 import (
     backup as backups,
@@ -76,8 +75,6 @@ ROOT = REPO
 WORK = ROOT / "out" / "dev"
 HOST = "172.16.42.1"
 RUN_ID = "dev-loop"
-CONTACT = contract.CONTACT  # uptime of the last command (recovery-watch)
-REACHED, REACH_SECONDS = maintenance.REACHED, maintenance.REACH_SECONDS
 #: How long the headset has to show up in EDL mode after its system's restart into it (about 17 s), and why not.
 EDL_SECONDS = 90.0
 EDL_NOT_REACHED = (
@@ -88,29 +85,13 @@ ARCHIVE = ROOT / "out" / "userspace" / "pico4-userspace.tar.zst"
 #: Boot images the dev loop writes through fastboot: the dev image to recovery, stock boot back.
 BOOT_PARTITIONS = ("boot", "recovery")
 SYSTEM = ROOT / "out" / "userspace" / "pico4-system.img"
-#: Written by "dev install": PICO OS's system and data are gone, "dev restore" brings them back.
-INSTALLED = maintenance.INSTALLED
-#: The installed system's identity file (on the data partition, pico4-install keys), as test-run is
-#: the dev image's.
-INSTALL_ID = maintenance.INSTALL_ID
 #: Partitions "dev restore-partition" writes back from the backup through fastboot.
 RESTORABLE = ("boot", "recovery", "misc")
 #: The parts of an installed system's restore, in order ("dev restore --only"), and the backup's images each writes.
 RESTORE_PARTS = ("system", "data", "recovery")
 RESTORE_IMAGES = {"system": ("super", "boot"), "data": (), "recovery": ("recovery",)}
-#: Command-line word naming the partition a dev image was written for (overpressure.part=recovery).
-PART_MARK = maintenance.PART_MARK
-#: This boot's random ID: a reboot is over once another one answers.
-BOOT_ID = maintenance.BOOT_ID
-#: What the installed system shows: PID 1's name, its install ID and the SoC serial.
-INSTALLED_PROOF = maintenance.INSTALLED_PROOF
-#: The start of an image that tells whether a partition may hold it (write_partition).
-PREFIX_BYTES = maintenance.PREFIX_BYTES
 #: Where the headset builds its own system: its data partition's /var/tmp (build_on_headset).
 HEADSET_BUILD = "var/tmp/pico4-build"
-HEADSET_BUILD_SECONDS = maintenance.BUILD_SECONDS
-#: The headset's loopback port where this PC's connection is during its build: a SOCKS proxy (ssh -R).
-HEADSET_PROXY_PORT = maintenance.PROXY_PORT
 #: What the headset's build reads, by its path there: overpressure's package (elfdeps) and pyproject.toml, then this
 #: headset's scripts, userspace definition, the stage-1 values it shares, prebuilt helpers and version.
 BUILD_TREE = (
@@ -160,14 +141,6 @@ def source_date_epoch() -> int:
     """Return the build's time: this commit's (as the container build takes it), else headset.json's."""
     found = _git("log", "-1", "--format=%ct") or _released("date")
     return int(found) if found.isdigit() else int((HERE / "headset.json").stat().st_mtime)
-
-
-#: The install's parts as its progress names them (progress.begin), in tooling/install.py's order (INSTALL_PARTS).
-SEND, BUILD, WRITE, START = maintenance.SEND, maintenance.BUILD, maintenance.WRITE, maintenance.START
-#: Seconds without an answer after a reboot before the Windows NCM initialization (only a stage 1 on the
-#: stock kernel needs it; it disturbs a working link).
-NCM_RETRY_SECONDS = maintenance.LINK_RETRY_SECONDS
-BATTERY, MIN_WRITE_PERCENT = maintenance.BATTERY, maintenance.MIN_WRITE_PERCENT
 
 
 #: A release boots to the graphical target within this (docs/release-checklist.md; 10 to 11 s measured).
@@ -288,18 +261,6 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
         """Wait until PICO OS is through with the lens and fan MCU before it restarts into the bootloader."""
         device.wait_mcu(self.s.tool("adb"), self.s.adb_serial, self.run, self.clock)
 
-    def before_login(self) -> None:
-        """Initialize Windows' NCM driver for a maintenance stage 1 on the stock kernel (stage1_ncm), before a login."""
-        ncm = self.stage1_ncm()
-        if ncm:
-            self.until("NCM gadget", 120, lambda: self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30))
-
-    def link_retry(self) -> None:
-        """Initialize Windows' NCM driver once when nothing answered after a restart (stage 1 on the stock kernel)."""
-        ncm = self.stage1_ncm()
-        if ncm:
-            self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30)
-
     def check_before_install(self) -> None:
         """Refuse a display panel Valve's kernel does not drive, by the running stage 1's command line."""
         device.check_panel(self.ssh("cat /proc/cmdline", 10))
@@ -357,7 +318,7 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
             base.unlink()
 
     def kernel_record(self) -> dict[str, str]:
-        """Return the maintenance image's kernel for its record: Valve's (stage1_ncm reads it)."""
+        """Return the maintenance image's kernel for its record: Valve's."""
         return {"recovery_kernel": "valve"}
 
     def headset_folder(self) -> Path:
@@ -393,23 +354,10 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
 
     def authenticate(self) -> None:
         """Refuse an SSH endpoint that is not this headset's dev image; mark the stage 1 authenticated."""
-        if not hw.proven(self.ssh(hw.PROOF_COMMAND, 10), RUN_ID, self.identity()["chip_id"]):
+        if not acceptance.proven(self.ssh(acceptance.PROOF_COMMAND, 10), RUN_ID, self.identity()["chip_id"]):
             msg = "the SSH endpoint is not this headset's dev image"
             raise RuntimeError(msg)
         self.ssh(f"touch {contract.TEST_AUTHENTICATED}", 10)
-
-    def stage1_ncm(self) -> Path | None:
-        """Return the Windows NCM initialization's Python when the maintenance stage 1 needs it, else None.
-
-        Only the stock kernel needs it (a dev image without recovery_kernel "valve" in its record); Valve's
-        kernel takes Windows 11's NCM driver as it is, and the initialization disturbs a working link.
-        """
-        record = self.work / "dev-image.json"
-        try:
-            valve = json.loads(record.read_text(encoding="utf-8")).get("recovery_kernel") == "valve"
-        except (OSError, ValueError):
-            valve = False
-        return None if valve else self.s.ncm()
 
     def boot_build_info(self) -> dict:
         """Return the build information of the running boot image: the record whose kernel runs.
@@ -579,16 +527,6 @@ class DevChecks(hw.Runner):
     def ssh(self, command: str, timeout: float = 30) -> str:
         """Run @p command on the headset through the dev loop's key; return its output."""
         return self.command(self.dev.ssh_argv(command), timeout)
-
-
-UnreachableError = maintenance.UnreachableError
-unreachable = maintenance.unreachable
-DOWNLOAD_HOSTS = maintenance.DOWNLOAD_HOSTS
-
-
-def unanswered(*, linux: bool | None = None) -> str:
-    """Return why the headset cannot be restarted into fastboot, and what to check, in the owner's words."""
-    return maintenance.unanswered(PROFILE.stock, HOST, linux=linux)
 
 
 #: The command line's help: this module's own words.

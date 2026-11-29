@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4 on USB, looked at without changing it (Headset.assess, headset interface 1.11).
+"""The PICO 4 on USB, looked at without changing it (Headset.assess).
 
 The quickest first, each bounded by seconds: the USB bus for EDL mode (enumeration only: an EDL loader's session
 would have to be ended by hand; without pyusb this system's own device listing, read once), fastboot when the bus
@@ -29,7 +29,6 @@ if TYPE_CHECKING:
     from .localconfig import Settings
 
 HOST = "172.16.42.1"
-PORT_SECONDS = base.PORT_SECONDS
 #: What PICO OS is asked over adb, one line each, in this order.
 PROPERTIES = (
     "ro.build.fingerprint",
@@ -43,9 +42,6 @@ ANSWERED, OWN_SYSTEM = base.ANSWERED, base.OWN_SYSTEM
 #: What to do in each state that offers nothing, in the owner's words.
 ALLOW_DEBUGGING = "Put the headset on and allow USB debugging for this computer, then look again."
 REBOOT_FROM_RECOVERY = "The headset is in PICO OS's recovery: choose Reboot system now on the headset."
-EDL_WAY_OUT = base.EDL_WAY_OUT
-NOT_ANSWERING = base.NOT_ANSWERING
-NO_KEY = base.NO_KEY
 #: PICO OS with USB debugging off (its first-time setup, after a restore or a rescue): no adb, its own functions.
 NO_DEBUGGING = UsbMode("PICO OS without USB debugging", "2d40", "00b6")
 TURN_ON_DEBUGGING = (
@@ -89,7 +85,7 @@ class Look(base.Look):
         try:
             lines = self.runner([adb, "-s", serial, "shell", command], 15, check=False).splitlines()
         except (OSError, subprocess.SubprocessError):
-            return Found(headsets.MAKER, "PICO OS", note=NOT_ANSWERING)
+            return Found(headsets.MAKER, "PICO OS", note=base.NOT_ANSWERING)
         return maker_found(lines)
 
     def bootloader(self) -> Found | None:
@@ -125,6 +121,3 @@ def maker_found(lines: list[str]) -> Found:
         note = f"PICO OS {version} ({region}) is not supported yet: nothing can be installed on it."
         return Found(headsets.MAKER, "PICO OS", version, tuple(facts), note=note)
     return Found(headsets.MAKER, "PICO OS", version, tuple(facts), ("install",))
-
-
-_port_open = base.port_open

@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 from devices.phoenix.tooling import devloop
 from devices.phoenix.tooling import hardware_test as hw
-from overpressure.api.v1 import bootimg, cpio, evidence
+from overpressure.api.v1 import acceptance, bootimg, cpio, evidence, stage1
 
 #: The session check's error without both controllers.
 CONTROLLERS = hw.userspace.CONTROLLERS_MISSING
@@ -38,7 +38,7 @@ def report(run_id: str) -> bytes:
 
 class ValidationTests(unittest.TestCase):
     def test_preflight_failures_and_missing_summary(self):
-        hw.validate_preflight("ok test\nPREFLIGHT: 20 passed, 0 failed\n")
+        acceptance.validate_preflight("ok test\nPREFLIGHT: 20 passed, 0 failed\n")
         for value in (
             "PREFLIGHT: 19 passed, 1 failed",
             "PREFLIGHT: 0 passed, 0 failed",
@@ -47,14 +47,14 @@ class ValidationTests(unittest.TestCase):
             "PREFLIGHT: 20 passed, 0 failed\nPREFLIGHT: 20 passed, 0 failed",
         ):
             with self.assertRaises(ValueError):
-                hw.validate_preflight(value)
+                acceptance.validate_preflight(value)
 
     def test_reports_must_identify_this_boot(self):
-        hw.validate_report(report("current"), "current")
+        acceptance.validate_report(report("current"), "current")
         with self.assertRaises(ValueError):
-            hw.validate_report(report("old"), "current")
+            acceptance.validate_report(report("old"), "current")
         with self.assertRaises(tarfile.TarError):
-            hw.validate_report(b"not a report", "current")
+            acceptance.validate_report(b"not a report", "current")
 
 
 class FakeClock:
@@ -688,7 +688,7 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(self.runner.result["recovery"], "failed")
 
     def test_image_contains_only_expected_instrumentation(self):
-        result = hw.prepare_image(self.source, self.runner.folder, "nonce", b"ssh-ed25519 TEST")
+        result = stage1.prepare_image(self.source, self.runner.folder, "nonce", b"ssh-ed25519 TEST")
         image = bootimg.parse((self.runner.folder / "test-boot.img").read_bytes())
         entries = dict(cpio.read_cpio(gzip.decompress(image.ramdisk)))
         self.assertEqual(image.kernel, b"kernel")
@@ -704,7 +704,7 @@ class HarnessTests(unittest.TestCase):
         for option in ("overpressure.rw=1", "overpressure.rw", "overpressure.selftest=1", "overpressure.selftest"):
             self.source.write_bytes(original.with_cmdline(option).pack())
             with self.assertRaises(ValueError):
-                hw.prepare_image(self.source, self.runner.folder, "nonce", b"ssh-ed25519 TEST")
+                stage1.prepare_image(self.source, self.runner.folder, "nonce", b"ssh-ed25519 TEST")
 
     def test_existing_results_are_never_overwritten(self):
         with self.assertRaises(FileExistsError):

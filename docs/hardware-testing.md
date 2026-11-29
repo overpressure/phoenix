@@ -201,9 +201,8 @@ stage 1 by hand.
 - The runner retries it within `--boot-timeout` until it succeeds once (`windows_ncm` in `result.json`).
   Every call is bounded: a Windows driver open or close can stall.
 - It runs once per boot of a stage 1 on the stock kernel (the runner's) and **never on Valve's kernel**: on
-  a working link it stalls UsbDk and leaves the host's NCM driver in an error state. The dev loop sends it
-  only for a dev image without `recovery_kernel: valve` in `out/dev/dev-image.json` (`dev connect`,
-  `dev recovery`; `dev reboot` once when nothing has answered for 60 s); `dev installed` never sends it.
+  a working link it stalls UsbDk and leaves the host's NCM driver in an error state. The dev loop's stage 1 and
+  installed system run on Valve's kernel, so it never sends it.
 - The Windows adapter stays on DHCP; the helper changes no IP, DNS, route or firewall settings. UsbDk briefly
   disconnects the composite gadget.
 - Tested with Windows 11, UsbDk 1.0.22, PyUSB 1.3.1 and libusb-package 1.0.30.0 on PICO OS 5.13.7
@@ -450,4 +449,4 @@ the installer's logs, this computer's system and, from the PICO 4 (`support_file
 `stage-abl-*` and `check-*` runs, plus this archive when the installed system answers over SSH. Nothing else of
 `out/dev` goes in: it also holds this computer's SSH key, PICO OS's files and images. Every text file in it has
 the serials, the headset's unlock token and its SoC ID masked (`support_masks`): the unlock's log holds its
-fastboot command lines, the token in them (with an overpressure older than interface 1.4 only the serials).
+fastboot command lines, the token in them.
