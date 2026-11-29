@@ -29,10 +29,6 @@ if TYPE_CHECKING:
 
 #: The SoC ID is a 32-bit number.
 CHIP_ID_MAX = 0xFFFFFFFF
-#: How long the headset has to leave fastboot once told to restart into it, then to be back there.
-LEAVE_FASTBOOT_SECONDS, BACK_IN_FASTBOOT_SECONDS = 30, 120
-#: The time the unlock's waits use; tests replace it.
-CLOCK: process.Timing = process.Clock()
 
 
 def unlock_token(number: int) -> str:

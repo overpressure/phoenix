@@ -75,12 +75,6 @@ ROOT = REPO
 WORK = ROOT / "out" / "dev"
 HOST = "172.16.42.1"
 RUN_ID = "dev-loop"
-#: How long the headset has to show up in EDL mode after its system's restart into it (about 17 s), and why not.
-EDL_SECONDS = 90.0
-EDL_NOT_REACHED = (
-    "the headset is not the one device in EDL mode: its kernel may not restart into it (phoenix/7.2-10 or newer "
-    "does), or another EDL device is connected"
-)
 ARCHIVE = ROOT / "out" / "userspace" / "pico4-userspace.tar.zst"
 #: Boot images the dev loop writes through fastboot: the dev image to recovery, stock boot back.
 BOOT_PARTITIONS = ("boot", "recovery")

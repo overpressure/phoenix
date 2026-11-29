@@ -104,17 +104,10 @@ class PicoDoctorTests(unittest.TestCase):
         self.assertEqual(found["EDL backup"].status, doctor.MISSING)
         self.assertIn("sha256 differs", found["engineering ABL"].detail)
 
-    def test_platform_tools_and_the_windows_link(self):
+    def test_the_windows_link_is_optional_and_for_the_stock_kernel_alone(self):
+        # overpressure tests the tools' and the link's checks themselves (its tests/test_doctor.py).
         s = self.settings(ncm_python="py")
-        host = FakeHost(
-            platform="win32",
-            runs={
-                "adb": (0, "Android Debug Bridge version 1.0.41"),
-                "py": (0, '{"status": "ready", "dependencies": {"pyusb": "1.3.1"}}'),
-            },
-        )
-        tools = by_name(checks.tool_checks(host, s))
-        self.assertEqual((tools["adb"].status, tools["fastboot"].status), (doctor.OK, doctor.MISSING))
+        host = FakeHost(platform="win32", runs={"py": (0, '{"status": "ready", "dependencies": {"pyusb": "1.3.1"}}')})
         self.assertEqual(checks.ncm_checks(host, s)[0].status, doctor.OK)
         # Only the acceptance runner's stage 1 on the stock kernel needs the link's initialization (and UsbDk):
         # what is missing is optional, and needed for that alone, which the installer leaves out.
@@ -122,7 +115,6 @@ class PicoDoctorTests(unittest.TestCase):
         self.assertEqual(missing[0].status, doctor.OPTIONAL)
         self.assertEqual(doctor.failed(missing), [])
         self.assertEqual({c.needed_for for c in [*missing, *checks.ncm_checks(host, s)]}, {checks.STOCK_KERNEL_LINK})
-        self.assertIn("UsbDk", checks.ncm_checks(host, self.settings())[0].fix)
         self.assertEqual(checks.ncm_checks(FakeHost(platform="linux"), s), [])
 
     def test_the_builds_linux_side_is_the_build_containers_alone(self):
