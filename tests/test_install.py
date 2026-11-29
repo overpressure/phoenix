@@ -1166,7 +1166,7 @@ class WorkflowTests(unittest.TestCase):
         with (
             mock.patch.object(plan, "AskingDev") as dev,
             mock.patch.object(install_plan, "run_step", side_effect=lambda _ctx, key: order.append(key)),
-            mock.patch.object(install_plan, "pico_os_running", side_effect=lambda _ctx: next(answers, True)),
+            mock.patch.object(install_plan, "stock_running", side_effect=lambda _ctx: next(answers, True)),
         ):
             dev.return_value.other_abl_in_fastboot.return_value = True
             dev.return_value.start_from_fastboot.return_value = True
@@ -1177,7 +1177,7 @@ class WorkflowTests(unittest.TestCase):
 
             # PICO OS that never answers (its setup, no USB debugging): EDL by hand after the wait.
             ctx.reset_mock()
-            install_plan.pico_os_running = lambda _ctx: False  # ty: ignore[invalid-assignment]  # the fake
+            install_plan.stock_running = lambda _ctx: False  # ty: ignore[invalid-assignment]  # the fake
             edl = [0]
             install_plan.edl_count = lambda: edl[0]
             ctx.instruct_until.side_effect = edl_by_hand(edl)
@@ -1273,7 +1273,7 @@ class WorkflowTests(unittest.TestCase):
 
         def answers(fastboot: list[bool], adb: list[bool]) -> bool:
             dev.fastboot_listed.side_effect = iter(fastboot)
-            with mock.patch.object(restore, "pico_os_running", side_effect=iter(adb)):
+            with mock.patch.object(restore, "stock_running", side_effect=iter(adb)):
                 return restore.back_in_fastboot(ctx, dev)
 
         # It leaves fastboot, then shows up there again: it cannot start PICO OS.
