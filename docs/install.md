@@ -425,9 +425,9 @@ the others' recorded progress (the install starts afresh after a restore).
 | Upgrade | Install the upgrade | an action ask, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` (this version's maintenance stage 1 into `recovery`, whose tools the build and the write need), `dev connect`, `dev install` (stage 1 builds on the data partition, from the PC's downloads; data kept, the build folder removed at the end), `dev installed`; its page offers *Check the headset* too | installed system, fastboot, maintenance stage 1 |
 | Check | Check the headset | an action ask, answered before the start: the headset on a stable table, its front cameras facing the room, the controllers on beside it if wanted, untouched until the last check; `dev installed`; `dev check --installer --part system`, `--part imu` and `--part session`, each its own task (controllers SteamVR does not see, missed performance limits, and a headset that moved during each of three IMU measurements 10 s apart are a warning in the window, not a failure; everything else counts as in `dev check`); then "Checked" | installed system, on the cable |
 | Restore | Check the backup | `tools`; `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
-| Restore | Restore PICO OS | one consent (it erases the system and its data) and an action ask, both answered before the start (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into the maintenance stage 1 by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system`, `data` and `recovery` ([back to stock](#back-to-stock)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader | maintenance stage 1, fastboot, EDL |
-| Restore | Set PICO OS up | an instruction the run waits out by itself: PICO OS's first-time setup worn and on the cable (its first start may update the lens and fan MCU), developer mode and USB debugging; exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)) | PICO OS |
-| Restore | Stock bootloader | `cycle --restore-only`: stock boot verified, stock ABL written back; then "Back on PICO OS". The bootloader stays unlocked | PICO OS |
+| Restore | Restore PICO OS | one consent (it erases the system and its data), the choice *Keep USB debugging on in PICO OS* (a checkbox, off by default) and an action ask, all answered before the start (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into the maintenance stage 1 by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system --debug-start`, `data` and `recovery` ([back to stock](#back-to-stock), [the debug start](#the-debug-start)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader | maintenance stage 1, fastboot, EDL |
+| Restore | PICO OS's first start | an instruction the run waits out by itself: the debug start answers adb with nobody at the headset (after *Your backup over EDL*, the owner turns developer mode and USB debugging on); exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)); with the choice ticked, PICO OS's own switch for USB debugging over adb, and the wait until adb answers again | PICO OS |
+| Restore | Stock bootloader | `cycle --restore-only`: boot read back whole and the backup's written back where it differs (the debug start's), stock ABL written back, then PICO OS waited for with or without USB debugging; "Back on PICO OS" switches USB debugging off as its own switch does, or, with the choice ticked, checks that it stayed on. The bootloader stays unlocked | PICO OS |
 
 **After an install that stopped early.** When this computer's install record shows a stop before the maintenance
 system was written, and no install ever finished, PICO OS's own system, boot and recovery are still on the headset:
@@ -559,10 +559,38 @@ the manifest, read back), wipes the start of `userdata` and `metadata` (both `fo
 so PICO OS makes new file systems and keys), clears `misc`, then writes stock `recovery` through fastboot and
 starts PICO OS. `--only system|data|recovery` runs one of those parts from where the headset is (the first two in
 the maintenance stage 1, recovery from it or from fastboot). PICO OS's first-time setup follows; ADB stays off until developer mode is on again, so
-`cycle --restore-only` (stock ABL) and `dev stage-abl` (development mode again) wait for that. That first start may
+`cycle --restore-only` (stock ABL) and `dev stage-abl` (development mode again) wait for that, unless `--debug-start` wrote the debug start's boot image ([below](#the-debug-start)). That first start may
 update the lens and fan MCU: keep the headset worn and on the cable through the setup. Every way out of PICO OS
 (EDL or fastboot) first waits until PICO OS is through with the MCU, and stays in PICO OS after a failed update
 ([cooling.md](cooling.md#an-mcu-that-answers-f1)).
+
+### The debug start
+
+The installer's restore runs to its end with nobody at the headset: PICO OS's first start after the restore has USB
+debugging on, so `cycle --restore-only` reaches it over adb (EDL mode by `adb reboot edl`). PICO OS 5.13.7's init
+carries Android 10's debug ramdisk (its first-stage and second-stage init know `force_debuggable`, `adb_debug.prop`
+and `userdebug_plat_sepolicy.cil`; its ramdisk has the `debug_ramdisk` mount point), which an unlocked headset takes
+for that start. `dev restore --installed --only system --debug-start` writes the backup's own boot image with three
+files added to its ramdisk ([`tooling/stock/debugstart.py`](../tooling/stock/debugstart.py)):
+
+| File | Holds |
+| --- | --- |
+| `force_debuggable` | nothing: the mark |
+| `adb_debug.prop` | `ro.adb.secure=0`, the USB functions `mtp,adb` (`persist.sys.usb.config`, and `persist.vendor.usb.config`, which the vendor's init copies over it) and the mark `ro.force.debuggable=1`; loaded above every other property file |
+| `userdebug_plat_sepolicy.cil` | PICO OS's own platform policy from the backup's system, unchanged: the start keeps the stock rules (no `adb root`) |
+
+Kernel, device tree, command line and header stay the stock image's. `cycle --restore-only` reads `boot` back whole
+and writes the backup's image back where it differs (`device restore-abl --partition boot`, read back), before the
+stock ABL. The properties count for that one start only; PICO OS's framework stores USB debugging only when its
+setting changes. So at the end the installer switches it off as PICO OS's own switch does
+(`settings put global adb_enabled 0`), or, when the owner ticked *Keep USB debugging on in PICO OS*, switches
+developer mode on and USB debugging off and on in the debug start, as the switches in Developer settings do, which
+stores `mtp,adb` for every later start, and checks at the end that adb still answers. PICO OS without USB debugging
+shows as its own USB functions (`2d40:00b6`), which the final wait takes once they stayed 60 s without adb.
+
+Read from PICO OS's own code: on its first start with fresh data, `PvrManagerService` turns USB debugging on by
+itself where the country code (persist's `picoconfig/countryCode`) is not CN and `ro.pvr.adb_noauth` is 1, which the
+vendor's properties set; `adbd` reads `ro.pvr.adb_noauth` too.
 
 ### An interrupted restore
 
@@ -684,3 +712,7 @@ each session, and frees a loader its first session finds used (drain, restart, E
    `key-mgmt=sae`).
 5. **The boot indication in the lenses.** Tested on the host (the drawing also on aarch64 under QEMU); still to
    see: the picture in both lenses and the bar carrying on when `pico4-splash.service` takes over.
+6. **The restore's debug start.** The debug start ([above](#the-debug-start)) is still to run on the headset: adb on fresh data with nobody at
+   it, the boot image written back, *Keep USB debugging on* surviving the stock start, its switch off at the end,
+   whether PICO OS asks a new computer to allow USB debugging, and why a fresh PICO OS kept USB debugging off
+   although its own code turns it on for this headset's country.

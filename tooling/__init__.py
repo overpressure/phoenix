@@ -49,6 +49,8 @@ if TYPE_CHECKING:
 #: the bootloader's fastboot and EDL. Its maintenance system and the installed system are a USB network.
 ADB_MODE = UsbMode("PICO OS with USB debugging", "2d40", "00b7")
 FASTBOOT_MODE = UsbMode("fastboot mode", "18d1", "d00d")
+#: PICO OS with USB debugging off (its first-time setup after a restore or a rescue): no adb, its own functions.
+NO_DEBUGGING = UsbMode("PICO OS without USB debugging", "2d40", "00b6")
 USB_MODES = (ADB_MODE, FASTBOOT_MODE, qualcomm.EDL_MODE)
 #: Its values for overpressure's runtime, written once in initramfs/etc/overpressure/headset (the maintenance
 #: system and the installed system source them): its names, its USB link, its programs, its data partition.
@@ -399,7 +401,7 @@ class Phoenix(Headset):
         asked = {
             INSTALL: (*(() if answering or ours else (texts.PLUG_IN,)), texts.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
             UPGRADE: () if there else (texts.UPGRADE_PLUG_IN,),
-            RESTORE: (texts.RESTORE_CONSENT, *(() if there else (texts.RESTORE_PLUG_IN,))),
+            RESTORE: (texts.RESTORE_CONSENT, texts.USB_DEBUGGING, *(() if there else (texts.RESTORE_PLUG_IN,))),
             RESCUE: (texts.RESCUE_CONSENT,),
             CHECK: (texts.PUT_DOWN,),
         }

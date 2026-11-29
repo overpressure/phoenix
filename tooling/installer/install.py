@@ -46,7 +46,7 @@ from devices.phoenix.tooling import ADB_MODE, FASTBOOT_MODE, GADGET, USB_MODES, 
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import kernel as pinned_kernel
 from devices.phoenix.tooling.development import device, devloop, unlockfiles
-from devices.phoenix.tooling.stock import image
+from devices.phoenix.tooling.stock import debugstart, image
 from overpressure.api.v1 import (
     REPO,
     android,
@@ -98,6 +98,8 @@ EDL_SECONDS = 180
 PICO_OS_SECONDS = 180
 #: How long the owner has for PICO OS's setup or its factory reset before the run gives up waiting.
 SETUP_SECONDS = 1800
+#: The restore's record of the owner's choice to keep USB debugging on in PICO OS (texts.USB_DEBUGGING).
+KEEP_DEBUGGING = "keep-usb-debugging"
 #: How long the headset's build and install take: the first one downloads about 2.2 GB and builds for about
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 15 min"
@@ -688,7 +690,8 @@ class Plan(roles.Roles[Settings]):
                     Task(
                         "system",
                         "PICO OS's system",
-                        self.restore_part("system"),
+                        # Its first start a debug start: the restore goes on from it without the owner (debugstart).
+                        self.restore_part("system", "--debug-start"),
                         "about 15 min",
                         writes=True,
                         done=self.restore_written("system"),
@@ -729,15 +732,15 @@ class Plan(roles.Roles[Settings]):
             ),
             Stage(
                 "pico-os",
-                "Set PICO OS up",
-                "PICO OS starts with a fresh setup. Go through it on the headset and turn on developer mode and USB "
-                "debugging, so the installer can reach it again.",
+                "PICO OS's first start",
+                "PICO OS starts with a fresh setup and USB debugging on for this start, so the installer goes on by "
+                "itself. Keep the cable in.",
                 (
                     Task(
                         "pico-os",
-                        "PICO OS's setup",
+                        "PICO OS's first start",
                         self.pico_os_setup,
-                        "about 10 min",
+                        "about 5 min",
                         where="PICO OS runs on the headset with its stock system. " + texts.AGAIN,
                     ),
                 ),
@@ -757,20 +760,67 @@ class Plan(roles.Roles[Settings]):
                         ),
                         where="PICO OS runs; its bootloader may still be the engineering one. " + written,
                     ),
-                    Task("restored", "Back on PICO OS", lambda ctx: ctx.note(texts.RESTORED), ""),
+                    Task("restored", "Back on PICO OS", self.restored, ""),
                 ),
             ),
         )
 
+    @staticmethod
+    def debug_started(ctx: Context) -> bool:
+        """Tell whether this restore wrote PICO OS's system, whose first start is the debug start (debugstart)."""
+        return ctx.recall("maintenance") not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
+
     def pico_os_setup(self, ctx: Context) -> None:
-        """Wait for PICO OS's setup and USB debugging, then for its check of the MCU (its first start may update it)."""
-        self.find(ctx, texts.PICO_OS_SETUP, instruct=True)
-        self.mcu_settled(ctx, ctx.settings(Settings))
+        """Wait for PICO OS over adb, then for its check of the MCU (its first start may update it).
+
+        After the debug start adb answers by itself; after the whole backup over EDL the owner turns USB debugging
+        on. With the owner's choice (USB_DEBUGGING), USB debugging is then switched on as PICO OS's own switch
+        does it, which keeps it on after the restore (debugstart.SWITCH_ON).
+        """
+        debug = self.debug_started(ctx)
+        self.find(ctx, texts.PICO_OS_FIRST_START if debug else texts.PICO_OS_SETUP, instruct=True)
+        settings = ctx.settings(Settings)
+        self.mcu_settled(ctx, settings)
+        if ctx.recall("consent") == KEEP_DEBUGGING:
+            self.switch_debugging(ctx, settings, debugstart.SWITCH_ON)
+            # The switch turns adb off and on again: the headset answers anew.
+            ctx.instruct_until(
+                texts.PICO_OS_FIRST_START, "PICO OS over adb", 120, lambda: self.adb_state(ctx, settings)
+            )
+
+    def consent_restore(self, ctx: Context) -> None:
+        """Ask for the restore's one consent, then whether USB debugging stays on in PICO OS (recorded)."""
+        ctx.ask(texts.RESTORE_CONSENT)
+        keep = ctx.ask(texts.USB_DEBUGGING).get("keep") == "1"
+        ctx.remember(KEEP_DEBUGGING if keep else "")
 
     @staticmethod
-    def consent_restore(ctx: Context) -> None:
-        """Ask for the restore's one consent."""
-        ctx.ask(texts.RESTORE_CONSENT)
+    def adb_state(ctx: Context, settings: Settings) -> str:
+        """Return the headset's adb state once it answers ("device"); raise while it does not."""
+        state = ctx.output([settings.tool("adb"), "-s", settings.adb_serial, "get-state"], 15, check=False).strip()
+        if state != "device":
+            msg = "PICO OS does not answer over adb"
+            raise RuntimeError(msg)
+        return state
+
+    @staticmethod
+    def switch_debugging(ctx: Context, settings: Settings, command: str) -> None:
+        """Run PICO OS's USB debugging switch @p command over adb; its own end may cut the connection."""
+        ctx.output([settings.tool("adb"), "-s", settings.adb_serial, "shell", command], 60, check=False)
+
+    def restored(self, ctx: Context) -> None:
+        """End the restore: USB debugging as the owner chose (off as a fresh PICO OS has it, or kept on)."""
+        settings = ctx.settings(Settings)
+        try:
+            answering = bool(self.adb_state(ctx, settings))
+        except RuntimeError:
+            answering = False
+        if ctx.recall("consent") == KEEP_DEBUGGING:
+            ctx.note(texts.DEBUGGING_KEPT if answering else texts.DEBUGGING_LOST, "info" if answering else "warning")
+        elif answering and self.debug_started(ctx):
+            self.switch_debugging(ctx, settings, debugstart.SWITCH_OFF)
+            ctx.note(texts.DEBUGGING_OFF)
+        ctx.note(texts.RESTORED)
 
     # -- the upgrade ----------------------------------------------------------------------------
     @staticmethod

@@ -17,12 +17,12 @@ import contextlib
 import subprocess
 from typing import TYPE_CHECKING, cast
 
+from devices.phoenix.tooling import NO_DEBUGGING
 from devices.phoenix.tooling.development import device
 from devices.phoenix.tooling.development.cycle import Headset as CycleHeadset
 from overpressure.api.v1 import headset as headsets
 from overpressure.api.v1 import look as base
 from overpressure.api.v1.headset import Found
-from overpressure.api.v1.usbaccess import UsbMode
 
 if TYPE_CHECKING:
     from devices.phoenix.tooling.localconfig import Settings
@@ -40,8 +40,6 @@ ANSWERED, OWN_SYSTEM = base.ANSWERED, base.OWN_SYSTEM
 #: What to do in each state that offers nothing, in the owner's words.
 ALLOW_DEBUGGING = "Put the headset on and allow USB debugging for this computer, then look again."
 REBOOT_FROM_RECOVERY = "The headset is in PICO OS's recovery: choose Reboot system now on the headset."
-#: PICO OS with USB debugging off (its first-time setup, after a restore or a rescue): no adb, its own functions.
-NO_DEBUGGING = UsbMode("PICO OS without USB debugging", "2d40", "00b6")
 TURN_ON_DEBUGGING = (
     "PICO OS runs with USB debugging off. Finish its setup on the headset, then turn on developer mode (Settings, "
     "General, About: tap the software version seven times) and USB debugging (Developer), and look again."

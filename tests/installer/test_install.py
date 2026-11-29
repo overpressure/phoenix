@@ -16,6 +16,7 @@ from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling.development import devloop
 from devices.phoenix.tooling.installer import install as plan
 from devices.phoenix.tooling.installer import texts
+from devices.phoenix.tooling.stock import debugstart
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import doctor, maintenance, roles, tools, usbaccess, wifi
 from overpressure.api.v1 import progress as progress_lines
@@ -870,6 +871,7 @@ class WorkflowTests(unittest.TestCase):
     def test_the_restore_waits_for_pico_os_s_mcu_check_after_its_setup(self):
         clock = FakeClock()
         ctx = mock.Mock(clock=clock)
+        ctx.recall.return_value = ""  # the restore wrote PICO OS's system: its first start is the debug start
         ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
         ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
         ctx.output.side_effect = lambda argv, *_a, **_k: (
@@ -877,10 +879,80 @@ class WorkflowTests(unittest.TestCase):
         )
         with self.assertRaises(plan.Failed) as failed:
             self.plan.pico_os_setup(ctx)
-        self.assertEqual(ctx.instruct_until.call_args.args[0].id, "pico-os")
+        self.assertEqual(ctx.instruct_until.call_args.args[0].id, "pico-os-first-start")
         ctx.ask.assert_not_called()  # PICO OS's setup is waited out: its end shows on adb
         self.assertIn("timed out waiting for PICO OS's check", str(failed.exception))
         self.assertIn("keep the headset on your head", ctx.note.call_args.args[0].lower())
+
+    def restore_ctx(self, choices: dict[str, str], adb: str = "device") -> tuple[mock.Mock, list[str]]:
+        """Return a run's context for the restore's PICO OS tasks, and the adb shell commands it ran."""
+        clock = FakeClock()
+        ctx = mock.Mock(clock=clock)
+        ctx.recall.side_effect = lambda task: choices.get(task, "")
+        ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
+        ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
+        shell: list[str] = []
+
+        def output(argv: list[str], *_a: object, **_k: object) -> str:
+            text = " ".join(argv)
+            if "get-state" in text:
+                return adb + "\n"
+            if "shell" in argv:
+                shell.append(argv[-1])
+            return "1\n" if "sys.pxr.init.status" in text else "List of devices attached\nSERIAL\tdevice\n"
+
+        ctx.output.side_effect = output
+        return ctx, shell
+
+    def test_the_restore_s_first_start_is_its_debug_start_and_its_end_switches_usb_debugging_off(self):
+        system = next(t for s in self.plan.restore_stages() for t in s.tasks if t.id == "system")
+        ctx = mock.Mock()
+        with mock.patch.object(self.plan, "argv", return_value=["overpressure", "dev", "restore"]):
+            system.run(ctx)
+        self.assertEqual(ctx.run.call_args.args[0][-2:], ["system", "--debug-start"])
+        # The owner left USB debugging off: the end switches it off as PICO OS's own switch does.
+        ctx, shell = self.restore_ctx({})
+        self.plan.restored(ctx)
+        self.assertEqual(shell, [debugstart.SWITCH_OFF])
+        self.assertEqual([c.args[0] for c in ctx.note.call_args_list], [texts.DEBUGGING_OFF, texts.RESTORED])
+        # PICO OS without adb at the end (its setting off already): nothing to switch.
+        ctx, shell = self.restore_ctx({}, adb="")
+        self.plan.restored(ctx)
+        self.assertEqual(shell, [])
+
+    def test_kept_usb_debugging_is_switched_on_as_pico_os_s_own_switch_does_and_checked_at_the_end(self):
+        ctx = mock.Mock()
+        ctx.ask.side_effect = lambda ask: {"keep": "1"} if ask.id == "usb-debugging" else {}
+        self.plan.consent_restore(ctx)
+        ctx.remember.assert_called_once_with(plan.KEEP_DEBUGGING)
+        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING})
+        self.plan.pico_os_setup(ctx)
+        self.assertEqual(shell[-1], debugstart.SWITCH_ON)
+        # Developer mode first, then the switch off and on: it stores the USB functions only when they change.
+        self.assertLess(debugstart.SWITCH_ON.index("development_settings_enabled 1"), debugstart.SWITCH_ON.index("0"))
+        self.assertTrue(debugstart.SWITCH_ON.endswith("adb_enabled 1"))
+        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING})
+        self.plan.restored(ctx)
+        self.assertEqual(shell, [])  # kept on: nothing switched
+        self.assertEqual(ctx.note.call_args_list[0].args[0], texts.DEBUGGING_KEPT)
+        # It did not stay on: the owner is told how to turn it on.
+        ctx, _ = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, adb="")
+        self.plan.restored(ctx)
+        self.assertEqual(ctx.note.call_args_list[0].args, (texts.DEBUGGING_LOST, "warning"))
+        # Not asked again: the choice is a checkbox, unticked by default.
+        ctx = mock.Mock()
+        ctx.ask.side_effect = lambda ask: {"keep": ""} if ask.id == "usb-debugging" else {}
+        self.plan.consent_restore(ctx)
+        ctx.remember.assert_called_once_with("")
+        self.assertTrue(texts.USB_DEBUGGING.fields[0].choice)
+
+    def test_after_the_whole_backup_over_edl_the_owner_turns_usb_debugging_on(self):
+        ctx, _ = self.restore_ctx({"maintenance": roles.EDL_ONLY})
+        self.plan.pico_os_setup(ctx)
+        self.assertEqual(ctx.instruct_until.call_args_list[0].args[0].id, "pico-os")
+        ctx, shell = self.restore_ctx({"maintenance": roles.EDL_ONLY})
+        self.plan.restored(ctx)
+        self.assertEqual(shell, [])  # the owner's own setting: left as it is
 
     def test_an_upgrade_needs_an_installed_system_and_a_restore_a_backup(self):
         with tempfile.TemporaryDirectory() as folder:

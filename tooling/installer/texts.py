@@ -6,7 +6,7 @@ tooling/installer/install.py strings the tasks together; these are what the wind
 
 from __future__ import annotations
 
-from overpressure.api.v1.install import Ask
+from overpressure.api.v1.install import Ask, Field
 
 #: Where the headset is when it does not answer in EDL mode: nothing written, the way to a fresh session.
 STALE_EDL_WHERE = (
@@ -148,6 +148,25 @@ RESTORE_PLUG_IN = Ask(
     "Connect your headset",
     "Switch the headset on and plug it in with a USB-C data cable.",
 )
+#: The restore's choice, asked before it starts: USB debugging kept on in PICO OS, or off as a fresh PICO OS has it.
+USB_DEBUGGING = Ask(
+    "usb-debugging",
+    "form",
+    "USB debugging in PICO OS",
+    "The restore turns USB debugging on for PICO OS's first start, so that it finishes by itself, and off again at "
+    "the end. Keep it on to reach PICO OS over USB right away, to install the system again later, say: as its own "
+    "switch in Developer settings does. You can turn it off there whenever you like.",
+    fields=(Field("keep", "Keep USB debugging on in PICO OS", choice=True),),
+)
+#: PICO OS's first start after the restore wrote its system: the debug start, which the installer goes on from.
+PICO_OS_FIRST_START = Ask(
+    "pico-os-first-start",
+    "action",
+    "PICO OS starts",
+    "PICO OS has started with a fresh setup on the headset. Keep the cable in: this first start may update the "
+    "headset's lens and fan controller, and the installer goes on by itself to put PICO OS's own bootloader back. "
+    "You can go through PICO OS's setup now or once the restore has finished.",
+)
 PICO_OS_SETUP = Ask(
     "pico-os",
     "action",
@@ -163,4 +182,11 @@ INSTALL_TIME = "About 20 minutes."
 RESTORED = (
     "Your headset runs PICO OS again, with the system and the bootloader from your backup. Its bootloader stays "
     "unlocked, as the install left it. Keep your backup: the installer can install the system again from here."
+)
+#: The end of the restore, by the owner's choice of USB debugging.
+DEBUGGING_KEPT = "USB debugging stays on in PICO OS: turn it off in Developer settings when you no longer need it."
+DEBUGGING_OFF = "USB debugging is off in PICO OS, as a fresh setup has it."
+DEBUGGING_LOST = (
+    "USB debugging did not stay on in PICO OS. Turn it on in Developer settings (Settings, General, About: tap the "
+    "software version seven times; then Developer, USB debugging)."
 )

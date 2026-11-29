@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 from typing import TypeVar
 
-from devices.phoenix.tooling import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, USB_MODES, localconfig
+from devices.phoenix.tooling import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, NO_DEBUGGING, USB_MODES, localconfig
 from overpressure.api.v1 import REPO, android, edl, qualcomm, usbaccess
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1.fastboot import NOT_IN_FASTBOOT
@@ -300,7 +300,11 @@ class Cycle(Headset):
         print("   stock boot flashed by the cycle", flush=True)
 
     def restore_abl(self) -> None:
-        """Stock boot verified by a full EDL readback, then stock ABL, then PICO OS."""
+        """Stock boot verified by a full EDL readback (written back where it differs), then stock ABL, then PICO OS.
+
+        The restore's debug start (tooling/stock/debugstart.py) leaves its own boot image there: the backup's goes
+        back first, read back whole. PICO OS then starts with USB debugging as its own setting has it (wait_pico_os).
+        """
         self.s.require("adb_serial", "edl_serial")
         print(">> verify stock boot, restore stock ABL", flush=True)
         stock, expected = self.stock_boot()
@@ -308,8 +312,24 @@ class Cycle(Headset):
         self.identify()
         self.edl("read-part", "boot", self.folder / "boot-readback.bin", log="boot-readback")
         if backups.digest(self.folder / "boot-readback.bin")["sha256"] != expected["sha256"]:
-            msg = f"boot differs from {stock.name} in the backup (headset in EDL)"
-            raise RuntimeError(msg)
+            print(f"   boot differs from {stock.name} (the debug start's): the backup's goes back", flush=True)
+            self.write_back("boot")
+        self.write_back("abl")
+        self.edl("reset", "--mode", "Reset", log="reset-final")
+        self.drain()  # Linux: the loader resets only once its last message is read
+        try:
+            found = self.wait_pico_os()
+        except RuntimeError as exc:
+            where = "still in EDL" if self.edl_count() else "nothing on USB"
+            msg = (
+                f"PICO OS did not come up after the EDL reset ({where}): hard reset needed; hold the power button "
+                "until the headset restarts, nothing is retried"
+            )
+            raise RuntimeError(msg) from exc
+        print(f"   final PICO OS: {found}", flush=True)
+
+    def write_back(self, partition: str) -> None:
+        """Write @p partition back from the backup over EDL, read back whole (device restore-abl)."""
         self.run(
             [
                 sys.executable,
@@ -319,17 +339,48 @@ class Cycle(Headset):
                 "phoenix",
                 "device",
                 "restore-abl",
-                *self.device_args(),
+                *self.backup_args(),
+                "--partition",
+                partition,
                 "--readback",
-                self.folder / "stock-abl-readback.bin",
+                self.folder / f"stock-{partition}-readback.bin",
                 "--execute",
                 "--confirm-device",
                 self.s.adb_serial,
             ],
             900,
-            log=self.folder / "restore-abl.log",
+            log=self.folder / f"restore-{partition}.log",
         )
-        print(f"   final PICO OS: {self.reset_to_stock('reset-final')}", flush=True)
+
+    def usb_devices(self, mode: usbaccess.UsbMode) -> int:
+        """Return how many devices of @p mode are on USB: the bus, else this system's own listing."""
+        ids = (int(mode.vendor, 16), int(mode.product, 16))
+        found = qualcomm.usb_count(*ids)
+        return qualcomm.usb_ids().count(ids) if found is None else found
+
+    def wait_pico_os(self, seconds: float = 300, *, settle: float = 60) -> str:
+        """Wait for PICO OS after a reset; return its fingerprint, or that it runs with USB debugging off.
+
+        USB debugging off shows as PICO OS's own USB functions (NO_DEBUGGING), counted only once they stayed for
+        @p settle seconds without adb: a PICO OS whose setting has it on may show them before adb starts.
+        """
+        since: list[float] = []
+
+        def up() -> str:
+            try:
+                return self.stock_booted()
+            except RuntimeError:
+                pass
+            if not self.usb_devices(NO_DEBUGGING):
+                since.clear()
+            else:
+                since[:] = since[:1] or [self.clock.monotonic()]
+                if self.clock.monotonic() - since[0] >= settle:
+                    return NO_DEBUGGING.name
+            msg = "PICO OS has not started"
+            raise RuntimeError(msg)
+
+        return self.until("PICO OS", seconds + settle, up)
 
     def restore_all(self) -> None:
         """Write the whole backup back over EDL (device restore-all), then reset the headset into PICO OS's first setup.

@@ -116,8 +116,8 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 4. When the app says so, unplug the headset and put it on.
 
 **Upgrade** installs a newer release and keeps your data. **Restore to stock** brings PICO OS back from the
-backup; wear the headset on the cable through PICO OS's setup, whose first start may update the lens and fan
-controller. Without a backup, **Rescue PICO OS** brings it back from PICO's own downloads
+backup and finishes by itself; keep the headset on the cable, as PICO OS's first start may update the lens and fan
+controller. Tick *Keep USB debugging on in PICO OS* before the start to reach PICO OS over USB right away. Without a backup, **Rescue PICO OS** brings it back from PICO's own downloads
 ([docs/install.md](docs/install.md#without-a-backup-the-rescue)).
 
 ## If something goes wrong
