@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import json
 import re
 import subprocess
@@ -50,8 +49,6 @@ from devices.phoenix.kernel import recovery_image
 from overpressure.api.v1 import (
     REPO,
     android,
-    avb,
-    bootimg,
     contract,
     maintenance,
     process,
@@ -336,6 +333,31 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
         """Return this headset's commit (source_commit)."""
         return source_commit()
 
+    def stage1_image(self) -> Path:
+        """Return the stage-1 image of the firmware in .env (overpressure build)."""
+        return ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
+
+    def with_kernel(self, recovery: bytes, stock_path: Path) -> bytes:
+        """Return the maintenance image on Valve's kernel, as the installed system runs (kernel/recovery_image.py).
+
+        The same kernel for the headset's build wherever it runs, the fan's MCU driver, Windows 11's own NCM driver.
+        The stock kernel stays in dev-boot.img for the acceptance runner.
+        """
+        kernel = self.work.parent / "kernel"
+        if not (kernel / "Image.gz").exists():
+            msg = f"missing {kernel / 'Image.gz'}: run overpressure kernel fetch"
+            raise ValueError(msg)
+        base = self.work / "dev-recovery-stock-kernel.img"
+        base.write_bytes(recovery)
+        try:
+            return recovery_image.build(kernel, stock_path, base)
+        finally:
+            base.unlink()
+
+    def kernel_record(self) -> dict[str, str]:
+        """Return the maintenance image's kernel for its record: Valve's (stage1_ncm reads it)."""
+        return {"recovery_kernel": "valve"}
+
     def headset_folder(self) -> Path:
         """Return this headset's folder (HERE)."""
         return HERE
@@ -355,64 +377,6 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
             msg = backups.missing(folder, "the boot images are made from it") + " Or name it in .env (PICO4_BACKUP)."
             raise ValueError(msg)
         return backups.verified_partition(folder, "recovery")
-
-    def image(self) -> None:
-        """Build the dev image for recovery (and boot) in out/dev."""
-        source = ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
-        if not source.exists():
-            msg = f"missing {source}: run overpressure build --firmware {self.s.firmware}"
-            raise ValueError(msg)
-        key = self.work / "id_ed25519"
-        if not key.exists():
-            self.run([self.s.ssh_keygen, "-q", "-t", "ed25519", "-N", "", "-f", key])
-        # Long deadlines: the dev image waits for the next attempt instead of rebooting.
-        info = hw.prepare_image(
-            source,
-            self.work,
-            RUN_ID,
-            key.with_name("id_ed25519.pub").read_bytes(),
-            connect_timeout=600,
-            test_timeout=3600,
-        )
-        (self.work / "test-boot.img").replace(self.work / "dev-boot.img")
-        # The same image for recovery, marked so stage 1 can tell which partition started it.
-        # Booting recovery, the ABL loads the device-tree overlay from the image itself
-        # (recovery_dtbo); without one it falls back to fastboot. It comes from the headset's own stock
-        # recovery in its EDL backup (as stage 1's boot image), the whole partition with its AVB footer,
-        # so it stays private like the rest of out/dev.
-        stock_path, stock = self.stock_recovery()
-        dtbo = bootimg.parse(stock).recovery_dtbo
-        if not dtbo:
-            msg = "the stock recovery image has no recovery_dtbo"
-            raise RuntimeError(msg)
-        boot = bootimg.parse((self.work / "dev-boot.img").read_bytes())
-        recovery = boot.with_cmdline(f"{boot.full_cmdline} {PART_MARK}recovery")
-        recovery.recovery_dtbo = dtbo
-        recovery = recovery.pack()
-        if bootimg.parse(recovery).recovery_dtbo != dtbo:
-            msg = "the recovery image failed validation"
-            raise RuntimeError(msg)
-        # recovery is a chained AVB partition: the whole partition, with stock's vbmeta behind it.
-        recovery = avb.with_stock_vbmeta(stock, recovery)
-        # The maintenance stage 1 runs on Valve's kernel, as the installed system does: the same
-        # kernel for the headset's build wherever it runs, the fan's MCU driver, Windows 11's own NCM
-        # driver. The stock kernel stays in dev-boot.img for the acceptance runner.
-        kernel = self.work.parent / "kernel"
-        if not (kernel / "Image.gz").exists():
-            msg = f"missing {kernel / 'Image.gz'}: run overpressure kernel fetch"
-            raise ValueError(msg)
-        base = self.work / "dev-recovery-stock-kernel.img"
-        base.write_bytes(recovery)
-        try:
-            recovery = recovery_image.build(kernel, stock_path, base)
-        finally:
-            base.unlink()
-        (self.work / "dev-recovery.img").write_bytes(recovery)
-        info["recovery_sha256"] = hashlib.sha256(recovery).hexdigest()
-        info["recovery_kernel"] = "valve"
-        (self.work / "dev-image.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-        print(f"out/dev/dev-boot.img {info['boot_sha256']}")
-        print(f"out/dev/dev-recovery.img {info['recovery_sha256']}")
 
     def prepare_stock(self) -> str:
         """Make the archive of PICO OS's files from the headset's own backup; return its manifest's SHA-256.

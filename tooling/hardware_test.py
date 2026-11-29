@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from overpressure.api.v1 import REPO, android, bootimg, contract, evidence, qualcomm, windows_ncm
+from overpressure.api.v1 import REPO, android, bootimg, contract, evidence, qualcomm, stage1, windows_ncm
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1.evidence import require, utc
 from overpressure.api.v1.storage import data_device, validate_mounts, validate_storage
@@ -71,61 +71,7 @@ def validate_report(data: bytes, run_id: str) -> None:
                 require(run_id.encode() in payload, "HTTP report is from a different boot")
 
 
-def prepare_image(  # noqa: PLR0913  # the image's inputs; its deadlines keyword-only
-    source: Path,
-    folder: Path,
-    run_id: str,
-    public_key: bytes,
-    *,
-    connect_timeout: int = 210,
-    test_timeout: int = 900,
-) -> dict:
-    """Write the test boot image: the stage-1 image with this run's key, ID and device deadlines."""
-    original = source.read_bytes()
-    image = bootimg.parse(original)
-    require(image.id == image.compute_id(), "Source boot image checksum mismatch")
-    words = image.full_cmdline.split()
-    require(
-        not any(
-            w in ("overpressure.rw", "overpressure.selftest")
-            or (w.startswith(("overpressure.rw=", "overpressure.selftest=")) and not w.endswith("=0"))
-            for w in words
-        ),
-        "Hardware tests require read-only mode and QEMU selftest disabled",
-    )
-    tree = bootimg.ramdisk_tree(image)
-    require("etc/overpressure/build-info" in tree.nodes, "Image is not a PICO 4 stage-1 build")
-    require(
-        "usr/libexec/overpressure/recovery-watch" in tree.nodes
-        and "etc/inittab" in tree.nodes
-        and b"svc recovery-watch" in tree.nodes["etc/inittab"].data,
-        "Rebuild stage 1 image: independent recovery watchdog is missing",
-    )
-    info = json.loads(tree.nodes["etc/overpressure/build-info"].data)
-    require(0 < connect_timeout < test_timeout, "Invalid device recovery deadlines")
-    # Preflight runs the exact source userspace, excluding device nodes.
-    with (folder / "rootfs.tar").open("wb") as stream:
-        tree.to_tar(stream)
-    tree.mkdir("root/.ssh", 0o700)
-    tree.add_file("root/.ssh/authorized_keys", public_key.rstrip() + b"\n", 0o600)
-    tree.add_file("etc/overpressure/test-run", run_id.encode() + b"\n")
-    tree.add_file("etc/overpressure/test-connect-timeout", f"{connect_timeout}\n".encode())
-    tree.add_file("etc/overpressure/test-timeout", f"{test_timeout}\n".encode())
-    data = bootimg.with_ramdisk(
-        image,
-        tree,
-        drop=("overpressure.test_run=",),
-        add=(f"overpressure.test_run={run_id}",),
-        failed="Instrumented boot image failed validation",
-    )
-    (folder / "test-boot.img").write_bytes(data)
-    return {
-        "source_image": str(source.resolve()),
-        "source_sha256": hashlib.sha256(original).hexdigest(),
-        "boot_sha256": hashlib.sha256(data).hexdigest(),
-        "build_info": info,
-        "device_recovery": {"connect_timeout": connect_timeout, "test_timeout": test_timeout},
-    }
+prepare_image = stage1.prepare_image
 
 
 def manifest_archive_sha256(archive: Path) -> str | None:
