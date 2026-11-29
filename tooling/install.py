@@ -56,7 +56,6 @@ from overpressure.api.v1 import (
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import stage1 as stage1_build
 from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Part, Stage, Task
-from overpressure.api.v1.process import Final
 
 from . import (
     ADB_MODE,
@@ -160,15 +159,15 @@ FACTORY_RESET = Ask(
 #: Where the installer keeps the owner's public key; .env names it, and every install and upgrade enrolls it.
 OWNER_KEY = "owner-key.pub"
 #: What the restore's maintenance task records when PICO OS ran already: its writes are not needed.
-PICO_OS_RAN = "pico-os"
+PICO_OS_RAN = roles.STOCK_RAN
 #: What it records when the headset, after an install that stopped early, cannot start PICO OS and comes back to
 #: its bootloader: its writes are not needed either, but the stock bootloader goes back first, from EDL mode.
-PICO_OS_STUCK = "pico-os-stuck"
+PICO_OS_STUCK = roles.STOCK_STUCK
 #: What the stock bootloader's first write records once it is done: the restore's last stage needs no second one.
-BOOTLOADER_WRITTEN = "written"
+BOOTLOADER_WRITTEN = roles.BOOTLOADER_WRITTEN
 #: What it records when the headset is in EDL mode, where nothing else answers (no bootloader starts any more):
 #: the whole backup goes back over EDL instead of the restore's other writes, the stock bootloader with it.
-EDL_ONLY = "edl"
+EDL_ONLY = roles.EDL_ONLY
 #: What the restore says before it writes the whole backup over EDL.
 EDL_RESTORE = (
     "Your headset is in EDL mode. Every partition of its backup goes back over EDL, its boot chain and stock "
@@ -341,6 +340,15 @@ class Plan(roles.Roles[Settings]):
     STOCK = "PICO OS"
     EDL_WHERE = EDL_WHERE
     STALE_EDL_WHERE = STALE_EDL_WHERE
+    RESTORE_PLUG_IN = RESTORE_PLUG_IN
+    EDL_BY_HAND = EDL_BY_HAND
+    STOPPED_EARLY = STOPPED_EARLY
+    STUCK = STUCK
+    EDL_RESTORE = EDL_RESTORE
+    LEAVE_FASTBOOT_SECONDS = LEAVE_FASTBOOT_SECONDS
+    BACK_IN_FASTBOOT_SECONDS = BACK_IN_FASTBOOT_SECONDS
+    EDL_SECONDS = EDL_SECONDS
+    pico_os_running = roles.Roles.stock_running
     LINK_LOST_WHERE = LINK_LOST_WHERE
 
     def __init__(  # noqa: PLR0913  # the headset; where things live and the host's hooks keyword-only for tests
@@ -791,83 +799,6 @@ class Plan(roles.Roles[Settings]):
             )
             raise Failed(msg, f"{NOTHING_CHANGED} PICO OS runs as it is: there is nothing to restore from this backup.")
 
-    def pico_os_running(self, ctx: Context) -> bool:
-        """Tell whether the headset .env names answers adb now: PICO OS runs, its system is stock already."""
-        settings = ctx.settings(Settings)
-        rows = android.device_rows(ctx.output([settings.tool("adb"), "devices"], 30, check=False), ("device",))
-        return bool(settings.adb_serial) and settings.adb_serial in rows
-
-    def restore_maintenance(self, ctx: Context) -> None:
-        """Start the maintenance system from wherever the headset is, for the restore's writes (dev recovery).
-
-        A headset that runs PICO OS already has its stock system: the restore's writes are skipped
-        (PICO_OS_RAN). One whose install stopped before its maintenance system still has PICO OS's: only the
-        stock bootloader goes back. One in EDL mode otherwise, where no bootloader starts any more, gets the whole
-        backup over EDL (EDL_ONLY). Any other is taken to carry the installed system, also where another
-        computer installed it.
-        """
-        ctx.ask(RESTORE_PLUG_IN)
-        if self.pico_os_running(ctx):
-            ctx.note("PICO OS runs on the headset already: only its bootloader is left.")
-            ctx.remember(PICO_OS_RAN)
-            return
-        if self.install_stopped_early():
-            ctx.note(STOPPED_EARLY)
-            dev = AskingDev(ctx, self.work)
-            stuck = self.edl_count() == 1 or (dev.start_from_fastboot() and self.back_in_fastboot(ctx, dev))
-            ctx.remember(PICO_OS_STUCK if stuck else PICO_OS_RAN)
-            if stuck:
-                ctx.note(STUCK)
-            return
-        if self.edl_count() == 1:
-            ctx.note(EDL_RESTORE)
-            ctx.remember(EDL_ONLY)
-            return
-        ctx.remember("")
-        AskingDev(ctx, self.work).recovery()
-
-    def back_in_fastboot(self, ctx: Context, dev: devloop.Dev) -> bool:
-        """Tell whether the headset, started from fastboot, comes back to it instead of starting PICO OS.
-
-        It leaves fastboot to start; within BACK_IN_FASTBOOT_SECONDS it is back there (it cannot start PICO OS),
-        or PICO OS answers on adb, or neither (PICO OS's setup, without USB debugging yet): then it starts.
-        """
-
-        def listed() -> bool:
-            dev.release_adb()  # Linux: an adb server can hold the headset in fastboot, which then is not listed
-            return dev.fastboot_listed()
-
-        until = ctx.clock.monotonic() + LEAVE_FASTBOOT_SECONDS
-        while listed():
-            if ctx.clock.monotonic() >= until:
-                return True  # it never left
-            ctx.clock.sleep(2)
-        until = ctx.clock.monotonic() + BACK_IN_FASTBOOT_SECONDS
-        while ctx.clock.monotonic() < until:
-            ctx.clock.sleep(5)
-            if self.pico_os_running(ctx):
-                return False
-            if listed():
-                return True
-        return False
-
-    def edl_by_hand(self, ctx: Context) -> None:
-        """Have the owner put the headset into EDL mode, unless it is the one EDL device already; wait for it."""
-        if self.edl_count() == 1:
-            return
-
-        def in_edl() -> None:
-            if self.edl_count() != 1:
-                msg = "the headset is not the one device in EDL mode"
-                raise RuntimeError(msg)
-
-        try:
-            ctx.instruct_until(EDL_BY_HAND, "EDL mode", EDL_SECONDS, in_edl)
-        except Final:
-            raise
-        except RuntimeError:
-            replug_until(ctx, "EDL mode", EDL_SECONDS, in_edl)
-
     def stage_abl(self, ctx: Context) -> None:
         """Write the engineering bootloader (dev stage-abl); from the stock bootloader in fastboot, through PICO OS.
 
@@ -893,7 +824,7 @@ class Plan(roles.Roles[Settings]):
         if not dev.start_from_fastboot() or self.back_in_fastboot(ctx, dev):
             return False
         until = ctx.clock.monotonic() + PICO_OS_SECONDS
-        while not self.pico_os_running(ctx):
+        while not self.stock_running(ctx):
             if ctx.clock.monotonic() >= until:
                 return False
             ctx.clock.sleep(5)
@@ -908,52 +839,6 @@ class Plan(roles.Roles[Settings]):
         self.edl_by_hand(ctx)
         self.run_step(ctx, "restore-abl")
         ctx.remember(BOOTLOADER_WRITTEN)
-
-    def install_stopped_early(self) -> bool:
-        """Tell whether this computer's install stopped before it wrote the maintenance system, and none finished.
-
-        Then the headset still has PICO OS's own system, boot and recovery: the engineering bootloader and the
-        unlock are all an install wrote before that step. Without such a record the headset is taken to carry
-        the installed system, as one another computer installed would.
-        """
-        records = self.root / "out" / "install"
-        codename = self.headset.info.codename
-        if install.installed_release(codename, records):
-            return False
-        try:
-            state = json.loads(
-                (install.workflow_folder(records, codename, install.INSTALL) / install.STATE).read_text(
-                    encoding="utf-8"
-                )
-            )
-        except (OSError, ValueError):
-            return False
-        tasks = state.get("tasks") if isinstance(state, dict) else None
-        if not isinstance(tasks, dict) or not tasks:
-            return False
-        flash = tasks.get("flash")
-        return not (isinstance(flash, dict) and flash.get("status") in install.COMPLETE)
-
-    def maintenance_done(self, ctx: Context) -> bool:
-        """Tell whether the restore needs no maintenance system (done, or PICO OS's system is there) or one runs."""
-        if ctx.completed("recovery") or ctx.recall("maintenance") in (PICO_OS_RAN, PICO_OS_STUCK, EDL_ONLY):
-            return True
-        return devloop.Dev(ctx.settings(Settings), self.work).maintenance_running()
-
-    def restore_part(self, part: str) -> Callable[[Context], None]:
-        """Return the task that writes the restore's @p part from the backup (dev restore --only PART)."""
-
-        def run(ctx: Context) -> None:
-            if part == "recovery":  # into fastboot here, where the wait can ask for a replug
-                AskingDev(ctx, self.work).to_fastboot()
-            ctx.run([*self.argv(ctx, "restore"), "--installed", "--only", part])
-
-        return run
-
-    @staticmethod
-    def restore_written(part: str) -> Callable[[Context], bool]:
-        """Return the done check of the restore's @p part: written in an earlier run, or not needed (PICO OS, EDL)."""
-        return lambda ctx: ctx.completed(part) or ctx.recall("maintenance") in (PICO_OS_RAN, PICO_OS_STUCK, EDL_ONLY)
 
     def restore_stages(self) -> tuple[Stage, ...]:
         """Return the way back to stock: the backup checked, PICO OS's system, its setup, the stock bootloader."""

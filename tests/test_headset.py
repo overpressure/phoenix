@@ -1081,7 +1081,7 @@ class DevTests(HeadsetFixture):
             return found
 
         dev = self.make()
-        with patch.object(devloop.usbaccess, "denied", denied):
+        with patch.object(devloop.maintenance.usbaccess, "denied", denied):
             dev.to_fastboot()
         self.assertTrue(self.fastboot_listed)
         self.assertFalse(any("reboot" in t or "echo reachable" in t for t in self.texts()))
@@ -1090,8 +1090,8 @@ class DevTests(HeadsetFixture):
         self.fastboot_listed = False
         dev = self.make()
         with (
-            patch.object(devloop.usbaccess, "denied", lambda _mode: [Path("/dev/bus/usb/001/006")]),
-            self.assertRaisesRegex(devloop.usbaccess.NoAccessError, "in fastboot mode over USB"),
+            patch.object(devloop.maintenance.usbaccess, "denied", lambda _mode: [Path("/dev/bus/usb/001/006")]),
+            self.assertRaisesRegex(devloop.maintenance.usbaccess.NoAccessError, "in fastboot mode over USB"),
         ):
             dev.to_fastboot()
 

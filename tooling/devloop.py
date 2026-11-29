@@ -48,19 +48,16 @@ from typing import TYPE_CHECKING, TypeVar
 from devices.phoenix.kernel import recovery_image
 from overpressure.api.v1 import (
     REPO,
-    android,
     contract,
     maintenance,
     process,
     qualcomm,
-    usbaccess,
     usblink,
     windows_ncm,
 )
 from overpressure.api.v1 import (
     backup as backups,
 )
-from overpressure.api.v1.fastboot import flash as flash_image
 from overpressure.api.v1.headset import manifest
 from overpressure.api.v1.process import run
 
@@ -333,6 +330,10 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
         """Return this headset's commit (source_commit)."""
         return source_commit()
 
+    def authorize_fastboot(self) -> None:
+        """Send the engineering ABL's per-session authorization for a write, as the acceptance runner does."""
+        self.fastboot("oem", device.unlock_token(self.identity()["chip_id"]), "unlock")
+
     def stage1_image(self) -> Path:
         """Return the stage-1 image of the firmware in .env (overpressure build)."""
         return ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
@@ -388,114 +389,6 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
         return stockfiles.manifest_sha256(
             stockfiles.from_backup(self.s.path("backup"), archive, log=lambda _line: None)
         )
-
-    def to_edl(self) -> None:
-        """From PICO OS (ADB, as enter_edl), stage 1 or stage 2 (SSH) into EDL mode, as the one EDL device there.
-
-        Our systems restart with the argument "edl", which Valve's kernel turns into EDL mode (qcom_scm sets the
-        boot ROM's bit, the restart is a warm one); pico4-reboot -r passes it in stage 1, which has no systemd. A
-        kernel without that restart starts the system again instead, and the wait runs out saying so.
-        """
-        if self.edl_count() == 1:
-            return
-        self.release_adb()
-        adb_rows = android.device_rows(self.run([self.s.tool("adb"), "devices"], 30, check=False), ("device",))
-        self.release_adb()  # that look started the adb server again
-        if self.s.adb_serial and self.s.adb_serial in adb_rows:
-            self.enter_edl()
-            return
-        self.reach()
-        self.ssh_reboot("systemctl reboot --reboot-argument=edl 2>/dev/null || pico4-reboot -r edl")
-
-        def one() -> None:
-            if self.edl_count() != 1:
-                raise RuntimeError(EDL_NOT_REACHED)
-
-        self.until("EDL mode", EDL_SECONDS, one)
-        usbaccess.require(qualcomm.EDL_MODE, USB_MODES, self.clock)
-
-    def again_in_edl(self) -> None:
-        """Enter EDL mode again after free_edl's normal restart, from PICO OS or our own systems (to_edl)."""
-
-        def started() -> None:
-            self.release_adb()
-            rows = android.device_rows(self.run([self.s.tool("adb"), "devices"], 30, check=False), ("device",))
-            self.release_adb()
-            if not (self.s.adb_serial in rows or self.answers()):
-                msg = "neither PICO OS nor the headset's own system answers yet"
-                raise RuntimeError(msg)
-
-        self.until("PICO OS or the headset's own system", 300, started)
-        self.to_edl()
-
-    def check_boot_partition(self, image: Path, name: str = "boot") -> None:
-        """Run the acceptance runner's checks before it writes a boot image.
-
-        An unlocked bootloader and exactly one non-slotted partition of that name, of the
-        backed-up size.
-        """
-        if name not in BOOT_PARTITIONS:
-            msg = f"{name} is not a boot image partition"
-            raise ValueError(msg)
-        try:
-            state = self.fastboot("oem", "device-info")
-        except RuntimeError:
-            state = self.fastboot("getvar", "unlocked")
-        if not android.unlocked(state):
-            msg = "the bootloader is locked or its state is unknown"
-            raise RuntimeError(msg)
-        size = android.single_partition_size(self.fastboot("getvar", "all"), name)
-        if size is None:
-            msg = f"only a single, non-slotted {name} partition is supported"
-            raise RuntimeError(msg)
-        _, expected = self.stock_partition(name)
-        if size != expected["size"] or image.stat().st_size > expected["size"]:
-            msg = f"the {name} partition or the image does not fit the backup's {name} size"
-            raise RuntimeError(msg)
-
-    def flash_boot(self, image: Path, name: str = "boot") -> None:
-        """Write a boot image to boot or recovery, then start that partition's image."""
-        self.to_fastboot()
-        self.check_boot_partition(image, name)
-        # The engineering ABL's per-session authorization, as the acceptance runner sends it.
-        self.fastboot("oem", device.unlock_token(self.identity()["chip_id"]), "unlock")
-        # A whole-partition image (recovery's) goes sparse, as the ABL crashed on a large raw one.
-        flash_image(self.fastboot, name, image)
-        self.fastboot("reboot", *([] if name == "boot" else [name]))
-
-    def restore_partition(self, name: str, *, reboot: bool = True) -> None:
-        """Write a partition back from the backup through fastboot.
-
-        The image must match the backup manifest and the partition its backed-up size.
-        """
-        if name not in RESTORABLE:
-            msg = f"{name} is not restored through fastboot"
-            raise ValueError(msg)
-        stock, expected = self.stock_partition(name)
-        if backups.digest(stock) != expected:
-            msg = f"{stock} differs from the backup manifest"
-            raise RuntimeError(msg)
-        self.to_fastboot()
-        size = android.single_partition_size(self.fastboot("getvar", "all"), name)
-        if size is None or size != expected["size"]:
-            msg = f"the {name} partition does not match the backup"
-            raise RuntimeError(msg)
-        self.fastboot("oem", device.unlock_token(self.identity()["chip_id"]), "unlock")
-        # The ABL crashed receiving the 100 MiB recovery raw; sparse, it gets the data blocks.
-        flash_image(self.fastboot, name, stock, above=0, sparse_path=self.work / f"restore-{name}.simg")
-        if reboot:
-            self.fastboot("reboot")
-        print(f"{name} restored from the backup")
-
-    def flash(self) -> None:
-        """Write the dev image to recovery, where it starts as the maintenance stage 1."""
-        image = self.work / "dev-recovery.img"
-        if not image.exists():
-            msg = "run overpressure dev image first"
-            raise ValueError(msg)
-        self.s.require("adb_serial", "fastboot_serial")
-        self.flash_boot(image, "recovery")
-        print("dev image flashed to recovery; the maintenance stage 1 is starting")
 
     def authenticate(self) -> None:
         """Refuse an SSH endpoint that is not this headset's dev image; mark the stage 1 authenticated."""
@@ -669,88 +562,6 @@ class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
         checks.save()
         print(f"{checks.result['status'].upper()}: {folder / 'result.json'}")
         return 0 if checks.result["status"] == "passed" else 1
-
-    def reboot(self) -> None:
-        """Reboot the headset, also from fastboot, where a device deadline leaves it; no flash needed.
-
-        It starts the maintenance stage 1 while misc holds its request (dev recovery), else what
-        boot holds, the installed system.
-        """
-        (self.work / "state.json").unlink(missing_ok=True)
-        fastboot = self.s.tool("fastboot")
-        previous = ""
-        self.release_adb()
-        if self.s.fastboot_serial and self.s.fastboot_serial in self.run([fastboot, "devices"], 30, check=False):
-            self.fastboot("reboot")
-        else:
-            try:
-                previous = self.boot_id()
-            except RuntimeError:
-                previous = ""
-            self.ssh_reboot("systemctl reboot 2>/dev/null || pico4-reboot")
-        # The boot that answers next must be another one; no fixed wait for the reboot.
-        self.clock.sleep(3)
-        if (self.work / INSTALLED).exists() and self.started(previous) == "installed":
-            self.wait_installed(previous)
-            return
-        self.connect()
-
-    def restore(self, *, installed: bool = False, only: str | None = None) -> None:
-        """Leave the loop: the backup's stock boot image, then PICO OS. ABL stays engineering.
-
-        With the system installed (dev install, as this computer's record says or @p installed tells
-        for a headset another computer installed), PICO OS's system, recovery and data come back too;
-        @p only: one part of that (restore_installed).
-        """
-        self.s.require("adb_serial", "fastboot_serial")
-        if installed or only or (self.work / INSTALLED).exists():
-            self.restore_installed(only)
-            return
-        stock, expected = self.stock_boot()
-        if backups.digest(stock) != expected:
-            msg = f"{stock} differs from the backup manifest"
-            raise RuntimeError(msg)
-        self.flash_boot(stock)
-        (self.work / "state.json").unlink(missing_ok=True)
-        print(f"PICO OS: {self.wait_pico_os()}")
-
-    def restore_installed(self, only: str | None = None) -> None:
-        """Bring back PICO OS as the backup has it, from the maintenance stage 1.
-
-        Super and boot are written back (checked against the manifest, read back), userdata and
-        metadata wiped (PICO OS's own data was not in the backup; it formats both and starts its
-        first-time setup), misc cleared; then stock recovery goes back through fastboot, and PICO
-        OS starts. @p only: one of those parts (RESTORE_PARTS), from where the installer's earlier
-        tasks left the headset: system and data in a running maintenance stage 1, recovery from it
-        or from fastboot.
-        """
-        parts = RESTORE_PARTS if only is None else (only,)
-        images = {}
-        for name in (name for part in parts for name in RESTORE_IMAGES[part]):
-            path, expected = self.stock_partition(name)
-            if backups.digest(path) != expected:
-                msg = f"{path} differs from the backup manifest"
-                raise RuntimeError(msg)
-            images[name] = path
-        if only is None:
-            # A fresh maintenance boot from wherever the headset is: the installed system, the
-            # maintenance stage 1 or fastboot (connect alone waits for a stage 1 that may not run).
-            self.recovery()
-        if "system" in parts:
-            self.check_battery()
-            self.write_partition("super", images["super"], 3600)
-            self.write_partition("boot", images["boot"], 300)
-        if "data" in parts:
-            self.wipe_data()
-        if "recovery" not in parts:
-            return
-        self.restore_partition("recovery")
-        (self.work / INSTALLED).unlink(missing_ok=True)
-        (self.work / "state.json").unlink(missing_ok=True)
-        print(
-            "PICO OS is starting with fresh data: its first-time setup follows on the headset "
-            "(ADB stays off until developer mode is enabled again)"
-        )
 
 
 class DevChecks(hw.Runner):
