@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from devices.phoenix.tooling import HEADSET, devloop, localconfig
+from devices.phoenix.tooling import HEADSET, devloop, localconfig, texts
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import install as plan
 from overpressure.api.v1 import backup as backups
@@ -73,7 +73,7 @@ class Recorder:
     def emit(self, event: dict) -> None:
         self.events.append(event)
 
-    def answer(self, ask: plan.Ask) -> dict | None:
+    def answer(self, ask: Ask) -> dict | None:
         answer = self.answers.get(ask.id)
         if isinstance(answer, list):  # one answer per ask, then none (declined)
             return answer.pop(0) if answer else None
@@ -357,7 +357,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual((finished["status"], finished["task"]), ("failed", "backup"))
         self.assertIn("Restart the headset", finished["error"])
         self.assertIn("SYSTEM SUSPEND", finished["error"])
-        self.assertEqual(finished["where"], plan.STILL_PICO_OS)
+        self.assertEqual(finished["where"], texts.STILL_PICO_OS)
         self.assertFalse(any("reboot" in " ".join(c) for c in self.captured))
 
     def test_an_unsupported_firmware_is_refused_before_any_write(self):
@@ -529,7 +529,7 @@ class PlanTests(unittest.TestCase):
         finished = ui.finished()
         self.assertEqual((finished["status"], finished["task"]), ("failed", "unlock"))
         self.assertIn("may not use the headset in fastboot mode", finished["error"])
-        self.assertEqual(finished["where"], plan.FASTBOOT_WHERE)
+        self.assertEqual(finished["where"], texts.FASTBOOT_WHERE)
         self.assertNotIn("device unlock", self.commands())
         # It is in fastboot already: no restart into the bootloader that adb could not send anyway.
         self.assertFalse(any(" ".join(c).endswith("reboot bootloader") for c in self.captured))
@@ -556,11 +556,11 @@ class PlanTests(unittest.TestCase):
 
     def test_a_link_that_timed_out_mid_backup_says_to_restart_and_that_it_goes_on(self):
         # overpressure's backup tells a lost link by edl-ng's words and says where in the PICO 4's.
-        self.assertEqual(plan.Plan.LINK_LOST_WHERE, plan.LINK_LOST_WHERE)
-        self.assertIn("goes on from where it stopped", plan.LINK_LOST_WHERE)
+        self.assertEqual(plan.Plan.LINK_LOST_WHERE, texts.LINK_LOST_WHERE)
+        self.assertIn("goes on from where it stopped", texts.LINK_LOST_WHERE)
         # The port or the cable is almost always the cause: the hint starts with them.
-        self.assertTrue(plan.LINK_LOST_WHERE.split(". ")[1].startswith("Plug the cable into another USB port"))
-        self.assertIn("another USB-C data cable", plan.LINK_LOST_WHERE)
+        self.assertTrue(texts.LINK_LOST_WHERE.split(". ")[1].startswith("Plug the cable into another USB port"))
+        self.assertIn("another USB-C data cable", texts.LINK_LOST_WHERE)
 
     def test_declining_the_consent_writes_nothing(self):
         answers = self.yes("plug-in")
@@ -581,7 +581,7 @@ class PlanTests(unittest.TestCase):
         argv, data = ssh[0]
         self.assertIn(wifi.FILE, argv[-1])
         self.assertIn(f"psk={PASSWORD}".encode(), data or b"")
-        self.assertIn(plan.READY, [e["text"] for e in ui.events if e["event"] == "note"])
+        self.assertIn(texts.READY, [e["text"] for e in ui.events if e["event"] == "note"])
 
     def test_the_doctor_ignores_what_the_installer_provides(self):
         self.checks = [
@@ -760,7 +760,7 @@ class WorkflowTests(unittest.TestCase):
             dev.return_value.other_abl_in_fastboot.return_value = True
             dev.return_value.start_from_fastboot.return_value = False  # PICO OS does not start from it
             task.run(ctx)
-            self.assertEqual(ctx.note.call_args.args[0], plan.STOCK_FASTBOOT)
+            self.assertEqual(ctx.note.call_args.args[0], texts.STOCK_FASTBOOT)
             self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
             self.assertEqual(order, ["stage-abl"])
 
@@ -803,7 +803,7 @@ class WorkflowTests(unittest.TestCase):
             ctx.instruct_until.side_effect = edl_by_hand(edl)
             start = ctx.clock.now
             task.run(ctx)
-            self.assertEqual(ctx.note.call_args.args[0], plan.STOCK_FASTBOOT)
+            self.assertEqual(ctx.note.call_args.args[0], texts.STOCK_FASTBOOT)
             self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
             self.assertGreaterEqual(ctx.clock.now - start, plan.PICO_OS_SECONDS)
 
@@ -814,7 +814,7 @@ class WorkflowTests(unittest.TestCase):
         ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == "maintenance" else ""
         ctx.completed.return_value = False
         restore = self.plan
-        self.assertEqual(restore.EDL_RESTORE, plan.EDL_RESTORE)
+        self.assertEqual(restore.EDL_RESTORE, texts.EDL_RESTORE)
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
         done = {key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None}
         self.assertFalse(done["restore-all"])
@@ -836,7 +836,7 @@ class WorkflowTests(unittest.TestCase):
         ctx.completed.return_value = False
         edl = [0]
         restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: edl[0])
-        self.assertEqual(restore.STUCK, plan.STUCK)
+        self.assertEqual(restore.STUCK, texts.STUCK)
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
 
         def done(task: str) -> bool:

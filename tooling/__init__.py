@@ -33,6 +33,8 @@ from overpressure.api.v1.headset import (
 )
 from overpressure.api.v1.usbaccess import UsbMode
 
+from . import texts  # the owner's words alone: it imports nothing of this package
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
@@ -420,19 +422,17 @@ class Phoenix(Headset):
         for the upgrade and the restore the headset there in any state the look can read. A consent and the forms are
         always asked.
         """
-        from . import install  # noqa: PLC0415  # it imports this package's modules: circular otherwise
-
         state = found.state if found is not None else ""
         answering = state == headsets.MAKER and bool(found and found.facts)  # adb lists it, its properties read
         # This computer's system or maintenance system answers with its key (facts read): plugged in, past PICO OS.
         ours = state == headsets.OVERPRESSURE and bool(found and found.facts)
         there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
         asked = {
-            INSTALL: (*(() if answering or ours else (install.PLUG_IN,)), install.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
-            UPGRADE: () if there else (install.UPGRADE_PLUG_IN,),
-            RESTORE: (install.RESTORE_CONSENT, *(() if there else (install.RESTORE_PLUG_IN,))),
-            RESCUE: (install.RESCUE_CONSENT,),
-            CHECK: (install.PUT_DOWN,),
+            INSTALL: (*(() if answering or ours else (texts.PLUG_IN,)), texts.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
+            UPGRADE: () if there else (texts.UPGRADE_PLUG_IN,),
+            RESTORE: (texts.RESTORE_CONSENT, *(() if there else (texts.RESTORE_PLUG_IN,))),
+            RESCUE: (texts.RESCUE_CONSENT,),
+            CHECK: (texts.PUT_DOWN,),
         }
         return asked.get(workflow, ())
 
