@@ -72,9 +72,11 @@ checks the links; a link may not leave this repository, so links to overpressure
 - `initramfs/`: the PICO 4's overlay on overpressure's headset runtime
   ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md)) in stage 1, the
   maintenance environment in `recovery` and the base of test images: its values in `etc/overpressure/headset`
-  (which the image takes too), `pico4-install` (the installer's only writer: overpressure's `overpressure-install`
-  under the PICO 4's name, by the values there), `pico4-probe`, `pico4-info`, the status page. The runtime's `overpressure-init` is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel
-  threads that accept signals.
+  (which the image takes too, and the tooling reads: `VALUES`, `GADGET`, `HOST`) and `pico4-install` (the
+  installer's only writer: overpressure's `overpressure-install` under the PICO 4's name, which the released
+  maintenance systems' restores call). The status page, `overpressure-info`, `overpressure-probe`, the login
+  profile and the QEMU self-test (overpressure's `tests/qemu/`) are the runtime's. The runtime's `overpressure-init`
+  is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel threads that accept signals.
 - `kernel/`: Valve's kernel: `release.json` (the pinned release of overpressure/linux: tag, commit,
   build image, file hashes), `build-tree.sh` (builds a checkout of it), `imx471_mode.py` (the RGB
   camera's table for the assets), `recovery_image.py` for its boot images (`--direct --boot`: the
@@ -105,8 +107,7 @@ checks the links; a link may not leave this repository, so links to overpressure
   (`userspace/stock-links.txt`) to the data partition's copy, which `dev install` writes from the headset's backup,
   and to PICO OS's modem, dsp and bluetooth partitions, mounted read-only at boot (docs/install.md#pico-oss-files).
   The headset's own factory data is not extracted: the image links to persist, mounted read-only at boot
-  (`sm8250-persist`). `tests/`: unittest suites, `tests/qemu/` (the
-  adaptation packages' tests run in their builds). `device.mk`: its Makefile targets.
+  (`sm8250-persist`). `tests/`: unittest suites (the adaptation packages' tests run in their builds). `device.mk`: its Makefile targets.
 - `headset.json` (codename, name, version, the headset interface it was made for; a release zip carries
   its commit and date), `env.example` (its `.env` keys, added to a new `.env`).
 - Private and generated, ignored, at the overpressure checkout's root: `backup/phoenix/` (identity
@@ -148,7 +149,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
 - The userspace build snapshots its inputs at the start: the tree can be edited during a build.
 - Project packages come from the pinned release; built here, they rebuild only when their recipe folder
   changes. Package databases change only with `--refresh`. Details and timings: docs/development.md.
-- Test on the headset. `tests/qemu/` covers stage 1 only; don't run it unless the user asks.
+- Test on the headset. overpressure's `tests/qemu/` covers stage 1 only; don't run it unless the user asks.
 
 ## Hard rules
 

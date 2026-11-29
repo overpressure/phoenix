@@ -15,5 +15,5 @@ userspace: ## PICO 4: userspace archive in USERSPACE/, in the build container (U
 	$(PYTHON) -m overpressure container run -- bash overpressure/build/build-userspace.sh $(PHOENIX) $(BUILD_ROOT) $(USERSPACE) $(USERSPACE_FLAGS)
 
 qemu-stage1: ## PICO 4, optional: stage 1 on the QEMU test kernel, about 3 min
-	$(PHOENIX)/tests/qemu/run-selftest.sh out/pico4-stage1-$(FIRMWARE)-initramfs.cpio.gz
+	tests/qemu/run-selftest.sh out/pico4-stage1-$(FIRMWARE)-initramfs.cpio.gz
 

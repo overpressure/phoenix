@@ -8,6 +8,7 @@ import json
 import time
 from pathlib import Path
 
+from devices.phoenix.tooling import VALUES
 from devices.phoenix.tooling.checks import userspace
 from overpressure.api.v1 import REPO, acceptance
 from overpressure.api.v1.evidence import require
@@ -27,7 +28,7 @@ class Runner(acceptance.AcceptanceRunner):
     NAME = "an original PICO 4"
     PREFIX = "pico4"
     PREFLIGHT_HOOK = ROOT / "scripts/preflight-hook.sh"
-    STATUS_MARKER = b"PICO 4 Linux"
+    STATUS_MARKER = VALUES["OP_USB_PRODUCT"].encode()
     REBOOT = "pico4-reboot"
 
     def authorization(self, chip_id: int) -> list[str]:
