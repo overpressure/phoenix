@@ -95,7 +95,8 @@ class CommandTests(unittest.TestCase):
                 "run",
                 "--",
                 "bash",
-                "devices/phoenix/scripts/build-kernel-step.sh",
+                "overpressure/build/build-kernel-step.sh",
+                "devices/phoenix",
                 kernel.WORK,
             ],
         )

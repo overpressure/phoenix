@@ -71,7 +71,7 @@ PROGRAMS = (
     "usr/lib/pico4-stock-slam/system/bin/bootstrap/linker64",
     "usr/lib/pico4-stock-slam/vendor/bin/cdsprpcd",
 )
-#: The system image's links (LINK TARGET lines), which scripts/build-userspace.sh makes.
+#: The system image's links (LINK TARGET lines), which overpressure's build/build-userspace.sh makes.
 LINKS_FILE = Path(__file__).resolve().parents[2] / "userspace" / "stock-links.txt"
 
 

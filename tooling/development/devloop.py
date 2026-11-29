@@ -89,11 +89,11 @@ RESTORE_IMAGES = {"system": ("super", "boot"), "data": (), "recovery": ("recover
 #: Where the headset builds its own system: its data partition's /var/tmp (build_on_headset).
 HEADSET_BUILD = "var/tmp/pico4-build"
 #: What the headset's build reads, by its path there: overpressure's package (elfdeps) and pyproject.toml, then this
-#: headset's scripts, userspace definition, the stage-1 values it shares, prebuilt helpers and version.
+#: headset's sources, userspace definition (its build hooks with it), the stage-1 values it shares, prebuilt helpers
+#: and version.
 BUILD_TREE = (
     "pyproject.toml",
     "overpressure",
-    "devices/phoenix/scripts",
     "devices/phoenix/src",
     "devices/phoenix/userspace",
     "devices/phoenix/initramfs/etc/overpressure",  # the values the runtime sources, also in the image

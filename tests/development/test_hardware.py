@@ -207,7 +207,7 @@ class HarnessTests(unittest.TestCase):
                 msg = "Android did not return"
                 raise ValueError(msg)
             return f"Pico/Phoenix_ovs/PICOA8110:10/5.13.7/test:user/dev-keys\ntrue\n{CHIP_ID}\n1"
-        if "preflight.sh" in argv[-1] and "PICO4_PREFLIGHT_DIR=" in argv[-1]:
+        if "preflight.sh" in argv[-1] and "OP_PREFLIGHT_DIR=" in argv[-1]:
             return "PREFLIGHT: 21 passed, 0 failed"
         if argv[-2:] == ["reboot", "bootloader"]:
             self.stock = False
@@ -528,11 +528,13 @@ class HarnessTests(unittest.TestCase):
         self.assertFalse(any(c[0] == "ssh" and "pico4-imu" in c[-1] for c in self.calls))
 
     def test_a_flash_run_takes_the_pico_4_s_words_and_its_unlock_token(self):
-        # PICO OS's fingerprint, the preflight's folder variable, the status page's mark and pico4-reboot: a run on
-        # overpressure's runner with the PICO 4's words passes and comes back to PICO OS with stock boot restored.
+        # PICO OS's fingerprint, the preflight's hook and restart program, the status page's mark and pico4-reboot:
+        # a run on overpressure's runner with the PICO 4's words passes and comes back to PICO OS, stock boot restored.
         self.assertEqual(self.execute(), 0)
         self.assertEqual(self.runner.result["boot_restore"], "android_boot_verified")
-        self.assertTrue(any("PICO4_PREFLIGHT_DIR=" in cmd[-1] for cmd in self.calls if cmd[0] == "adb"))
+        self.assertTrue(hw.Runner.PREFLIGHT_HOOK and hw.Runner.PREFLIGHT_HOOK.is_file())  # its checks in the preflight
+        self.assertTrue(any(cmd[-1].endswith("/hook.sh") for cmd in self.calls if cmd[0] == "adb"))
+        self.assertTrue(any("OP_REBOOT=pico4-reboot" in cmd[-1] for cmd in self.calls if cmd[0] == "adb"))
         self.assertTrue(any("pico4-reboot bootloader" in cmd[-1] for cmd in self.calls))
         # The engineering ABL's unlock token, from the SoC ID, before each boot write and in the commands by hand.
         token = ["oem", device.unlock_token(CHIP_ID), "unlock"]

@@ -32,7 +32,7 @@ jobs:
       - name: The check
         run: >-
           uv run python -m overpressure container run --
-          bash devices/phoenix/scripts/upgrade-check.sh /var/tmp/pico4-upgrade-check out/upgrade-check
+          bash overpressure/build/upgrade-check.sh devices/phoenix /var/tmp/pico4-upgrade-check out/upgrade-check
       - name: Summary
         if: always()
         run: cat out/upgrade-check/upgrade-check.md >> "$GITHUB_STEP_SUMMARY" || true

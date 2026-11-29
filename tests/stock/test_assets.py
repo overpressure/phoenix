@@ -316,7 +316,7 @@ class AssetsTests(unittest.TestCase):
 class WiringTests(unittest.TestCase):
     def test_the_image_takes_none_of_them(self):
         # PICO OS's files reach the headset from its backup at the install (tooling/stock/stockfiles.py).
-        build = (ROOT / "scripts/build-userspace.sh").read_text(encoding="utf-8")
+        build = (ROOT / "userspace/build.sh").read_text(encoding="utf-8")  # its part of the build
         for option in ("--gpu-firmware", "--sensor-data", "--wlan", "--audio", "--stock-slam"):
             self.assertNotIn(f"    {option}) ", build)
         self.assertNotIn("assets", [s.key for s in HEADSET.steps()])

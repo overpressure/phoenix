@@ -4,7 +4,7 @@
 | --- | --- |
 | What | The Steam Frame's ARM64 SteamOS userspace (systemd 257.7, SteamOS services, gamescope, PipeWire, NetworkManager, the Steam client, SteamVR) with the PICO 4's adaptations, on Valve's kernel ([kernel.md](kernel.md)) |
 | How | Packages from Valve's Holo Core aarch64 preview and the Frame's hotfix repository plus the project's own, locked by SHA-256, installed into a reproducible archive; that becomes a read-only system image in `super`, with data in `userdata` ([install.md](install.md)) |
-| Code | [userspace/packages.json](../userspace/packages.json), [scripts/build-userspace.sh](../scripts/build-userspace.sh), [scripts/build-system-image.sh](../scripts/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
+| Code | [userspace/packages.json](../userspace/packages.json), [overpressure's build/build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh), [overpressure's build/build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
 | State | Reaches `running` with no failed units on the headset; the XR stack ([xr.md](xr.md)) and Valve's VR session ([session.md](session.md)) run in it |
 
 The stage-1 initramfs ([stage1.md](stage1.md)) is the maintenance environment in `recovery`, where the system is
@@ -238,7 +238,7 @@ As root in the build container ([docs/tool.md](https://github.com/overpressure/o
 archive* step and `make userspace` run the same with the defaults:
 
 ```sh
-overpressure container run -- bash devices/phoenix/scripts/build-userspace.sh \
+overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 ```
 
@@ -299,7 +299,7 @@ clone, `headset.json`'s `date` in a release zip), as `SOURCE_DATE_EPOCH` (set it
 | the project repositories' databases (`repo-add` records when it ran) | not in the image: the headset's `pacman.conf` has none of them |
 | ldconfig's `aux-cache` (inode numbers, change times) | removed; it only speeds up the next ldconfig run |
 | file times, access and change times | the archive clamps every time to `SOURCE_DATE_EPOCH` and keeps no access or change times |
-| the ext4 image's UUID, hash seed and times | [build-system-image.sh](../scripts/build-system-image.sh) derives UUID and hash seed from the archive's SHA-256 and takes every time from the archive's `/usr` |
+| the ext4 image's UUID, hash seed and times | [build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh) derives UUID and hash seed from the archive's SHA-256 and takes every time from the archive's `/usr` |
 
 A build that reuses project packages from an earlier commit (an old `BUILD_ROOT`) keeps those packages' build dates,
 so its archive differs from a clean build's in them.
@@ -309,7 +309,7 @@ so its archive differs from a clean build's in them.
 The archive becomes the read-only system image in `super`, with data in `userdata` ([install.md](install.md)):
 
 ```sh
-overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 overpressure dev recovery
 overpressure dev install
@@ -368,14 +368,14 @@ PC that route leads nowhere. `systemd-timesyncd` corrects the clock once a time 
 
 On Windows, internet connection sharing (ICS) shares one connection with the headset's adapter ("UsbNcm Host
 Device"). ICS renumbers the shared adapter to 192.168.137.1 unless its `ScopeAddress` keeps it at 172.16.42.2, which
-the script sets. In an elevated PowerShell 7, with the headset's link up:
+overpressure's script sets. In an elevated PowerShell 7, with the headset's link up:
 
 ```sh
-pwsh -File devices/phoenix/scripts/windows-share-internet.ps1            # share the default route's adapter
-pwsh -File devices/phoenix/scripts/windows-share-internet.ps1 -Off       # sharing off, 192.168.137.1 restored
+pwsh -File overpressure/windows-share-internet.ps1            # share the default route's adapter
+pwsh -File overpressure/windows-share-internet.ps1 -Off       # sharing off, 192.168.137.1 restored
 ```
 
-[`windows-share-internet.ps1`](../scripts/windows-share-internet.ps1) turns off any existing sharing (ICS shares one
+[`windows-share-internet.ps1`](https://github.com/overpressure/overpressure/blob/main/overpressure/windows-share-internet.ps1) turns off any existing sharing (ICS shares one
 connection per PC), sets `ScopeAddress` and shares the default route's adapter (or `-Internet NAME`). Sharing survives
 the headset's reboots and the NCM initialization of a stage 1 on the stock kernel. ICS's DNS proxy does not answer EDNS0, so
 `systemd-resolved` falls back to plain UDP only about 30 s after boot; lookups are quick after that.

@@ -10,9 +10,9 @@
 The kernel's source is overpressure/linux (phoenix/7.2 and its layers); kernel/release.json pins one
 of its tags: the commit, the build image it was built with and every file's SHA-256. The installer
 downloads those files from the tag's release and checks them. `kernel build` builds the same commit
-here instead (scripts/build-kernel-step.sh, in the build image the release was built with) and checks
-the result against the same hashes: how an owner verifies a release. Only overpressure/linux's CI
-builds; this repository's CI downloads the pinned release and checks it.
+here instead (overpressure's build/build-kernel-step.sh with this folder, in the build image the release
+was built with) and checks the result against the same hashes: how an owner verifies a release. Only
+overpressure/linux's CI builds; this repository's CI downloads the pinned release and checks it.
 
 The contracts are what no build checks: a name or a path one side uses and the other provides (a
 firmware file, a V4L2 control, a sysfs name). Each reads the pinned commit's files from GitHub, without
@@ -68,18 +68,18 @@ def fetch(
     return kernelpin.fetch(folder, pin or release(), log=log, opener=opener)
 
 
-#: The kernel build's step in the build container: fetch the pinned commit, build it, check it, install it.
-STEP = "devices/phoenix/scripts/build-kernel-step.sh"
+#: This headset's folder in the repository, which overpressure's kernel build step takes first.
+FOLDER = "devices/phoenix"
 
 
 def build_argv(work: str = WORK) -> list[str]:
     """Return the command line that builds the pinned commit here (in the build container)."""
-    return kernelpin.build_argv(STEP, work)
+    return kernelpin.build_argv(kernelpin.STEP, work, headset=FOLDER)
 
 
 def build(work: str = WORK, pin: Release | None = None, call: Callable[..., int] = subprocess.call) -> int:
     """Build the pinned commit in the image the release was built with; return the build's exit status."""
-    return kernelpin.build(STEP, work, pin or release(), call)
+    return kernelpin.build(kernelpin.STEP, work, pin or release(), call, headset=FOLDER)
 
 
 # -- the contracts ------------------------------------------------------------------------------

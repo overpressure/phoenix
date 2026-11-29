@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Unlicense
-"""tooling/installer/look.py: the PICO 4 on USB, looked at without changing it, from fakes of the bus, adb, SSH
-and fastboot.
+"""tooling/installer/look.py: the PICO 4 on USB, looked at without changing it, from fakes.
+
+The fakes are of the bus, adb, SSH and fastboot.
 
 overpressure tests its look's order, the bus, the listing and its own system's answers (its tests/test_look.py);
 here: PICO OS, the PICO 4's bootloader, its rescue and its USB modes.

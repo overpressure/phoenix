@@ -81,7 +81,7 @@ overpressure dev install          # boot, super, userdata; the installed system 
 Then iterate:
 
 ```sh
-overpressure container run -- bash devices/phoenix/scripts/build-system-image.sh \
+overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
     out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 overpressure dev recovery         # into the maintenance stage 1
 overpressure dev install          # writes what changed; the installed system starts
@@ -152,7 +152,7 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
 2. **identify stock headset.** After boot completion: the fingerprint (an original PICO 4's,
    `Pico/Phoenix.../PICOA8110:10/...`), OEM state and SoC ID, the baseline for every later identity check.
 3. **verify and pin stock boot restoration image** (`flash-run`, [below](#explicit-boot-partition-test)).
-4. **userspace preflight.** Pushes `rootfs.tar` and [scripts/preflight-device.sh](../scripts/preflight-device.sh)
+4. **userspace preflight.** Pushes `rootfs.tar` and overpressure's [preflight-device.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/preflight-device.sh) with [scripts/preflight-hook.sh](../scripts/preflight-hook.sh)
    to `/data/local/tmp/pico4-stage1-<run>`, runs the image's Alpine binaries on the stock kernel as the ADB
    shell user. It must exit 0 and print exactly one `PREFLIGHT: N passed, 0 failed` with N > 0
    (`preflight.txt`). The files are removed after a failure too.
