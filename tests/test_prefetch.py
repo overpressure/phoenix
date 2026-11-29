@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import tarfile
 import tempfile
@@ -48,7 +49,7 @@ class SendTests(unittest.TestCase):
 
     def test_the_tree_carries_them_under_prefetch_with_their_real_names(self):
         out = io.BytesIO()
-        with unittest.mock.patch.object(devloop, "BUILD_TREE", ()):
+        with unittest.mock.patch.object(self.dev, "profile", dataclasses.replace(devloop.PROFILE, build_tree=())):
             self.dev.build_tree(out, None, self.listed, self.cache)
         with tarfile.open(fileobj=io.BytesIO(out.getvalue()), mode="r:gz") as tar:
             names = tar.getnames()

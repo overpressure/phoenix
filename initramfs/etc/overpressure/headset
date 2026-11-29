@@ -16,3 +16,7 @@ OP_PROBE=pico4-probe
 # Its data partition's file system label and first-boot marker: existing installs carry them (preinit, the writer).
 OP_DATA_LABEL=pico4-data
 OP_DATA_MARKER=.pico4-initialized
+# Its install (overpressure-install): the image's name, where the build tree holds this headset, PICO OS's files.
+OP_IMAGE_PREFIX=pico4
+OP_HEADSET_DIR=devices/phoenix
+OP_VENDOR_DIR=var/lib/pico4-stock

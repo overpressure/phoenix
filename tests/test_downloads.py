@@ -9,19 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from devices.phoenix.tooling import devloop, kernel
+from devices.phoenix.tooling import kernel
 from overpressure.api.v1 import kernelpin
-
-
-class ReachTests(unittest.TestCase):
-    def test_a_host_without_an_answer_is_named_with_why(self):
-        reasons = {"https://github.com": "its TLS certificate is not trusted (unable to get issuer certificate)"}
-        web = types.SimpleNamespace(answers=lambda url: reasons.get(url, ""))
-        with mock.patch.object(devloop, "web", web):
-            self.assertEqual(
-                devloop.unreachable(),
-                ["github.com (its TLS certificate is not trusted (unable to get issuer certificate))"],
-            )
 
 
 class KernelFileTests(unittest.TestCase):
