@@ -490,7 +490,7 @@ The driver therefore reports `pico_controller` with
 touch), grip (value, click), joystick (x, y, click, touch), A/B or X/Y (click, touch), `/input/system`
 (menu button left, PICO button right), `/input/menu` on the right (the Capture button; on the left it is the
 same button as `/input/system`, so the profile names it once) and the haptic output. The poses are the render model's components
-(`aim`, `tip`, `grip`, `handgrip`, `openxr_aim`, `openxr_grip`; `tooling/controllermodel.py`).
+(`aim`, `tip`, `grip`, `handgrip`, `openxr_aim`, `openxr_grip`; `tooling/controllers/controllermodel.py`).
 
 The Frame's Android games (Cubism) bind only the Frame controller
 (`/interaction_profiles/valve/frame_controller_valve`). The image keeps the Frame controller's SteamVR
@@ -714,7 +714,7 @@ window only:
 | hottest thermal zone at the end | at most 90 °C ([cooling.md](cooling.md)) |
 
 It also reports the window's length, GPU time per job (`gpu_ms`), the web helpers' GPU share and the
-longest gap. On the host, `validate_valve_session` in [tooling/userspace.py](../tooling/userspace.py)
+longest gap. On the host, `validate_valve_session` in [tooling/checks/userspace.py](../tooling/checks/userspace.py)
 also requires frames from msm (`target` msm), at least 36 commits/s, vblanks within 1 % of 90 or 72 Hz, finite
 poses for the three devices with a position for each controller, the fan record (a state or null), and a
 passed performance verdict.
@@ -725,7 +725,7 @@ passed performance verdict.
 ([hardware-testing.md](hardware-testing.md)). After the userspace check and the head IMU, when the
 archive's manifest lists `deckard-steamvr-rel`, it stops the session (until SteamVR and the client have
 exited), waits until the hottest zone is below 70 °C (180 s at most), runs
-`pico4-valve-session-check --seconds 30` (`VALVE_SESSION_*` in [tooling/userspace.py](../tooling/userspace.py))
+`pico4-valve-session-check --seconds 30` (`VALVE_SESSION_*` in [tooling/checks/userspace.py](../tooling/checks/userspace.py))
 and keeps SteamVR's logs and the session user's journal with the results. The session runs again
 afterwards, also after a failed check.
 

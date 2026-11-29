@@ -6,7 +6,7 @@ initialization that only a stage 1 on the stock kernel needs (the acceptance run
 takes Windows' NCM driver as it is, so the installer leaves that check out, and it is optional here.
 Its builds' Linux side (the userspace, the system image and the kernel) runs in the build
 container, which overpressure.doctor checks for every headset. PICO OS's files come from the
-headset's own backup at the install (tooling/stockfiles.py): no extracted assets are needed. What
+headset's own backup at the install (tooling/stock/stockfiles.py): no extracted assets are needed. What
 every Qualcomm Android headset checks is overpressure.doctor's; the identity and the engineering
 ABL are the PICO 4's.
 
@@ -23,7 +23,8 @@ from typing import TYPE_CHECKING
 from overpressure.api.v1 import REPO, backup, doctor
 from overpressure.api.v1.doctor import HEADSET, MISSING, OK, OPTIONAL, WARNING, Check, Host
 
-from . import FIRMWARE, GADGET, USB_MODES, device, localconfig
+from . import FIRMWARE, GADGET, USB_MODES, localconfig
+from .development import device
 
 if TYPE_CHECKING:
     from collections.abc import Callable

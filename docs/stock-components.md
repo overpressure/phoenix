@@ -37,7 +37,7 @@ be reimplemented).
 | Lens configuration | system `/system/etc/pxrconfig/config/SDK_Lens_ConfigFile.txt` | `assets sensor-data` | the driver (chromatic aberration, the generic lens profile) | data |
 | Table of lens batches | system `/system/etc/pxrconfig/rule/SDK_Lens_Distortion_MatchConfigFile.txt` | `assets sensor-data` | the driver (the lens profile of an eye whose factory file has no polynomial) | data |
 | Controller render models | system `/system/pre_resource/data/misc/user/controller/Neo3Phx` (left/right .obj, .mtl, .png, .json) | `assets sensor-data` | SteamVR | data |
-| Controller LED models, aim-to-grip pose, lever arm | values read from libpico_controller_tracking.pxr.so, libpvrtrackingservice.so, libpico_controller_tracking.client.so | `assets sensor-data` (`tooling/ledmodel.py`, `aimgrip.py`, `leverarm.py`) | controller tracking, aim and grip poses | data (values, not files) |
+| Controller LED models, aim-to-grip pose, lever arm | values read from libpico_controller_tracking.pxr.so, libpvrtrackingservice.so, libpico_controller_tracking.client.so | `assets sensor-data` (`tooling/controllers/ledmodel.py`, `aimgrip.py`, `leverarm.py`) | controller tracking, aim and grip poses | data (values, not files) |
 
 Not taken from the stock image: the station, the IMU's SSC client, the fan, the IPD motor, the
 lens distortion, the wear sensor, the camera OTP reader, the power key, the VR CPU limits, the

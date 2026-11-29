@@ -7,8 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from devices.phoenix.tooling import HEADSET, unlockfiles
+from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling import localconfig as pico4
+from devices.phoenix.tooling.development import unlockfiles
 from overpressure.api.v1.headset import discover
 
 ROOT = Path(__file__).resolve().parents[1]

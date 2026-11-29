@@ -15,7 +15,7 @@ from unittest import mock
 
 from devices.phoenix import tooling
 from devices.phoenix.tooling import doctor as checks
-from devices.phoenix.tooling import install as plan
+from devices.phoenix.tooling.installer import install as plan
 from overpressure.api.v1 import doctor, stage1, usblink
 
 ROOT = Path(__file__).resolve().parent.parent

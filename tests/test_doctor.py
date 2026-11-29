@@ -126,7 +126,7 @@ class PicoDoctorTests(unittest.TestCase):
         self.assertEqual(host.linux_cache, {})
 
     def test_no_extracted_assets_are_needed(self):
-        # PICO OS's files come from the headset's backup at the install (tooling/stockfiles.py).
+        # PICO OS's files come from the headset's backup at the install (tooling/stock/stockfiles.py).
         self.assertFalse(hasattr(checks, "asset_checks"))
 
     def test_the_pico_4_registers_its_checks(self):
