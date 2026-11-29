@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from devices.phoenix.tooling import devloop, userspace
+from overpressure.api.v1 import stage1
 
 # `pico4-fan state` on the headset (docs/cooling.md).
 FAN_STATE: dict[str, Any] = {
@@ -65,9 +66,10 @@ class SshAccessTests(unittest.TestCase):
     def test_the_keys_reach_the_system_only_on_its_data_partition(self):
         # The boot image has no ramdisk to carry them; the maintenance stage 1 writes them onto the
         # data partition, where /root lives (docs/security.md).
-        install = (self.ROOT / "initramfs/usr/bin/pico4-install").read_text(encoding="utf-8")
+        install = (stage1.RUNTIME / "usr/bin/overpressure-install").read_text(encoding="utf-8")
         keys = install[install.index("keys() {") : install.index("wipe() {")]
-        self.assertIn('[ "$(ext_label "$dev")" = pico4-data ]', keys)
+        self.assertIn("dev=$(data_dev", keys)  # the data partition, with the headset's label checked
+        self.assertIn("OP_DATA_LABEL=pico4-data", (self.ROOT / "initramfs/etc/overpressure/headset").read_text())
         self.assertIn('"$mnt/root/.ssh/authorized_keys"', keys)
         self.assertIn("readonly_again", keys)
         # The install ID goes to the /etc overlay's upper layer, where the dev loop reads it back.

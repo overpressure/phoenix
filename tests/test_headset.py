@@ -1375,12 +1375,12 @@ class DevTests(HeadsetFixture):
         code, here = Path(self.root) / "engine", Path(self.root) / "data" / "devices" / "phoenix"
         data = Path(self.root) / "data"
         with (
-            patch.object(devloop, "CODE", code),
+            patch.object(devloop.maintenance, "CODE", code),
             patch.object(devloop, "HERE", here),
             patch.object(devloop, "ROOT", data),
         ):
             for name in devloop.BUILD_TREE:
-                (devloop.build_source(name)).mkdir(parents=True, exist_ok=True)
+                (dev.build_source(name)).mkdir(parents=True, exist_ok=True)
             (code / "overpressure/build").mkdir()
             (code / "overpressure/build/build-on-headset.sh").write_text("x", encoding="utf-8")
             (here / "scripts/build-on-headset.sh").write_text("x", encoding="utf-8")
@@ -1457,7 +1457,7 @@ class DevTests(HeadsetFixture):
     def test_a_headset_build_without_the_internet_stops_before_any_write(self):
         dev, system = self.install_setup()
         with (
-            patch.object(devloop, "unreachable", lambda: ["holo-packages.steamos.cloud"]),
+            patch.object(devloop.maintenance, "unreachable", lambda _hosts: ["holo-packages.steamos.cloud"]),
             self.assertRaisesRegex(RuntimeError, "reaches no holo-packages.steamos.cloud.*nothing was written"),
         ):
             dev.install(system, on_headset=True)

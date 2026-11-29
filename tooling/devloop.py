@@ -36,43 +36,33 @@ results live in out/dev/.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime as dt
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
-import tarfile
-import tempfile
-import threading
 import time
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, TypeVar, cast
+from typing import TYPE_CHECKING, TypeVar
 
 from devices.phoenix.kernel import recovery_image
-from overpressure.api import v1 as interface
 from overpressure.api.v1 import (
     REPO,
     android,
     avb,
     bootimg,
     contract,
-    power,
+    maintenance,
     process,
-    progress,
     qualcomm,
-    ssh,
     usbaccess,
     usblink,
-    web,
     windows_ncm,
 )
 from overpressure.api.v1 import (
     backup as backups,
 )
-from overpressure.api.v1.fastboot import NOT_IN_FASTBOOT
 from overpressure.api.v1.fastboot import flash as flash_image
 from overpressure.api.v1.headset import manifest
 
@@ -81,7 +71,7 @@ from . import hardware_test as hw
 from .cycle import Headset, run
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Sequence
+    from collections.abc import Callable
 
     from overpressure.api.v1.process import Timing
 
@@ -91,9 +81,7 @@ WORK = ROOT / "out" / "dev"
 HOST = "172.16.42.1"
 RUN_ID = "dev-loop"
 CONTACT = contract.CONTACT  # uptime of the last command (recovery-watch)
-#: What the headset echoes when it answers over SSH, and how long it may take to (a system that is still starting).
-REACHED = "reachable"
-REACH_SECONDS = 60.0
+REACHED, REACH_SECONDS = maintenance.REACHED, maintenance.REACH_SECONDS
 #: How long the headset has to show up in EDL mode after its system's restart into it (about 17 s), and why not.
 EDL_SECONDS = 90.0
 EDL_NOT_REACHED = (
@@ -105,37 +93,30 @@ ARCHIVE = ROOT / "out" / "userspace" / "pico4-userspace.tar.zst"
 BOOT_PARTITIONS = ("boot", "recovery")
 SYSTEM = ROOT / "out" / "userspace" / "pico4-system.img"
 #: Written by "dev install": PICO OS's system and data are gone, "dev restore" brings them back.
-INSTALLED = "installed.json"
+INSTALLED = maintenance.INSTALLED
 #: The installed system's identity file (on the data partition, pico4-install keys), as test-run is
 #: the dev image's.
-INSTALL_ID = "/etc/overpressure/install-id"
+INSTALL_ID = maintenance.INSTALL_ID
 #: Partitions "dev restore-partition" writes back from the backup through fastboot.
 RESTORABLE = ("boot", "recovery", "misc")
 #: The parts of an installed system's restore, in order ("dev restore --only"), and the backup's images each writes.
 RESTORE_PARTS = ("system", "data", "recovery")
 RESTORE_IMAGES = {"system": ("super", "boot"), "data": (), "recovery": ("recovery",)}
 #: Command-line word naming the partition a dev image was written for (overpressure.part=recovery).
-PART_MARK = "overpressure.part="
+PART_MARK = maintenance.PART_MARK
 #: This boot's random ID: a reboot is over once another one answers.
-BOOT_ID = "/proc/sys/kernel/random/boot_id"
+BOOT_ID = maintenance.BOOT_ID
 #: What the installed system shows: PID 1's name, its install ID and the SoC serial.
-INSTALLED_PROOF = ("/proc/1/comm", INSTALL_ID, "/sys/devices/soc0/serial_number")
+INSTALLED_PROOF = maintenance.INSTALLED_PROOF
 #: The start of an image that tells whether a partition may hold it (write_partition).
-PREFIX_BYTES = 1 << 20
+PREFIX_BYTES = maintenance.PREFIX_BYTES
 #: Where the headset builds its own system: its data partition's /var/tmp (build_on_headset).
 HEADSET_BUILD = "var/tmp/pico4-build"
-HEADSET_BUILD_SECONDS = 7200
+HEADSET_BUILD_SECONDS = maintenance.BUILD_SECONDS
 #: The headset's loopback port where this PC's connection is during its build: a SOCKS proxy (ssh -R).
-HEADSET_PROXY_PORT = 1080
-#: What the headset's build downloads from, through this PC: the project's releases, Holo, the Frame's packages.
-DOWNLOAD_HOSTS = (
-    "https://github.com",
-    "https://holo-packages.steamos.cloud",
-    "https://steamdeck-packages.steamos.cloud",
-)
-#: What the build reads of this repository: its scripts, the userspace definition, the stage-1 files it shares,
-#: the prebuilt helpers and the overpressure package (elfdeps), and the version.
-#: What the headset's build reads, by its path there: overpressure's files, then this headset's (build_source).
+HEADSET_PROXY_PORT = maintenance.PROXY_PORT
+#: What the headset's build reads, by its path there: overpressure's package (elfdeps) and pyproject.toml, then this
+#: headset's scripts, userspace definition, the stage-1 values it shares, prebuilt helpers and version.
 BUILD_TREE = (
     "pyproject.toml",
     "overpressure",
@@ -151,16 +132,6 @@ BUILD_TREE = (
 
 #: This headset's folder: a development checkout (its own Git) or a downloaded release (headset.json).
 HERE = Path(__file__).resolve().parents[1]
-#: overpressure's own files, its package and pyproject.toml: the overpressure that runs this. The app's engine keeps
-#: them apart from the data root (REPO), which holds the headsets; in a checkout both are one folder.
-CODE = Path(interface.__file__).resolve().parents[3]
-#: BUILD_TREE's names under this headset's folder.
-HEADSET_PART = "devices/phoenix/"
-
-
-def build_source(name: str) -> Path:
-    """Return where BUILD_TREE's NAME is on this computer: this headset's files in HERE, overpressure's in CODE."""
-    return HERE / name.removeprefix(HEADSET_PART) if name.startswith(HEADSET_PART) else CODE / name
 
 
 def _git(*words: str) -> str:
@@ -178,16 +149,6 @@ def _git(*words: str) -> str:
         return ""
 
 
-def unreachable(urls: tuple[str, ...] = DOWNLOAD_HOSTS) -> list[str]:
-    """Return the hosts of @p urls this PC gets no answer from, each with why."""
-    found = []
-    for url in urls:
-        why = web.answers(url)
-        if why:
-            found.append(f"{url.split('//', 1)[1]} ({why})")
-    return found
-
-
 def _released(name: str) -> str:
     """Return a field git archive filled into a release's headset.json (commit, date), "" in a checkout."""
     value = str(manifest(HERE).get(name, ""))
@@ -199,25 +160,6 @@ def source_commit() -> str:
     return _git("describe", "--always", "--dirty", "--abbrev=12") or _released("commit")[:12] or "unknown"
 
 
-class _Counting:
-    """A writable stream that counts what goes through it on a progress meter (the downloads sent)."""
-
-    def __init__(self, sink: IO[bytes], meter: progress.Meter) -> None:
-        """Count what is written to @p sink on @p meter."""
-        self.sink = sink
-        self.meter = meter
-
-    def write(self, data: bytes) -> int:
-        """Write @p data and count it."""
-        written = self.sink.write(data)
-        self.meter.add(len(data))
-        return written
-
-    def flush(self) -> None:
-        """Flush the sink."""
-        self.sink.flush()
-
-
 def source_date_epoch() -> int:
     """Return the build's time: this commit's (as the container build takes it), else headset.json's."""
     found = _git("log", "-1", "--format=%ct") or _released("date")
@@ -225,15 +167,11 @@ def source_date_epoch() -> int:
 
 
 #: The install's parts as its progress names them (progress.begin), in tooling/install.py's order (INSTALL_PARTS).
-SEND, BUILD, WRITE, START = 1, 2, 3, 4
+SEND, BUILD, WRITE, START = maintenance.SEND, maintenance.BUILD, maintenance.WRITE, maintenance.START
 #: Seconds without an answer after a reboot before the Windows NCM initialization (only a stage 1 on the
 #: stock kernel needs it; it disturbs a working link).
-NCM_RETRY_SECONDS = 60
-#: The battery as the maintenance stage 1 and the installed system (Valve's kernel) show it.
-BATTERY = "/sys/class/power_supply/battery"
-#: Below this charge an install or a restore starts only on a charging battery: a headset that
-#: switches off halfway is recoverable (it starts the maintenance stage 1 again), the write is lost.
-MIN_WRITE_PERCENT = 20
+NCM_RETRY_SECONDS = maintenance.LINK_RETRY_SECONDS
+BATTERY, MIN_WRITE_PERCENT = maintenance.BATTERY, maintenance.MIN_WRITE_PERCENT
 
 
 #: A release boots to the graphical target within this (docs/release-checklist.md; 10 to 11 s measured).
@@ -279,8 +217,27 @@ def still_gate_lost(output: str) -> bool:
     return found is None or int(found.group(2)) > 0
 
 
-class Dev(Headset):
-    """The development loop's steps on a headset in development mode."""
+#: The PICO 4's names for overpressure's maintenance client: earlier maintenance systems know pico4-install.
+PROFILE = maintenance.Profile(
+    stock="PICO OS",
+    image_prefix="pico4",
+    headset_dir="devices/phoenix",
+    build_tree=BUILD_TREE,
+    host=HOST,
+    installer="pico4-install",
+    reboot="pico4-reboot",
+    session_unit="pico4-session.service",
+    data_label="pico4-data",
+    run_id=RUN_ID,
+)
+
+
+class Dev(Headset, maintenance.Maintenance[localconfig.Settings]):
+    """The development loop's steps on a headset in development mode, on overpressure's maintenance client."""
+
+    profile = PROFILE
+    usb_modes = USB_MODES
+    fastboot_mode = FASTBOOT_MODE
 
     def __init__(  # noqa: PLR0913  # the headset and its folders; tests pass the host's fakes
         self,
@@ -322,100 +279,73 @@ class Dev(Headset):
         """Return the headset's saved identity, checked."""
         return device.read_identity(self.s.path("identity"))
 
-    def ssh_argv(self, command: str) -> list:
-        """Return the ssh command line that runs @p command on the headset.
+    # -- the PICO 4's answers to overpressure's maintenance client ------------------------------
+    def same_headset(self, serial: str) -> bool:
+        """Tell whether the SoC serial the installed system shows is this headset's (its identity's chip ID)."""
+        return qualcomm.chip_id(serial) == self.identity()["chip_id"]
 
-        Every command renews the host contact: the dev image's maximum runtime counts from the
-        last one (recovery-watch), so it ends abandoned sessions, not ones in use.
+    def partition_size(self, name: str) -> int:
+        """Return the size of partition @p name, from the backup's partition tables."""
+        return qualcomm.partition_size(self.s.path("backup"), name)
+
+    def before_leaving_stock(self) -> None:
+        """Wait until PICO OS is through with the lens and fan MCU before it restarts into the bootloader."""
+        device.wait_mcu(self.s.tool("adb"), self.s.adb_serial, self.run, self.clock)
+
+    def before_login(self) -> None:
+        """Initialize Windows' NCM driver for a maintenance stage 1 on the stock kernel (stage1_ncm), before a login."""
+        ncm = self.stage1_ncm()
+        if ncm:
+            self.until("NCM gadget", 120, lambda: self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30))
+
+    def link_retry(self) -> None:
+        """Initialize Windows' NCM driver once when nothing answered after a restart (stage 1 on the stock kernel)."""
+        ncm = self.stage1_ncm()
+        if ncm:
+            self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30)
+
+    def check_before_install(self) -> None:
+        """Refuse a display panel Valve's kernel does not drive, by the running stage 1's command line."""
+        device.check_panel(self.ssh("cat /proc/cmdline", 10))
+
+    def installed_started(self) -> None:
+        """Record dev check's state: the archive the running system image was built from, if a local build made it.
+
+        By its manifest (out/userspace, or another build's output folder): the archive itself goes once the system
+        image is built.
         """
-        command = f"{{ cut -d. -f1 /proc/uptime > {CONTACT}; }} 2>/dev/null; {command}"
-        return ssh.argv(self.s.ssh, self.work / "id_ed25519", self.work / "known_hosts", f"root@{HOST}", command)
+        archive = self.ssh("cat /usr/share/pico4/userspace-archive.sha256", 10).strip()
+        local = [
+            self.out / "userspace" / ARCHIVE.name,
+            *sorted(m.with_name(ARCHIVE.name) for m in self.out.glob("*/pico4-userspace.manifest.json")),
+        ]
+        found = next((p for p in local if hw.manifest_archive_sha256(p) == archive), None)
+        if found is not None:
+            state = hw.userspace_state(found)
+            state["installed"] = True
+            state["booted"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+            (self.work / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        print(f"installed system running (from archive {archive[:12]})")
 
-    def ssh(
-        self, command: str, timeout: float = 30, stdin: int | IO[bytes] | None = None, *, check: bool = True
-    ) -> str:
-        """Run @p command on the headset; return its output."""
-        return self.run(self.ssh_argv(command), timeout, stdin=stdin, check=check)
+    def build_epoch(self) -> int:
+        """Return this headset's commit's time (source_date_epoch)."""
+        return source_date_epoch()
 
-    def ssh_reboot(self, command: str) -> None:
-        """Run @p command, which restarts the headset; the USB link goes down with it.
+    def build_commit(self) -> str:
+        """Return this headset's commit (source_commit)."""
+        return source_commit()
 
-        Whether ssh returns or runs out of time (a vanished link ends no connection on Linux) is
-        the restart's own end: what comes next waits for the system that starts.
-        """
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            self.ssh(command, 15, check=False)
+    def headset_folder(self) -> Path:
+        """Return this headset's folder (HERE)."""
+        return HERE
 
-    def answers(self) -> bool:
-        """Tell whether the headset's own system (stage 1 or the installed system) answers over SSH now."""
-        (self.work / "known_hosts").unlink(missing_ok=True)  # each system has its own host key
-        try:
-            output = self.ssh(f"echo {REACHED}", 10, check=False)
-        except subprocess.TimeoutExpired:
-            return False
-        return REACHED in output.split()
+    def prefetch_cache(self) -> Path:
+        """Return the PICO 4's downloads on this computer (tooling/prefetch.py)."""
+        return prefetch.CACHE
 
-    def reach(self, seconds: float = REACH_SECONDS) -> None:
-        """Return once the headset's own system answers over SSH, for a restart through it.
-
-        A restart sent to a headset that does not answer is lost, and the wait for what comes next would run
-        out without a word on why: raise UnreachableError, which says what to check.
-        """
-        end = self.clock.monotonic() + seconds
-        while not self.answers():
-            if self.clock.monotonic() >= end:
-                raise UnreachableError(unanswered())
-            self.clock.sleep(2)
-
-    def installed_running(self) -> bool:
-        """Tell whether the installed system answers over SSH now: its first process is systemd (stage 1's is not)."""
-        (self.work / "known_hosts").unlink(missing_ok=True)  # each system has its own host key
-        try:
-            output = self.ssh("cat /proc/1/comm", 10, check=False)
-        except subprocess.TimeoutExpired:
-            return False
-        return output.strip().splitlines()[-1:] == ["systemd"]
-
-    def in_fastboot(self) -> bool:
-        """Tell whether fastboot lists the configured headset now."""
-        if not self.s.fastboot_serial:
-            return False
-        self.release_adb()
-        return self.fastboot_listed()
-
-    def fastboot_listed(self) -> bool:
-        """Tell whether fastboot lists the headset now, by its whole serial.
-
-        Without a known serial (.env has none before the install's unlock), the one device in fastboot
-        is the headset, and its serial is learnt (learn_fastboot_serial); with none or several, it is not.
-        """
-        output = self.run([self.s.tool("fastboot"), "devices"], 30, check=False)
-        rows = list(android.device_rows(output, ("fastboot",)))
-        if self.s.fastboot_serial:
-            return self.s.fastboot_serial in rows
-        if len(rows) == 1:
-            self.learn_fastboot_serial(rows[0])
-            return True
-        return False
-
-    def start_from_fastboot(self) -> bool:
-        """Start the headset's normal boot when it waits in fastboot; tell whether it did."""
-        self.release_adb()
-        if not self.fastboot_listed():
-            return False
-        self.fastboot("reboot")
-        return True
-
-    def learn_fastboot_serial(self, serial: str) -> None:
-        """Take @p serial, the one device in fastboot, as the headset's; the installer also writes it to .env."""
-        self.s.fastboot_serial = serial
-
-    def fastboot(self, *words: str | Path, timeout: float = 60) -> str:
-        """Run fastboot on the configured headset; return its output. Without its serial it refuses."""
-        if not self.s.fastboot_serial:
-            msg = "the headset's fastboot serial is not known: bring it into fastboot mode first"
-            raise RuntimeError(msg)
-        return self.run([self.s.tool("fastboot"), "-s", self.s.fastboot_serial, *words], timeout)
+    def install(self, system: Path = SYSTEM, **options: object) -> None:
+        """Install @p system (out/userspace's by default) as overpressure's maintenance client does."""
+        super().install(system, **options)  # ty: ignore[invalid-argument-type]  # the options are install's
 
     def stock_recovery(self) -> tuple[Path, bytes]:
         """Return the headset's stock recovery partition image from its EDL backup, checked against the manifest."""
@@ -483,34 +413,6 @@ class Dev(Headset):
         print(f"out/dev/dev-boot.img {info['boot_sha256']}")
         print(f"out/dev/dev-recovery.img {info['recovery_sha256']}")
 
-    def enrolled_keys(self) -> bytes:
-        """Return the installed system's authorized_keys.
-
-        This PC's key, and the owner's own when .env names one. These are the only logins the
-        system takes, on USB and on Wi-Fi (docs/security.md).
-        """
-        this_pc = (self.work / "id_ed25519.pub").read_bytes()
-        own = self.s.path("ssh_public_key") if self.s.ssh_public_key else None
-        keys = ssh.authorized_keys(this_pc, own, self.s.key("ssh_public_key"))
-        print(f"SSH: keys only; enrolled {len(keys.splitlines())} key(s), this PC's is {self.work / 'id_ed25519'}")
-        return keys
-
-    def write_keys(self) -> None:
-        """Write the enrolled keys and the install ID to the data partition (pico4-install keys).
-
-        The installed system reads them there: /root and /etc's changes live on the data
-        partition. They are never in the system image or a boot image (docs/security.md).
-        """
-        size = qualcomm.partition_size(self.s.path("backup"), "userdata")
-        keys = self.enrolled_keys()
-        with tempfile.TemporaryFile() as stream:
-            stream.write(keys)
-            stream.seek(0)
-            output = self.ssh(f"pico4-install keys --size {size} --id {RUN_ID}", 60, stdin=stream)
-        if output.splitlines()[-1:] != [f"keys {len(keys.splitlines())}"]:
-            msg = "the headset did not confirm the keys"
-            raise RuntimeError(msg)
-
     def prepare_stock(self) -> str:
         """Make the archive of PICO OS's files from the headset's own backup; return its manifest's SHA-256.
 
@@ -521,69 +423,6 @@ class Dev(Headset):
         return stockfiles.manifest_sha256(
             stockfiles.from_backup(self.s.path("backup"), archive, log=lambda _line: None)
         )
-
-    def write_stock(self, want: str | None = None) -> None:
-        """Write PICO OS's files to the data partition (pico4-install stock) unless it holds them already.
-
-        They come from the headset's own backup (prepare_stock, or @p want: the archive that made already):
-        the system image holds none of them, and super's copy of PICO OS is gone once the system image is
-        written.
-        """
-        backup = self.s.path("backup")
-        archive = self.work / "stock-files.tar.gz"
-        want = want or self.prepare_stock()
-        size = qualcomm.partition_size(backup, "userdata")
-        if self.ssh(f"pico4-install stock-hash --size {size}", 60).split()[-1:] == [want]:
-            print("userdata holds PICO OS's files already", flush=True)
-            return
-        digest = backups.digest(archive)
-        print(f"writing PICO OS's files ({digest['size'] >> 20} MiB) to userdata", flush=True)
-        with archive.open("rb") as stream:
-            output = self.ssh(
-                f"pico4-install stock --size {size} --bytes {digest['size']} --sha256 {digest['sha256']}",
-                300,
-                stdin=stream,
-            )
-        if output.splitlines()[-1:] != [f"stock {want}"]:
-            msg = "the headset did not confirm PICO OS's files"
-            raise RuntimeError(msg)
-
-    def to_fastboot(self) -> None:
-        """From PICO OS (ADB, once it is through with the MCU), stage 1 or stage 2 (SSH) into the bootloader.
-
-        The headset in fastboot is found by its whole serial, or learnt as the one device there when .env
-        has none yet (fastboot_listed).
-        """
-        denial = usbaccess.Denial(self.clock)
-
-        def ready() -> None:
-            listed = self.fastboot_listed()
-            # fastboot leaves out a device it may not even read: Linux before udev grants it, or without a rule.
-            denial.see(
-                not listed and bool(usbaccess.denied(FASTBOOT_MODE)),
-                lambda: usbaccess.message(FASTBOOT_MODE, USB_MODES),
-            )
-            if not listed:
-                raise RuntimeError(NOT_IN_FASTBOOT)
-
-        self.release_adb()
-        if self.fastboot_listed():
-            return
-        if usbaccess.denied(FASTBOOT_MODE):  # in fastboot already, not usable yet
-            self.until("fastboot", 180, ready)
-            return
-        adb_rows = android.device_rows(self.run([self.s.tool("adb"), "devices"], 30, check=False), ("device",))
-        pico_os = bool(self.s.adb_serial) and self.s.adb_serial in adb_rows
-        # That look started the adb server again, which on Linux holds the headset in fastboot.
-        self.release_adb()
-        if pico_os:
-            device.wait_mcu(self.s.tool("adb"), self.s.adb_serial, self.run, self.clock)
-            self.run([self.s.tool("adb"), "-s", self.s.adb_serial, "reboot", "bootloader"], 30)
-            self.release_adb()  # that command started the server again
-        else:
-            self.reach()
-            self.ssh_reboot("systemctl reboot --reboot-argument=bootloader 2>/dev/null || pico4-reboot bootloader")
-        self.until("fastboot", 180, ready)
 
     def to_edl(self) -> None:
         """From PICO OS (ADB, as enter_edl), stage 1 or stage 2 (SSH) into EDL mode, as the one EDL device there.
@@ -712,502 +551,6 @@ class Dev(Headset):
         except (OSError, ValueError):
             valve = False
         return None if valve else self.s.ncm()
-
-    def connect(self, *, flashed: bool = True) -> str:
-        """Log in to the running stage 1; return the partition it started from, checked by readback.
-
-        @p flashed: right after a flash, a partition that does not hold out/dev's image is a failed
-        write. Otherwise (dev recovery: the restore, a repeated install) an earlier dev image of this
-        computer's (its key and the headset's serial answered) is only noted: dev flash writes the current one.
-        """
-        # Stage 1 makes new host keys on every boot.
-        (self.work / "known_hosts").unlink(missing_ok=True)
-        ncm = self.stage1_ncm()
-        if ncm:
-            self.until("NCM gadget", 120, lambda: self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30))
-        self.until("stage-1 SSH", 120, self.authenticate)
-        # The partition the running stage 1 came from, by its command line.
-        name = "recovery" if f"{PART_MARK}recovery" in self.ssh("cat /proc/cmdline", 10).split() else "boot"
-        # The flash is verified by reading that partition back from the running stage 1.
-        image = self.work / f"dev-{name}.img"
-        if (self.work / "dev-image.json").exists() and image.exists():
-            expected = json.loads((self.work / "dev-image.json").read_text(encoding="utf-8")).get(f"{name}_sha256")
-            output = self.ssh(f"pico4-install hash {name} {image.stat().st_size}", 60).split()
-            if output[:1] != [expected]:
-                if flashed:
-                    msg = f"{name} does not hold out/dev/dev-{name}.img (readback differs)"
-                    raise RuntimeError(msg)
-                print(
-                    f"stage 1 authenticated, started from {name}, which holds an earlier dev image of this computer's"
-                )
-                return name
-        print(f"stage 1 authenticated, started from {name}, which holds the dev image")
-        return name
-
-    def holds_dev_image(self) -> bool:
-        """Tell whether recovery holds out/dev's current dev image, read back from the running stage 1.
-
-        The images are made anew when the install starts over: a maintenance system that answers may be an
-        earlier one, which dev install refuses (connect). Only the current one spares the flash.
-        """
-        image = self.work / "dev-recovery.img"
-        try:
-            expected = json.loads((self.work / "dev-image.json").read_text(encoding="utf-8")).get("recovery_sha256")
-        except (OSError, ValueError, AttributeError):
-            return False
-        if not expected or not image.is_file():
-            return False
-        try:
-            output = self.ssh(f"pico4-install hash recovery {image.stat().st_size}", 60, check=False).split()
-        except subprocess.TimeoutExpired:
-            return False
-        return output[:1] == [expected]
-
-    def check_battery(self) -> None:
-        """Refuse partition writes on an almost empty battery that does not charge (power.headset_refusal)."""
-        reading = self.ssh(f"cat {BATTERY}/capacity {BATTERY}/status 2>/dev/null", 10, check=False)
-        refusal = power.headset_refusal(reading, MIN_WRITE_PERCENT)
-        if refusal:
-            raise RuntimeError(refusal)
-        if not reading.split()[:1] or not reading.split()[0].isdigit():
-            print("warning: the battery's charge is unknown; keep the headset connected", flush=True)
-
-    @staticmethod
-    def image_record(image: Path) -> dict | None:
-        """Return what build-system-image.sh recorded of @p image (IMAGE.json), when only its compressed copy is kept.
-
-        Its size, hash and first MiB's hash: what write_partition needs of the image itself.
-        """
-        record, compressed = image.with_name(image.name + ".json"), image.with_name(image.name + ".zst")
-        if image.is_file() or not (record.is_file() and compressed.is_file()):
-            return None
-        try:
-            data = json.loads(record.read_text(encoding="utf-8"))
-            return {k: data[k] for k in ("bytes", "sha256", "prefix_bytes", "prefix_sha256")}
-        except (OSError, ValueError, KeyError) as exc:
-            msg = f"{record} is not build-system-image.sh's record: build the system image again"
-            raise ValueError(msg) from exc
-
-    @classmethod
-    def image_there(cls, image: Path) -> bool:
-        """Tell whether @p image can be written: the image itself, or its compressed copy and record."""
-        return image.is_file() or cls.image_record(image) is not None
-
-    @staticmethod
-    def stream_size(image: Path) -> int:
-        """Return the bytes write_partition sends for @p image: its compressed copy's, when the build made one."""
-        compressed = image.with_name(image.name + ".zst")
-        return (compressed if compressed.is_file() else image).stat().st_size
-
-    def write_partition(
-        self,
-        name: str,
-        image: Path,
-        timeout: int,
-        meter: progress.Meter | None = None,
-        *,
-        from_data: dict | None = None,
-    ) -> None:
-        """Stream an image to boot or super through the maintenance stage 1 (pico4-install).
-
-        The backup's partition size bounds it; pico4-install checks the stream and reads it back.
-        @p meter counts the bytes sent (an image the partition holds already counts at once);
-        without one, the image's own meter prints the progress lines. @p from_data: the image is
-        on the data partition (its record, with its path there: build_on_headset), and stage 1
-        writes it from there.
-        """
-        size = qualcomm.partition_size(self.s.path("backup"), name)
-        recorded = from_data or self.image_record(image)
-        if recorded is None:
-            digest = backups.digest(image)
-            with image.open("rb") as head:
-                prefix = head.read(PREFIX_BYTES)
-            prefix_bytes, prefix_sha = len(prefix), hashlib.sha256(prefix).hexdigest()
-        else:
-            digest = {"size": recorded["bytes"], "sha256": recorded["sha256"]}
-            prefix_bytes, prefix_sha = recorded["prefix_bytes"], recorded["prefix_sha256"]
-        # An update rewrites only what changed: the partition may hold the image already. Its first
-        # MiB tells a different image at once (the file system's superblock is in it); only a
-        # match is worth hashing the whole image on the headset.
-        quick = self.ssh(f"pico4-install hash {name} {prefix_bytes}", 30).split()
-        if quick[:1] == [prefix_sha]:
-            held = self.ssh(f"pico4-install hash {name} {digest['size']}", timeout).split()
-            if held[:1] == [digest["sha256"]]:
-                print(f"{name} holds {image.name} already", flush=True)
-                if meter is not None and from_data is None:
-                    meter.add(self.stream_size(image))
-                return
-        if from_data is not None:
-            print(f"writing {from_data['path']} from the data partition to {name}", flush=True)
-            progress.say(f"writing {name} from the data partition")  # the headset tells nothing until it is done
-            output = self.ssh(
-                f"pico4-install write {name} --size {size} --bytes {digest['size']} --sha256 {digest['sha256']}"
-                f" --zstd --from-data {from_data['path']}",
-                timeout,
-            )
-            if output.splitlines()[-1:] != [f"written {name} {digest['sha256']}"]:
-                msg = f"the headset did not confirm {name}"
-                raise RuntimeError(msg)
-            return
-        # The system image goes compressed when its build made a copy of exactly this image.
-        compressed = image.with_name(image.name + ".zst")
-        record = image.with_name(image.name + ".zst.sha256")
-        zstd = compressed.is_file() and record.is_file() and record.read_text().split()[:1] == [digest["sha256"]]
-        source = compressed if zstd else image
-        print(f"writing {source.name} ({source.stat().st_size >> 20} MiB) to {name}", flush=True)
-        meter = meter or progress.Meter(
-            source.stat().st_size, lambda done, total: f"writing {name}: {progress.mib(done, total)}"
-        )
-        with source.open("rb") as stream, progress.feed(stream, meter) as pipe:
-            output = self.ssh(
-                f"pico4-install write {name} --size {size} --bytes {digest['size']} --sha256 {digest['sha256']}"
-                + (" --zstd" if zstd else ""),
-                timeout,
-                stdin=pipe,
-            )
-        if output.splitlines()[-1:] != [f"written {name} {digest['sha256']}"]:
-            msg = f"the headset did not confirm {name}"
-            raise RuntimeError(msg)
-
-    def build_tree(
-        self,
-        target: IO[bytes],
-        packages: Path | None = None,
-        prefetched: Sequence[str] = (),
-        cache: Path = prefetch.CACHE,
-    ) -> None:
-        """Write what the headset's build reads of this repository (BUILD_TREE) as a gzip-compressed tar.
-
-        @p packages, a checkout of overpressure/packages, goes along as packages/: the build takes its recipes that
-        differ from the pinned commit's (build-userspace.sh --packages), as in the build container. @p prefetched,
-        files of this PC's downloads in @p cache (tooling/prefetch.py), go along as prefetch/, laid out as the
-        build folder: build-on-headset.sh puts each into place. They are compressed already: gzip's fastest level.
-        """
-
-        def keep(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
-            parts = Path(info.name).parts
-            return None if "__pycache__" in parts or ".git" in parts or ".ruff_cache" in parts else info
-
-        with tarfile.open(fileobj=target, mode="w:gz", compresslevel=1) as tar:
-            for name in BUILD_TREE:
-                tar.add(build_source(name), arcname=name, filter=keep)
-            if packages is not None:
-                tar.add(packages, arcname="packages", filter=keep)
-            for path in prefetched:
-                tar.add(cache / prefetch.local(path), arcname=f"prefetch/{path}")
-
-    def prefetched(self, *, stage1: bool, cache: Path = prefetch.CACHE) -> list[str]:
-        """Return this PC's downloads for the headset (tooling/prefetch.py) its build folder lacks.
-
-        The installed system's build folder says what it holds (an upgrade sends what changed); the maintenance
-        stage 1's lies on the data partition, which only its build mounts: all of them go.
-        """
-        listed = prefetch.manifest(cache)
-        if not listed or stage1:
-            return listed
-        folders = " ".join(sorted({path.rsplit("/", 1)[0] for path in listed}))
-        found = self.ssh(
-            f"cd /data/{HEADSET_BUILD} 2>/dev/null && find {folders} -maxdepth 1 -type f -printf '%s %p\\n' 2>/dev/null"
-            "; true",
-            120,
-        )
-        held: dict[str, str] = {}
-        for line in found.splitlines():
-            size, _, path = line.partition(" ")
-            held[path] = size
-        return [path for path in listed if held.get(path) != str((cache / prefetch.local(path)).stat().st_size)]
-
-    @contextlib.contextmanager
-    def tree_stream(
-        self, packages: Path | None, prefetched: Sequence[str], cache: Path = prefetch.CACHE
-    ) -> Generator[IO[bytes], None, None]:
-        """Yield the read end of a pipe that carries build_tree's tar, written as it is read: no copy on disk."""
-        size = sum((cache / prefetch.local(path)).stat().st_size for path in prefetched)
-        if prefetched:
-            print(f"sending {len(prefetched)} downloaded files to the headset ({size >> 20} MiB)", flush=True)
-        meter = progress.Meter(size, lambda done, total: f"sending the downloads: {progress.mib(done, total)}")
-        read, write = os.pipe()
-
-        def pump() -> None:
-            try:
-                with os.fdopen(write, "wb") as sink:
-                    target = (
-                        cast("IO[bytes]", _Counting(sink, meter)) if prefetched else sink
-                    )  # tarfile only writes to it
-                    self.build_tree(target, packages, prefetched, cache)
-                progress.begin(BUILD, "building the system on the headset")  # all sent: the build goes on there
-            except OSError:
-                pass  # the headset stopped reading: ssh's exit status says why
-
-        thread = threading.Thread(target=pump, daemon=True)
-        thread.start()
-        with os.fdopen(read, "rb") as source:
-            yield source
-        thread.join(10)
-
-    def build_on_headset(self, *, stage1: bool, packages: Path | None = None) -> dict:
-        """Build the system on the headset itself (docs/install.md#built-on-the-headset).
-
-        This repository's build part goes over SSH, and scripts/build-on-headset.sh runs it on the
-        data partition, in a build host of Holo's rootfs: from the installed system (its session
-        stops for it), or with @p stage1 from the maintenance stage 1 through pico4-install build
-        (the first install). Everything it downloads comes through this PC's connection, a SOCKS
-        proxy on the headset's loopback (ssh -R). Returns the system image's record, with the
-        image's path on the data partition, for the maintenance stage 1's write.
-        """
-        epoch, commit = source_date_epoch(), source_commit()
-        proxy = f"socks5h://127.0.0.1:{HEADSET_PROXY_PORT}"
-        if stage1:
-            size = qualcomm.partition_size(self.s.path("backup"), "userdata")
-            command = (
-                f"pico4-install build --size {size} --epoch {epoch} --commit {commit} --proxy {proxy}"
-                f" --now {int(time.time())}"
-            )
-            read = f"pico4-install build-file --size {size} "
-        else:
-            base = f"/data/{HEADSET_BUILD}"
-            command = (
-                f"systemctl stop pico4-session.service; rm -rf {base}/src && mkdir -p {base}/src && "
-                f"tar -xzf - -C {base}/src && SOURCE_DATE_EPOCH={epoch} OVERPRESSURE_COMMIT={commit} "
-                f"ALL_PROXY={proxy} sh {base}/src/devices/phoenix/scripts/build-on-headset.sh {base}"
-            )
-            read = f"cat {base}/"
-        argv = self.ssh_argv(command)
-        argv[-2:-2] = ["-o", "ExitOnForwardFailure=yes", "-R", f"127.0.0.1:{HEADSET_PROXY_PORT}"]
-        progress.begin(SEND, "sending the build and the downloads to the headset")
-        prefetched = self.prefetched(stage1=stage1)
-        print("building the system on the headset", flush=True)
-        started = time.monotonic()
-        with self.tree_stream(packages, prefetched) as tree:
-            process.run_streamed(argv, HEADSET_BUILD_SECONDS, lambda line: print(line, flush=True), stdin=tree)
-        print(f"built on the headset in {time.monotonic() - started:.0f} s", flush=True)
-        record = json.loads(self.ssh(f"{read}out/pico4-system.img.json", 30))
-        record["path"] = f"{HEADSET_BUILD}/out/pico4-system.img.zst"
-        # dev installed and dev check find the build by its manifest (out/*/pico4-userspace.manifest.json).
-        manifest = ROOT / "out" / "headset" / "pico4-userspace.manifest.json"
-        manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(self.ssh(f"{read}out/pico4-userspace.manifest.json", 30) + "\n", encoding="utf-8")
-        return record
-
-    def install_inputs(
-        self, system: Path, boot: Path, *, on_headset: bool, format_data: bool, packages: Path | None = None
-    ) -> dict | None:
-        """Check the install's images; with @p on_headset, the record of what the installed system built.
-
-        The installed system builds when it runs and its data stays (its fan runs there); otherwise
-        the maintenance stage 1 builds after formatting (install), and this returns None.
-        """
-        needed = [(boot, "overpressure dev boot-image")]
-        if not on_headset:
-            needed.append((system, "scripts/build-system-image.sh"))
-        for path, hint in needed:
-            if not self.image_there(path):
-                msg = f"missing {path}: run {hint}"
-                raise ValueError(msg)
-        if not on_headset:
-            return None
-        # The headset downloads through this PC: a PC without the internet stops here, before anything is written.
-        missing = unreachable()
-        if missing:
-            msg = (
-                f"this computer reaches no {', '.join(missing)}: the headset builds its system from there through "
-                "this computer's internet connection. Connect it and start again; nothing was written"
-            )
-            raise RuntimeError(msg)
-        if format_data or not self.installed_running():
-            return None
-        return self.build_on_headset(stage1=False, packages=packages)
-
-    def format_userdata(self, *, always: bool) -> None:
-        """Format userdata from the maintenance stage 1 when it holds no data yet, or @p always."""
-        status = self.ssh("pico4-install status", 30)
-        if always or "data: pico4-data" not in status.splitlines():
-            size = qualcomm.partition_size(self.s.path("backup"), "userdata")
-            progress.say("formatting userdata")
-            if self.ssh(f"pico4-install format-data --size {size}", 900).splitlines()[-1:] != ["formatted userdata"]:
-                msg = "formatting userdata failed"
-                raise RuntimeError(msg)
-
-    def install(
-        self,
-        system: Path = SYSTEM,
-        *,
-        format_data: bool = False,
-        boot: Path | None = None,
-        on_headset: bool = False,
-        packages: Path | None = None,
-    ) -> None:
-        """Install from the maintenance stage 1, then start the installed system.
-
-        The boot image with Valve's kernel goes to boot, the system image to super, and userdata is
-        formatted if it holds no data yet (or when asked); the enrolled keys and the install ID go
-        onto it. @p boot replaces the boot image. @p on_headset: the headset builds the system
-        image itself (build_on_headset), its installed system when it runs and keeps its data, else
-        the maintenance stage 1 after formatting, and stage 1 writes it from the data partition; @p packages, a
-        checkout of overpressure/packages, gives that build its changed recipes.
-        """
-        if packages is not None and not on_headset:
-            msg = "--packages goes with --on-headset: the build container takes it from build-userspace.sh"
-            raise ValueError(msg)
-        if packages is not None and not (packages / "headsets/phoenix/layers").is_file():
-            msg = f"{packages} is no checkout of overpressure/packages"
-            raise ValueError(msg)
-        boot = boot or self.work.parent / "kernel/valve-boot.img"
-        # PICO OS's files first, before a build or a write: a backup they cannot be read from changes nothing.
-        stock = self.prepare_stock()
-        built = self.install_inputs(system, boot, on_headset=on_headset, format_data=format_data, packages=packages)
-        if built is not None:  # built by the installed system: into the maintenance system, which writes it
-            progress.begin(WRITE, "into the maintenance system")
-        # A repeat after an install that got as far as starting the system: back into stage 1 first.
-        if self.in_fastboot():
-            print("the headset is in fastboot: into the maintenance system to repeat the install", flush=True)
-            self.recovery()
-        elif self.installed_running():
-            print("the installed system runs: into the maintenance system to repeat the install", flush=True)
-            self.recovery()
-        if self.connect() != "recovery":
-            msg = "install runs from the maintenance stage 1 in recovery (overpressure dev recovery)"
-            raise RuntimeError(msg)
-        device.check_panel(self.ssh("cat /proc/cmdline", 10))
-        self.check_battery()
-        # From here on PICO OS's system is gone until "dev restore" writes it back.
-        (self.work / INSTALLED).write_text(
-            json.dumps(
-                {
-                    "system": str(system),
-                    "since": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-                }
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        if on_headset and built is None:
-            # The build lives on the data partition: formatted first, then built there by stage 1.
-            self.format_userdata(always=format_data)
-            format_data = False
-            built = self.build_on_headset(stage1=True, packages=packages)
-        # The writes on one meter: boot, then super (but one the headset writes from its data partition).
-        progress.begin(WRITE, "writing the system to the headset")
-        sizes = {"boot": self.stream_size(boot), "super": 0 if built else self.stream_size(system)}
-        current = {"name": "boot"}
-        meter = progress.Meter(
-            sum(sizes.values()), lambda done, total: f"writing {current['name']}: {progress.mib(done, total)}"
-        )
-        for name, image, timeout in (("boot", boot, 120), ("super", system, 1800)):
-            current["name"] = name
-            self.write_partition(name, image, timeout, meter, from_data=built if name == "super" else None)
-        progress.begin(START, "the data partition")
-        self.format_userdata(always=format_data)
-        progress.say("adding this computer's key", 0.1)
-        self.write_keys()
-        progress.say("PICO OS's files from the backup", 0.2)
-        self.write_stock(stock)
-        progress.say("starting the installed system", 0.3)
-        self.normal()
-        progress.say("removing the build's files", 0.9)
-        self.remove_build()
-
-    def remove_build(self) -> None:
-        """Remove the headset's build folder, once the installed system runs: the install leaves nothing of it.
-
-        The folder holds the build host, the build root, the image and the PC's downloads, about 15 GB of a data
-        partition of 104 GB. The PC keeps the downloads, so the next upgrade builds from scratch without downloading
-        them again. It runs here in the installed system, whose data partition is writable, so it also clears what an
-        install that stopped left. Nothing may be mounted below it (a build that stopped binds /sys and /dev there):
-        then it refuses, and rm never crosses into another file system anyway.
-        """
-        folder = f"/data/{HEADSET_BUILD}"
-        output = self.ssh(
-            f"if grep -q ' {folder}/' /proc/mounts; then echo mounted; "
-            f"else rm -rf --one-file-system {folder} && [ ! -e {folder} ] && echo removed; fi",
-            600,
-        )
-        if output.splitlines()[-1:] != ["removed"]:
-            msg = f"the build's files in {folder} were not removed" + (
-                ": something is still mounted below it (restart the headset, then install again)"
-                if "mounted" in output.split()
-                else ""
-            )
-            raise RuntimeError(msg)
-
-    def normal(self) -> None:
-        """From the maintenance stage 1 into the installed system: clear the recovery request.
-
-        Stage 1 makes new host keys on every boot, also one the dev loop did not start (edl-ng's reset after dev
-        edl): the old key goes, and the stage 1 that answers proves itself first, as connect has it do.
-        """
-        (self.work / "known_hosts").unlink(missing_ok=True)
-        self.authenticate()
-        if self.ssh("pico4-install bootmode normal", 30).splitlines()[-1:] != ["bootmode normal"]:
-            msg = "could not clear the recovery request in misc"
-            raise RuntimeError(msg)
-        (self.work / "state.json").unlink(missing_ok=True)
-        self.ssh_reboot("pico4-reboot")
-        # Only the installed system's systemd passes wait_installed: no fixed wait for the reboot.
-        self.clock.sleep(3)
-        self.wait_installed()
-
-    def installed(self) -> None:
-        """Connect to the running installed system (after a reboot, or a power-on away from the PC)."""
-        self.wait_installed()
-
-    def recovery(self) -> None:
-        """Start the maintenance stage 1, which then stays until "dev normal".
-
-        From fastboot with the ABL's reboot-recovery (it keeps the request in misc), from Linux
-        through it.
-        """
-        (self.work / "state.json").unlink(missing_ok=True)
-        self.to_fastboot()
-        self.fastboot("reboot", "recovery")
-        # From fastboot nothing else answers: connect retries until stage 1 does.
-        if self.connect(flashed=False) != "recovery":
-            msg = "the maintenance stage 1 did not start from recovery"
-            raise RuntimeError(msg)
-
-    def wait_installed(self, previous_boot: str = "") -> None:
-        """Wait for the installed system's systemd, reached over the USB link.
-
-        Valve's kernel takes Windows' NCM driver as it is: no NCM initialization, which would
-        disturb the working link (only a stage 1 on the stock kernel needs it). With
-        @p previous_boot, the boot of that ID does not count: it is the one going down.
-        """
-
-        def installed() -> None:
-            # The maintenance stage 1 makes new host keys on every boot; the installed system keeps
-            # its own. Neither may be pinned against the other.
-            (self.work / "known_hosts").unlink(missing_ok=True)
-            lines = self.ssh(f"cat {' '.join(INSTALLED_PROOF)}", 10).splitlines()
-            if (
-                len(lines) != len(INSTALLED_PROOF)
-                or lines[1] != RUN_ID
-                or qualcomm.chip_id(lines[2]) != self.identity()["chip_id"]
-            ):
-                msg = "the SSH endpoint is not this headset's installed system"
-                raise RuntimeError(msg)
-            if lines[0] != "systemd":
-                msg = "systemd is not running yet"
-                raise RuntimeError(msg)
-            if previous_boot and self.boot_id() == previous_boot:
-                msg = "the boot before the reboot still answers"
-                raise RuntimeError(msg)
-
-        self.until("installed system", 240, installed)
-        # dev check's state: the archive the system image was built from, if a local build made it
-        # (out/userspace, or another build's output folder), by its manifest: the archive itself goes
-        # once the system image is built.
-        archive = self.ssh("cat /usr/share/pico4/userspace-archive.sha256", 10).strip()
-        local = [
-            self.out / "userspace" / ARCHIVE.name,
-            *sorted(m.with_name(ARCHIVE.name) for m in self.out.glob("*/pico4-userspace.manifest.json")),
-        ]
-        found = next((p for p in local if hw.manifest_archive_sha256(p) == archive), None)
-        if found is not None:
-            state = hw.userspace_state(found)
-            state["installed"] = True
-            state["booted"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
-            (self.work / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-        print(f"installed system running (from archive {archive[:12]})")
 
     def boot_build_info(self) -> dict:
         """Return the build information of the running boot image: the record whose kernel runs.
@@ -1387,49 +730,6 @@ class Dev(Headset):
             return
         self.connect()
 
-    def boot_id(self) -> str:
-        """Return the running boot's random ID."""
-        lines = [line for line in self.ssh(f"cat {BOOT_ID}", 10).splitlines() if line.strip()]
-        if not lines:
-            msg = "no boot ID"
-            raise RuntimeError(msg)
-        return lines[-1].strip()
-
-    def started(self, previous_boot: str = "") -> str:
-        """Return what started after a reboot of an installed headset.
-
-        "maintenance" (stage 1 from recovery) or "installed" (the installed system's systemd), by
-        PID 1 and the kernel command line. The installed system answers without the Windows NCM
-        initialization, which would disturb its link; a maintenance stage 1 on the stock kernel needs
-        it (stage1_ncm), so it is sent once when nothing answered for a while.
-        """
-        ncm = self.stage1_ncm()
-        started = self.clock.monotonic()
-        initialized = [False]
-
-        def which() -> str:
-            # The maintenance stage 1 makes new host keys on every boot; the installed system keeps
-            # its own.
-            (self.work / "known_hosts").unlink(missing_ok=True)
-            try:
-                comm, _, cmdline = self.ssh("cat /proc/1/comm /proc/cmdline", 10).partition("\n")
-            except RuntimeError:
-                if ncm and not initialized[0] and self.clock.monotonic() - started > NCM_RETRY_SECONDS:
-                    initialized[0] = True
-                    self.run(windows_ncm.command(ncm, self.s.fastboot_serial), 30)
-                raise
-            if previous_boot and self.boot_id() == previous_boot:
-                msg = "the boot before the reboot still answers"
-                raise RuntimeError(msg)
-            if comm.strip() == "systemd":
-                return "installed"
-            if f"{PART_MARK}recovery" in cmdline.split():
-                return "maintenance"
-            msg = "neither the installed system nor the maintenance stage 1 is running"
-            raise RuntimeError(msg)
-
-        return self.until("stage 1 or the installed system", 240, which)
-
     def restore(self, *, installed: bool = False, only: str | None = None) -> None:
         """Leave the loop: the backup's stock boot image, then PICO OS. ABL stays engineering.
 
@@ -1487,28 +787,6 @@ class Dev(Headset):
             "(ADB stays off until developer mode is enabled again)"
         )
 
-    def wipe_data(self) -> None:
-        """Wipe userdata and metadata, then clear misc's recovery request (the restore's data part)."""
-        backup = self.s.path("backup")
-        for name in ("userdata", "metadata"):
-            size = qualcomm.partition_size(backup, name)
-            if self.ssh(f"pico4-install wipe {name} --size {size}", 300).splitlines()[-1:] != [f"wiped {name}"]:
-                msg = f"wiping {name} failed"
-                raise RuntimeError(msg)
-        if self.ssh("pico4-install bootmode normal", 30).splitlines()[-1:] != ["bootmode normal"]:
-            msg = "could not clear the recovery request in misc"
-            raise RuntimeError(msg)
-
-    def maintenance_running(self) -> bool:
-        """Tell whether this computer's maintenance stage 1 answers now, started from recovery and authenticated."""
-        (self.work / "known_hosts").unlink(missing_ok=True)  # stage 1 makes new host keys on every boot
-        command = f"test -e {contract.TEST_AUTHENTICATED} && grep -qw {PART_MARK}recovery /proc/cmdline && echo ready"
-        try:
-            output = self.ssh(command, 10, check=False)
-        except subprocess.TimeoutExpired:
-            return False
-        return output.strip().splitlines()[-1:] == ["ready"]
-
 
 class DevChecks(hw.Runner):
     """The acceptance runner's stage-2 checks, through the dev loop's SSH key."""
@@ -1526,19 +804,14 @@ class DevChecks(hw.Runner):
         return self.command(self.dev.ssh_argv(command), timeout)
 
 
-class UnreachableError(RuntimeError, process.Final):
-    """The headset answers over USB neither in PICO OS, in fastboot nor in its own system; the message says why."""
+UnreachableError = maintenance.UnreachableError
+unreachable = maintenance.unreachable
+DOWNLOAD_HOSTS = maintenance.DOWNLOAD_HOSTS
 
 
 def unanswered(*, linux: bool | None = None) -> str:
     """Return why the headset cannot be restarted into fastboot, and what to check, in the owner's words."""
-    text = (
-        f"The headset answers neither in PICO OS, in fastboot nor in its own system (SSH to {HOST}), so it cannot "
-        "be restarted into fastboot. Check that it is on and plugged in, then try again."
-    )
-    if sys.platform == "linux" if linux is None else linux:
-        text += " overpressure doctor names what this computer lacks for the headset's USB link."
-    return text
+    return maintenance.unanswered(PROFILE.stock, HOST, linux=linux)
 
 
 def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915  # one branch per command word
