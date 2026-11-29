@@ -275,6 +275,10 @@ files the image shares; about 1 MB) goes over SSH, and
   stage 1 formats the data partition first and builds there through `pico4-install build`, which takes the PC's
   clock and renews its deadline while it runs. Stage 1 then writes the image from the data partition
   (`write super --from-data`).
+- **Its parts.** The window shows the build and install as four parts, one bar across them by their
+  estimates: *Send the downloads*, *Build the system* (the headset's build tells no fraction: its piece moves to
+  and fro), *Write it to the headset* (`boot` with a meter; `super` from the data partition tells nothing until
+  it is done) and *Start it*.
 - **A package change.** `dev install --on-headset --packages DIR` sends a checkout of overpressure/packages along
   (without its `.git`), and the headset's build takes its recipes that differ from the pinned commit's
   (`build-userspace.sh --packages`), as in the build container: a package change is tried on the headset without

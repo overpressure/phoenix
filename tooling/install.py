@@ -48,7 +48,7 @@ from typing import TYPE_CHECKING, ClassVar, TypeVar
 from overpressure.api.v1 import REPO, android, doctor, install, qualcomm, runner, ssh, tools, usbaccess, usblink, wifi
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import stage1 as stage1_build
-from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Stage, Task
+from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Part, Stage, Task
 from overpressure.api.v1.process import Final, until
 
 from . import (
@@ -271,6 +271,20 @@ SETUP_SECONDS = 1800
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 15 min"
 UPGRADE_ESTIMATE = "about 8 min"
+#: The install's parts (dev install --on-headset names them, devloop.SEND to START): the build is most of it.
+INSTALL_PARTS = (
+    Part("Send the downloads", "about 3 min"),
+    Part("Build the system", "about 8 min"),
+    Part("Write it to the headset", "about 3 min"),
+    Part("Start it", "about 1 min"),
+)
+#: The upgrade's: fewer downloads, and the build is incremental.
+UPGRADE_PARTS = (
+    Part("Send the downloads", "about 1 min"),
+    Part("Build the system", "about 4 min"),
+    Part("Write it to the headset", "about 2 min"),
+    Part("Start it", "about 1 min"),
+)
 INSTALL_TIME = "About 20 minutes."
 RESTORED = (
     "Your headset runs PICO OS again, with the system and the bootloader from your backup. Its bootloader stays "
@@ -554,11 +568,19 @@ class Plan:
             ),
         )
 
-    def step_task(
-        self, key: str, title: str, estimate: str, *, done: Callable[[Context], bool] | None = None, where: str = ""
+    def step_task(  # noqa: PLR0913  # the step, its words, and what the task adds keyword-only
+        self,
+        key: str,
+        title: str,
+        estimate: str,
+        *,
+        done: Callable[[Context], bool] | None = None,
+        where: str = "",
+        parts: tuple[Part, ...] = (),
     ) -> Task:
         """Return a task that runs the window's step @p key (it writes to the headset when the step does)."""
-        return Task(key, title, lambda ctx: self.run_step(ctx, key), estimate, self.steps[key].writes, done, where)
+        run = lambda ctx: self.run_step(ctx, key)  # noqa: E731  # one line, as the task's run
+        return Task(key, title, run, estimate, self.steps[key].writes, done, where, parts)
 
     def run_step(self, ctx: Context, key: str) -> None:
         """Run the window's step @p key."""
@@ -1467,6 +1489,7 @@ class Plan:
                         UPGRADE_ESTIMATE,
                         where="The headset is in the maintenance system; the old system may be replaced already. "
                         "Keep the cable in and start the installer again: the install can be repeated.",
+                        parts=UPGRADE_PARTS,
                     ),
                     self.step_task("installed", "Start the installed system", "about 2 min", where=installed_where),
                     *self.end_checks(installed_where),
@@ -1636,6 +1659,7 @@ class Plan:
                         INSTALL_ESTIMATE,
                         where="The headset is in the maintenance system; PICO OS's system may be gone already. "
                         "Keep the cable in and start the installer again: the install can be repeated.",
+                        parts=INSTALL_PARTS,
                     ),
                     self.step_task("installed", "Start the installed system", "about 2 min", where=installed_where),
                     Task(

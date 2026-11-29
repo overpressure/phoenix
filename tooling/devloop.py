@@ -224,8 +224,8 @@ def source_date_epoch() -> int:
     return int(found) if found.isdigit() else int((HERE / "headset.json").stat().st_mtime)
 
 
-#: The share of an install's progress its partition writes stand for; the short steps after them have the rest.
-INSTALL_WRITES = 0.9
+#: The install's parts as its progress names them (progress.begin), in tooling/install.py's order (INSTALL_PARTS).
+SEND, BUILD, WRITE, START = 1, 2, 3, 4
 #: Seconds without an answer after a reboot before the Windows NCM initialization (only a stage 1 on the
 #: stock kernel needs it; it disturbs a working link).
 NCM_RETRY_SECONDS = 60
@@ -839,6 +839,7 @@ class Dev(Headset):
                 return
         if from_data is not None:
             print(f"writing {from_data['path']} from the data partition to {name}", flush=True)
+            progress.say(f"writing {name} from the data partition")  # the headset tells nothing until it is done
             output = self.ssh(
                 f"pico4-install write {name} --size {size} --bytes {digest['size']} --sha256 {digest['sha256']}"
                 f" --zstd --from-data {from_data['path']}",
@@ -934,6 +935,7 @@ class Dev(Headset):
                         cast("IO[bytes]", _Counting(sink, meter)) if prefetched else sink
                     )  # tarfile only writes to it
                     self.build_tree(target, packages, prefetched, cache)
+                progress.begin(BUILD, "building the system on the headset")  # all sent: the build goes on there
             except OSError:
                 pass  # the headset stopped reading: ssh's exit status says why
 
@@ -972,6 +974,7 @@ class Dev(Headset):
             read = f"cat {base}/"
         argv = self.ssh_argv(command)
         argv[-2:-2] = ["-o", "ExitOnForwardFailure=yes", "-R", f"127.0.0.1:{HEADSET_PROXY_PORT}"]
+        progress.begin(SEND, "sending the build and the downloads to the headset")
         prefetched = self.prefetched(stage1=stage1)
         print("building the system on the headset", flush=True)
         started = time.monotonic()
@@ -1020,7 +1023,7 @@ class Dev(Headset):
         status = self.ssh("pico4-install status", 30)
         if always or "data: pico4-data" not in status.splitlines():
             size = qualcomm.partition_size(self.s.path("backup"), "userdata")
-            progress.say("formatting userdata", INSTALL_WRITES)
+            progress.say("formatting userdata")
             if self.ssh(f"pico4-install format-data --size {size}", 900).splitlines()[-1:] != ["formatted userdata"]:
                 msg = "formatting userdata failed"
                 raise RuntimeError(msg)
@@ -1053,6 +1056,8 @@ class Dev(Headset):
         # PICO OS's files first, before a build or a write: a backup they cannot be read from changes nothing.
         stock = self.prepare_stock()
         built = self.install_inputs(system, boot, on_headset=on_headset, format_data=format_data, packages=packages)
+        if built is not None:  # built by the installed system: into the maintenance system, which writes it
+            progress.begin(WRITE, "into the maintenance system")
         # A repeat after an install that got as far as starting the system: back into stage 1 first.
         if self.in_fastboot():
             print("the headset is in fastboot: into the maintenance system to repeat the install", flush=True)
@@ -1081,25 +1086,25 @@ class Dev(Headset):
             self.format_userdata(always=format_data)
             format_data = False
             built = self.build_on_headset(stage1=True, packages=packages)
-        # The writes are most of the install: up to WRITES of its progress, the short steps after them the rest.
+        # The writes on one meter: boot, then super (but one the headset writes from its data partition).
+        progress.begin(WRITE, "writing the system to the headset")
         sizes = {"boot": self.stream_size(boot), "super": 0 if built else self.stream_size(system)}
         current = {"name": "boot"}
         meter = progress.Meter(
-            sum(sizes.values()),
-            lambda done, total: f"writing {current['name']}: {progress.mib(done, total)}",
-            end=INSTALL_WRITES,
+            sum(sizes.values()), lambda done, total: f"writing {current['name']}: {progress.mib(done, total)}"
         )
         for name, image, timeout in (("boot", boot, 120), ("super", system, 1800)):
             current["name"] = name
             self.write_partition(name, image, timeout, meter, from_data=built if name == "super" else None)
+        progress.begin(START, "the data partition")
         self.format_userdata(always=format_data)
-        progress.say("adding this computer's key", INSTALL_WRITES + 0.03)
+        progress.say("adding this computer's key", 0.1)
         self.write_keys()
-        progress.say("PICO OS's files from the backup", INSTALL_WRITES + 0.04)
+        progress.say("PICO OS's files from the backup", 0.2)
         self.write_stock(stock)
-        progress.say("starting the installed system", INSTALL_WRITES + 0.05)
+        progress.say("starting the installed system", 0.3)
         self.normal()
-        progress.say("removing the build's files", INSTALL_WRITES + 0.08)
+        progress.say("removing the build's files", 0.9)
         self.remove_build()
 
     def remove_build(self) -> None:
