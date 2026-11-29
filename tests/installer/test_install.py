@@ -289,7 +289,6 @@ class PlanTests(unittest.TestCase):
                 t.id for s in stages for t in s.tasks if t.id in self.plan.steps and self.plan.steps[t.id].linux_root
             ]
             self.assertEqual(linux, [])
-        self.assertIn("--on-headset", self.plan.argv(self.ctx(), "install"))
 
     def test_build_done_checks_look_at_the_outputs(self):
         ctx = self.ctx()

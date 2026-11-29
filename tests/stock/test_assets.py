@@ -320,8 +320,6 @@ class WiringTests(unittest.TestCase):
         for option in ("--gpu-firmware", "--sensor-data", "--wlan", "--audio", "--stock-slam"):
             self.assertNotIn(f"    {option}) ", build)
         self.assertNotIn("assets", [s.key for s in HEADSET.steps()])
-        userspace = next(s for s in HEADSET.steps() if s.key == "userspace")
-        self.assertFalse([word for word in userspace.argv if "assets" in word])
         # The kernel is a download of the pinned release: no stock folder, no Linux.
         kernel = next(s for s in HEADSET.steps() if s.key == "kernel")
         self.assertEqual(kernel.argv, ("kernel", "fetch"))

@@ -17,9 +17,9 @@ results live in out/dev/.
   overpressure dev flash             write the dev image to recovery (fastboot) and start it
   overpressure dev connect           stage-1 login
   overpressure dev recovery          into the maintenance stage 1, until dev normal
-  overpressure dev install [SYSTEM]  boot, super and data from it; starts the installed system
-                                               (--on-headset: the headset builds the system image itself;
-                                               --packages DIR: with its changed recipes from that checkout)
+  overpressure dev install           the headset builds its system and installs it: boot, super, data;
+                                               starts it (--packages DIR: with its changed recipes from that
+                                               checkout of overpressure/packages)
   overpressure dev normal            from the maintenance stage 1 into the installed system
   overpressure dev installed         connect to the running installed system
   overpressure dev check             the acceptance checks on the installed system
@@ -76,10 +76,8 @@ T = TypeVar("T")
 ROOT = REPO
 WORK = ROOT / "out" / "dev"
 RUN_ID = "dev-loop"
-ARCHIVE = ROOT / "out" / "userspace" / "pico4-userspace.tar.zst"
 #: Boot images the dev loop writes through fastboot: the dev image to recovery, stock boot back.
 BOOT_PARTITIONS = ("boot", "recovery")
-SYSTEM = ROOT / "out" / "userspace" / "pico4-system.img"
 #: Partitions "dev restore-partition" writes back from the backup through fastboot.
 RESTORABLE = ("boot", "recovery", "misc")
 #: The parts of an installed system's restore, in order ("dev restore --only"), and the backup's images each writes.
@@ -190,7 +188,6 @@ PROFILE = maintenance.Profile(
     host=HOST,
     installer="pico4-install",
     reboot=VALUES["OP_REBOOT"],
-    session_unit="pico4-session.service",
     data_label=VALUES["OP_DATA_LABEL"],
     run_id=RUN_ID,
 )
@@ -261,23 +258,22 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         device.check_panel(self.ssh("cat /proc/cmdline", 10))
 
     def installed_started(self) -> None:
-        """Record dev check's state: the archive the running system image was built from, if a local build made it.
+        """Record dev check's state: the build the running system was made from, by its manifest on this PC.
 
-        By its manifest (out/userspace, or another build's output folder): the archive itself goes once the system
-        image is built.
+        The image names its build (usr/share/pico4/userspace-build.sha256: its manifest's hash), and the install
+        keeps that manifest in out/headset.
         """
-        archive = self.ssh("cat /usr/share/pico4/userspace-archive.sha256", 10).strip()
-        local = [
-            self.out / "userspace" / ARCHIVE.name,
-            *sorted(m.with_name(ARCHIVE.name) for m in self.out.glob("*/pico4-userspace.manifest.json")),
-        ]
-        found = next((p for p in local if hw.manifest_archive_sha256(p) == archive), None)
+        build = self.ssh("cat /usr/share/pico4/userspace-build.sha256", 10).strip()
+        found = next(
+            (m for m in sorted(self.out.glob("*/pico4-userspace.manifest.json")) if acceptance.build_id(m) == build),
+            None,
+        )
         if found is not None:
-            state = hw.userspace_state(found)
+            state = acceptance.userspace_state(found)
             state["installed"] = True
             state["booted"] = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
             (self.work / "state.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-        print(f"installed system running (from archive {archive[:12]})")
+        print(f"installed system running (build {build[:12]})")
 
     def build_epoch(self) -> int:
         """Return this headset's commit's time (source_date_epoch)."""
@@ -323,10 +319,6 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
     def prefetch_cache(self) -> Path:
         """Return the PICO 4's downloads on this computer (tooling/prefetch.py)."""
         return prefetch.CACHE
-
-    def install(self, system: Path = SYSTEM, **options: object) -> None:
-        """Install @p system (out/userspace's by default) as overpressure's maintenance client does."""
-        super().install(system, **options)  # ty: ignore[invalid-argument-type]  # the options are install's
 
     def stock_recovery(self) -> tuple[Path, bytes]:
         """Return the headset's stock recovery partition image from its EDL backup, checked against the manifest."""
@@ -536,10 +528,6 @@ class Commands(devcli.DevCommands):
     def make(self) -> Dev:
         """Return the dev loop on the headset .env names."""
         return Dev(localconfig.load())
-
-    def default_system(self) -> Path:
-        """Return out/userspace's system image."""
-        return SYSTEM
 
     def add_own(self, sub: argparse._SubParsersAction) -> None:
         """Add the engineering ABL, the checks, the boot image, the release check, the logs and the downloads."""

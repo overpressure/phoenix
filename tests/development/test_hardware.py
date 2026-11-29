@@ -557,17 +557,5 @@ class PreflightDefaultTests(unittest.TestCase):
                 hw.newest_rootfs(out / "missing")
 
 
-class UserspaceStateTests(unittest.TestCase):
-    def test_the_pico_4_s_userspace_is_known_by_its_manifest(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # The archive goes once the system image is built; pico4-userspace.manifest.json tells what it was.
-            archive = Path(folder) / "pico4-userspace.tar.zst"
-            sha = "0" * 64
-            manifest = {"archive": {"sha256": sha}, "packages": {}}
-            archive.with_name("pico4-userspace.manifest.json").write_text(json.dumps(manifest))
-            self.assertEqual(hw.userspace_state(archive)["sha256"], sha)
-            self.assertEqual(hw.manifest_archive_sha256(archive), sha)
-
-
 if __name__ == "__main__":
     unittest.main()

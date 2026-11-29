@@ -2,10 +2,10 @@
 
 | | |
 | --- | --- |
-| What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
+| What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
 | Install, upgrade, back to stock | `overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
-| Code | [`tooling/installer/install.py`](../tooling/installer/install.py), [`tooling/development/devloop.py`](../tooling/development/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
+| Code | [`tooling/installer/install.py`](../tooling/installer/install.py), [`tooling/development/devloop.py`](../tooling/development/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [overpressure's `build/build-system-image.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 
 Installing replaces PICO OS's system and data. The way back writes them from the EDL backup; PICO OS then
 starts with fresh data, as after a factory reset, because the backup does not hold its userdata. The
@@ -17,7 +17,7 @@ installed system runs on Valve's kernel ([kernel.md](kernel.md)).
 | --- | --- | --- | --- |
 | `boot` | 96 MiB | kernel and first-stage ramdisk | Valve's kernel, its device tree and the command line that starts the system image; no ramdisk ([the boot image](#install-and-update)) |
 | `recovery` | 100 MiB | recovery | the maintenance stage 1 on Valve's kernel: development, installs and the headset's own build, rescue |
-| `super` | 8 GiB | the read-only system (system, vendor, product, odm) | the system image: read-only ext4 with a journal, about 4.6 GiB; writable after `steamos-readonly disable` until the next upgrade |
+| `super` | 8 GiB | the read-only system (system, vendor, product, odm) | the system: read-only ext4 with a journal, about 4.6 GiB, made by the headset's own build; writable after `steamos-readonly disable` until the next upgrade |
 | `userdata` | 106 GiB | apps and data (f2fs, file-based encryption) | the data: ext4 `pico4-data`, mounted at `/data` |
 | `misc` | 1 MiB | the bootloader message | the same: it selects the maintenance mode |
 | `metadata` | 16 MiB | userdata's encryption metadata | unused; wiped on the way back |
@@ -27,22 +27,21 @@ Every other partition stays read-only; the calibration and firmware the system n
 
 ## The installed system
 
-- **System image.** `build-system-image.sh` turns the userspace archive into ext4 for `super`, as root in the
-  build container or on the headset ([built on the headset](#built-on-the-headset)): no journal (never written on the headset), without `orphan_file` and `metadata_csum_seed`
-  (the stock kernel, under the acceptance runner's stage 1, cannot mount them), file capabilities kept (gamescope's
-  `cap_sys_nice`). Its size is the content plus 10 % and 128 MiB. It names its archive in
-  `/usr/share/pico4/system-image`. What stays is what `dev install` sends: `pico4-system.img.zst` (zstd level 3,
-  about 38 % of the image), the image's SHA-256 in `pico4-system.img.zst.sha256` and `pico4-system.img.json` (the
-  image's size, hash and its first MiB's hash, for the check of what `super` holds). The image itself and the
-  archive go (`--keep` keeps them): the install needs neither, `dev check` reads the build's manifest, and an
-  upgrade builds both again.
+- **The system.** `build-system-image.sh` makes ext4 straight on `super` from the build's image root, as root in
+  the build host on the headset ([built on the headset](#built-on-the-headset)): no image file and no archive.
+  `mke2fs -d` reads a read-only overlay of the image root's two layers, so only what the system holds is written;
+  a 64 MiB journal (`steamos-readonly disable` makes it writable), without `orphan_file` and `metadata_csum_seed`,
+  file capabilities kept (gamescope's `cap_sys_nice`). Its size is the content plus 10 %, 128 MiB and the journal.
+  The image names its build in `/usr/share/pico4/userspace-build.sha256`: its manifest's SHA-256, which also gives
+  the file system's UUID and hash seed. `e2fsck` checks it from the partition after the caches are dropped, and
+  `dev check` finds the build by that manifest, which the install copies to `out/headset`.
 - **Data.** preinit mounts `userdata` at `/data` and lays the changing parts onto the read-only image: `/etc`
   as an overlay (upper: `/data/etc/upper`, without the inodes index), `/var`, `/home` and `/root` as binds of
   `/data/var`, `/data/home` and `/data/root`, copied from the image on the first boot. SteamOS's offload units
   bind `/srv`, `/var/log`, `/var/tmp`, the pacman cache, flatpak and container storage from
   `/home/.steamos/offload`, so they land on the data partition too.
 - **PICO OS's files.** The image holds none of them, only links ([below](#pico-oss-files)).
-- **Updates.** A new system image replaces `super` whole; the data stays. pacman's database is part of the
+- **Updates.** A new build replaces `super` whole; the data stays. pacman's database is part of the
   image ([userspace.md](userspace.md#pacmans-database)), so it always lists the running image's packages; preinit
   removes the copy on the data partition that systems before it kept (`/var/lib/pacman`).
 - **Boot indication.** [`pico4-splash`](../src/splash/pico4-splash.c) draws the logo's headset
@@ -252,9 +251,8 @@ files the image shares; about 1 MB) goes over SSH, and
 
 - **The build host.** Holo Core aarch64's rootfs, the one the pinned overpressure/packages builds in (its hash in
   that commit's `build/packages.sh`), unpacked once per snapshot with python added. `build-userspace.sh` and
-  `build-system-image.sh` run in it as in the build container, so the archive is the container build's, byte for
-  byte, from the same commit and pin: both take tar and zstd from the build environment, and the image holds no
-  file that a base root's history or a random key could change.
+  `build-system-image.sh` run in it; `build-userspace.sh` runs in the build container the same way, from the same
+  commit and pin, and the image holds no file that a base root's history or a random key could change.
 - **The downloads.** The PC downloads everything first and sends it along ([downloads first](#downloads-first)); what
   follows is the way for whatever it did not send.
 - **The network.** Everything comes through the PC's connection: `ssh -R` gives the headset a SOCKS proxy on
@@ -270,16 +268,16 @@ files the image shares; about 1 MB) goes over SSH, and
   is named with why (TLS, the name, a timeout, the connection). This check and the kernel's download verify TLS
   with the PC's own verifier, as overpressure's downloads do
   ([tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#downloads)).
-- **Where it runs.** `dev install --on-headset` (the installer's install and upgrade) builds in the installed system
-  when it runs and keeps its data (its fan service runs); otherwise, as at the first install, the maintenance
-  stage 1 formats the data partition first and builds there through `pico4-install build`, which takes the PC's
-  clock and renews its deadline while it runs. Stage 1 then writes the image from the data partition
-  (`write super --from-data`).
+- **Where it runs.** `dev install` (the installer's install and upgrade) builds in the maintenance stage 1, which it
+  enters from a running installed system: `super` is not written while a system runs from it. Stage 1 formats the
+  data partition first when it holds no data (or with `--format-data`) and builds there through `pico4-install build
+  --system-size`, which takes the PC's clock and renews its deadline while it runs, then makes the system's file
+  system on `super` from the build's image root, sets `super` read-only again and checks it.
 - **Its parts.** The window shows the build and install as four parts, one bar across them by their
   estimates: *Send the downloads*, *Build the system* (the headset's build tells no fraction: its piece moves to
-  and fro), *Write it to the headset* (`boot` with a meter; `super` from the data partition tells nothing until
-  it is done) and *Start it*.
-- **A package change.** `dev install --on-headset --packages DIR` sends a checkout of overpressure/packages along
+  and fro), *Write it to the headset* (`super` from the image root tells nothing until it is done; `boot` with a
+  meter) and *Start it*.
+- **A package change.** `dev install --packages DIR` sends a checkout of overpressure/packages along
   (without its `.git`), and the headset's build takes its recipes that differ from the pinned commit's
   (`build-userspace.sh --packages`), as in the build container: a package change is tried on the headset without
   a container on the PC.
@@ -303,9 +301,9 @@ files the image shares; about 1 MB) goes over SSH, and
 | From an empty build folder, maintenance stage 1 (Valve's kernel, the build's fan): the first install | 504 s, 2.2 GB downloaded | 73.6 °C |
 | From an empty build folder, installed system, with the PC's downloads ([downloads first](#downloads-first)) | 912 s with sending the 3 GB (about 18 MB/s); nothing downloaded | |
 | Again, after a stopped build (its folder kept), maintenance stage 1 | 174 to 256 s | 76 °C |
-| Writing `super` from the data partition, then the keys and the start | about 90 s | |
 
-The archive is the same, byte for byte, from all three and from the build container (one commit, one pin). An
+The build's image root is the same, byte for byte, from all three and from the build container (one commit, one
+pin; compared as its archive); the file system made from it on `super` is still to compare. An
 installed system built this way passes `dev check` (90.03 commits/s) with the tracker from its package.
 
 ## Downloads first
@@ -394,7 +392,7 @@ document and of [device-preparation.md](device-preparation.md):
 | Check this computer | `tools`, `device fetch-unlock-files`, then the doctor's checks: a failure stops it with the fixes, apart from what the installer finds out (serials, identity, backup); the build container's checks do not count (the headset builds the system). Then `dev prefetch`: every package the system is built from ([downloads first](#downloads-first)) | not needed |
 | Connect your headset | an action ask, answered before the start, or not asked at all when the look finds PICO OS answering adb (developer mode, USB debugging, the cable, the prompt in the headset); exactly one `adb devices` entry in state `device`, written to `PICO4_ADB_SERIAL`; `device probe` unless `PICO4_IDENTITY` already holds this headset on the build PICO OS runs now (another headset's record stops it: records are never overwritten; a build changed since, after a PICO OS update, gets a new record `backup/phoenix/device-TIME.json` in `PICO4_IDENTITY`, and with it a new backup, the old ones staying); the firmware (`check_firmware`) and panel (`check_panel` on `/proc/cmdline` over adb). An unverified one ends the run | PICO OS |
 | Prepare your headset | one consent (it erases the headset; the backup is the way back); `adb reboot edl`, `edl-ng printgpt` for the LUNs (LUN 0 last) and the serial (`PICO4_EDL_SERIAL`), `device backup --execute` without userdata, `cache` and the crash dumps ([device-preparation.md](device-preparation.md#2-backup)), `device verify-backup` (a new backup goes to `backup/phoenix/stock-TIME`, written to `PICO4_BACKUP`; this headset's unfinished one goes on from where it stopped, `--resume`, [device-preparation.md](device-preparation.md#a-stopped-backup), and any other stays); `dev stage-abl` (PICO OS on a headset unlocked before, fastboot on a locked one: [device-preparation.md](device-preparation.md#3-engineering-abl); the engineering ABL already in fastboot, locked, counts as staged, and a headset in fastboot with PICO's stock ABL goes into EDL by hand first, as the restore's stock bootloader does); `adb reboot bootloader` unless the headset is in fastboot already, exactly one fastboot device (`PICO4_FASTBOOT_SERIAL`), `device unlock --execute --accept-data-loss`; then, each skipped while its output is there and not older than its input, the images from the backup's own `boot` and `recovery`: stage-1 image, Valve's kernel, dev image (stage 1 on that kernel), boot image; `dev flash`, `dev connect` | EDL, fastboot, maintenance stage 1 |
-| Install | a form for Wi-Fi, answered before the start (both fields optional, filled in from the app's Settings; the engine keeps them in memory only; a skip is recorded, so a later run does not ask again); a form for the owner's own SSH public key, answered before the start too (optional, checked to be one public key, saved as `out/dev/owner-key.pub` and kept as the owner's `ssh_public_key`; not asked when Settings names one); `dev install --on-headset` (stage 1 formats `userdata`, builds the system there and writes it, [above](#built-on-the-headset)), `dev installed`; the Wi-Fi profile as a NetworkManager keyfile (WPA-PSK, or open) through SSH's stdin: `install -D -m 600 /dev/stdin /etc/NetworkManager/system-connections/overpressure-wifi.nmconnection && nmcli connection reload`, so neither name nor password is in a command line, a log or `.env`; then "Unplug it and put it on", whose page offers *Check the headset* ([below](#the-upgrade-and-the-way-back)) | on the cable |
+| Install | a form for Wi-Fi, answered before the start (both fields optional, filled in from the app's Settings; the engine keeps them in memory only; a skip is recorded, so a later run does not ask again); a form for the owner's own SSH public key, answered before the start too (optional, checked to be one public key, saved as `out/dev/owner-key.pub` and kept as the owner's `ssh_public_key`; not asked when Settings names one); `dev install` (stage 1 formats `userdata`, builds the system there and makes it on `super`, [above](#built-on-the-headset)), `dev installed`; the Wi-Fi profile as a NetworkManager keyfile (WPA-PSK, or open) through SSH's stdin: `install -D -m 600 /dev/stdin /etc/NetworkManager/system-connections/overpressure-wifi.nmconnection && nmcli connection reload`, so neither name nor password is in a command line, a log or `.env`; then "Unplug it and put it on", whose page offers *Check the headset* ([below](#the-upgrade-and-the-way-back)) | on the cable |
 
 After the backup the installer suggests exporting it. It goes from the unlock straight to fastboot and
 `dev flash`, without PICO OS's factory reset of
@@ -424,7 +422,7 @@ the others' recorded progress (the install starts afresh after a restore).
 | --- | --- | --- | --- |
 | Upgrade | Check this computer | `tools`, the doctor's checks, `dev prefetch` (what changed) | not needed |
 | Upgrade | Prepare the upgrade | the install's images from the backup; Valve's kernel and the boot image are made every time | not needed |
-| Upgrade | Install the upgrade | an action ask, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` (this version's maintenance stage 1 into `recovery`, whose tools the build and the write need), `dev connect`, `dev install --on-headset` (stage 1 builds on the data partition, from the PC's downloads; data kept, the build folder removed at the end), `dev installed`; its page offers *Check the headset* too | installed system, fastboot, maintenance stage 1 |
+| Upgrade | Install the upgrade | an action ask, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` (this version's maintenance stage 1 into `recovery`, whose tools the build and the write need), `dev connect`, `dev install` (stage 1 builds on the data partition, from the PC's downloads; data kept, the build folder removed at the end), `dev installed`; its page offers *Check the headset* too | installed system, fastboot, maintenance stage 1 |
 | Check | Check the headset | an action ask, answered before the start: the headset on a stable table, its front cameras facing the room, the controllers on beside it if wanted, untouched until the last check; `dev installed`; `dev check --installer --part system`, `--part imu` and `--part session`, each its own task (controllers SteamVR does not see, missed performance limits, and a headset that moved during each of three IMU measurements 10 s apart are a warning in the window, not a failure; everything else counts as in `dev check`); then "Checked" | installed system, on the cable |
 | Restore | Check the backup | `tools`; `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
 | Restore | Restore PICO OS | one consent (it erases the system and its data) and an action ask, both answered before the start (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into the maintenance stage 1 by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system`, `data` and `recovery` ([back to stock](#back-to-stock)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader | maintenance stage 1, fastboot, EDL |
@@ -504,10 +502,7 @@ overpressure dev image              # stage 1 on that kernel, for recovery
 overpressure dev boot-image         # out/kernel/valve-boot.img
 overpressure dev flash              # a new dev image: the maintenance stage 1; starts it
 overpressure dev recovery           # or, with the dev image in recovery already: into it
-overpressure dev install --on-headset   # the headset builds the system; boot, super, userdata (if new)
-# Or a system image built here, in the build container, then dev install without --on-headset:
-overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
-    out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
+overpressure dev install            # the headset builds the system into super; boot, userdata (if new)
 overpressure dev check              # the acceptance checks, on the installed system (both controllers on)
 overpressure dev installed          # after a later reboot: connect to it again
 ```
@@ -519,9 +514,9 @@ which writes only these:
 
 | Command | Writes | Checks |
 | --- | --- | --- |
-| `pico4-install build --size --epoch --commit [--proxy] [--now]` (stdin: the build part, tar.gz) | the build in `var/tmp/pico4-build` on the data partition ([built on the headset](#built-on-the-headset)) | the backup's size, the `pico4-data` label; the clock set to the PC's |
-| `pico4-install build-file --size out/…` | nothing | the build's record or manifest, from the data partition mounted read-only |
-| `pico4-install write boot\|super --size --bytes --sha256 [--zstd] [--from-data PATH]` | the image to the start of the partition, through `dd` in 4 MiB blocks; `--zstd` decompresses the stream first; `--from-data` reads it from the data partition (mounted read-only), where the headset built it | the partition's size equals the backup's, the image fits, a readback against the image's SHA-256 |
+| `pico4-install build --size [--system-size] --epoch --commit [--proxy] [--now]` (stdin: the build part, tar.gz) | the build in `var/tmp/pico4-build` on the data partition ([built on the headset](#built-on-the-headset)); with `--system-size`, then the system's ext4 on `super` from the build's image root | the backup's sizes, the `pico4-data` label; the clock set to the PC's; `e2fsck` of `super` from the partition |
+| `pico4-install build-file --size out/pico4-userspace.manifest.json` | nothing | the build's manifest, from the data partition mounted read-only |
+| `pico4-install write boot\|super --size --bytes --sha256` | the image to the start of the partition, through `dd` in 4 MiB blocks | the partition's size equals the backup's, the image fits, a readback against the image's SHA-256 |
 | `pico4-install hash NAME BYTES` | nothing | the SHA-256 of the partition's first BYTES (whether it holds its image already) |
 | `pico4-install stock --size --bytes --sha256` (stdin: the archive of [PICO OS's files](#pico-oss-files)) | `var/lib/pico4-stock` on the data partition, replacing the old copy only when complete | the backup's size, the `pico4-data` label, the archive's size and hash, every file against its `SHA256SUMS` |
 | `pico4-install stock-hash --size` | nothing | the SHA-256 of that copy's manifest (whether it holds this backup's files already) |
@@ -532,8 +527,8 @@ which writes only these:
 
 Each partition is writable for its write only, with its disk on Valve's kernel, which counts the disk's read-only flag for its partitions (the disk's other partitions keep their own); a data mount that BusyBox falls back to read-only is a failure. `dev install` skips a partition that holds its image already (by
 readback hash), formats `userdata` only when it holds no `pico4-data` file system (or with `--format-data`), and
-writes the keys and install ID ([security.md](security.md#logins)). An update is the same command with a new
-system image: the data stays, `boot` and `super` are written only when they differ, the keys again.
+writes the keys and install ID ([security.md](security.md#logins)). An update is the same command: the headset
+builds again, `super` gets the new build, `boot` is written only when it differs, the keys again; the data stays.
 
 Before the first write `dev install` and `dev restore` read the headset's battery: below 20 % they start only
 while it charges (`Charging` or `Full`); an unreadable battery gets a warning. A headset that switches off
@@ -655,10 +650,8 @@ each session, and frees a loader its first session finds used (drain, restart, E
 | --- | --- |
 | Recovery boot | the ABL starts the maintenance stage 1 from `recovery` (`fastboot reboot recovery`), readback identical; `boot-recovery` stays in `misc` until cleared |
 | `misc` and `recovery` written back from the backup | identical to the backup by readback; `boot` starts again |
-| System image from the 1,701 MiB archive | 4,707 MiB ext4; capabilities of gamescope, newuidmap and newgidmap kept |
 | Install | `boot` (24 MiB) and `super` (4,706 MiB) written and read back, `userdata` formatted (104 GiB for data); keys and install ID written, and `dev installed` logs in with them |
-| Install time | `dev install` of a new system image: 2 min 22 s from the maintenance stage 1 to the running system; `super` from the 1,808 MiB compressed image written and read back in 101 s (the USB link carries 26 to 28 MB/s with any SSH cipher); unchanged `boot` skipped after its first MiB's hash |
-| Built on the headset | `dev install --on-headset` from the maintenance stage 1 on Valve's kernel: the build from an empty folder in 504 s (hottest zone 73.6 °C, the build's fan), one going on from a stopped build in 3 to 4 minutes, the build folder removed at the end; `super` written from the data partition; the archive identical with the build container's; `dev check` passes ([above](#built-on-the-headset)) |
+| Built on the headset | `dev install` from the maintenance stage 1 on Valve's kernel: the build from an empty folder in 504 s (hottest zone 73.6 °C, the build's fan), one going on from a stopped build in 3 to 4 minutes, the build folder removed at the end; `dev check` passes ([above](#built-on-the-headset)). Measured with the system written as an image from the data partition: the file system made straight on `super` is still to run on the headset |
 | Restore, install and upgrade through the installer | on Windows, on the command line, with the maintenance stage 1 on Valve's kernel: the restore wrote PICO OS's system, boot and recovery back in 7 min 45 s and its bootloader in 45 s; the install from PICO OS took a new backup in 4 min 27 s (9.77 GiB, 6.78 GiB on disk, cache and the crash dumps left out), then the engineering bootloader, the unlock, the images from that backup and the maintenance system in under 2 minutes; the upgrade ran in 7 min 7 s, its build and install 4 min 51 s; `dev check` passed at 72 Hz, the default a fresh install gets (72.04 commits/s, hottest 57 °C) |
 | Direct boot | the ABL boots a boot image without a ramdisk; `root=PARTLABEL=super` mounts the system image (`sda7`) read-only 1.43 s after the kernel starts; the display and the GPU bind |
 | Windows NCM on Valve's kernel | after a reboot the installed system answers SSH without the NCM initialization; no `Wrong NDP SIGN` |
@@ -683,7 +676,9 @@ each session, and frees a loader its first session finds used (drain, restart, E
 1. **The way back.** Not run on the headset: a restore interrupted part way ([above](#an-interrupted-restore)),
    a restore from an imported backup on another computer, and the whole backup over EDL from the window or on
    Linux and macOS.
-2. **Integrity.** The system image is checked when written, not at boot (no dm-verity).
+2. **Integrity.** The system is checked when made (`e2fsck` from `super`), not at boot (no dm-verity).
+   The file system made straight on `super` is still to run on the headset: its time, its `e2fsck`, the boot and
+   `dev check` from it.
 3. **The direct boot.** Still to run: a boot without the PC, and `dev check` with both controllers connected.
 4. **The installer.** The Wi-Fi keyfile on the installed system (WPA2; a WPA3-only network may need
    `key-mgmt=sae`).

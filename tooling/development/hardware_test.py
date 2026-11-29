@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import functools
 import json
 import time
 from pathlib import Path
@@ -16,8 +15,6 @@ from overpressure.api.v1.evidence import require
 from . import device
 
 ROOT = Path(__file__).resolve().parents[2]  # devices/phoenix
-manifest_archive_sha256 = functools.partial(acceptance.manifest_archive_sha256, prefix="pico4")
-userspace_state = functools.partial(acceptance.userspace_state, prefix="pico4")
 
 
 class Runner(acceptance.AcceptanceRunner):

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | The Steam Frame's ARM64 SteamOS userspace (systemd 257.7, SteamOS services, gamescope, PipeWire, NetworkManager, the Steam client, SteamVR) with the PICO 4's adaptations, on Valve's kernel ([kernel.md](kernel.md)) |
-| How | Packages from Valve's Holo Core aarch64 preview and the Frame's hotfix repository plus the project's own, locked by SHA-256, installed into a reproducible archive; that becomes a read-only system image in `super`, with data in `userdata` ([install.md](install.md)) |
+| How | Packages from Valve's Holo Core aarch64 preview and the Frame's hotfix repository plus the project's own, locked by SHA-256, installed into a reproducible image root on the headset; its file system is made straight in `super`, read-only, with data in `userdata` ([install.md](install.md)) |
 | Code | [userspace/packages.json](../userspace/packages.json), [overpressure's build/build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh), [overpressure's build/build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
 | State | Reaches `running` with no failed units on the headset; the XR stack ([xr.md](xr.md)) and Valve's VR session ([session.md](session.md)) run in it |
 
@@ -234,8 +234,9 @@ What the system keeps:
 
 ## Build
 
-As root in the build container ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)); the window's *Userspace
-archive* step and `make userspace` run the same with the defaults:
+The headset builds it itself ([install.md](install.md#built-on-the-headset)), in a build host that runs the same
+script. In the build container, as root ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)), it checks the packages and
+writes the manifest (`make userspace` runs the same with the defaults):
 
 ```sh
 overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
@@ -280,15 +281,17 @@ How it works:
   the programs that load them, since their symbols can come from the program (bash's loadable builtins,
   `libthread_db`, speech-dispatcher's modules).
 
-The outputs are `pico4-userspace.tar.zst` and `pico4-userspace.manifest.json`: version, Git commit and date, the
+The outputs are the image root in `BUILD_ROOT` (the overlay's upper layer over the base root) and
+`OUTPUT_DIR/pico4-userspace.manifest.json`: version, Git commit and date, the installed size, the
 overpressure/packages release (tag and commit) or local checkout it was built from, the SHA-256 of every repository
-database, package, GPU firmware and sensor-data file, and the installed package versions; the hardware runner selects its checks from it. Keep the output private. Build hosts and
+database, package, GPU firmware and sensor-data file, and the installed package versions; the hardware runner selects its checks from it. Its SHA-256 names the build: the
+image carries it in `/usr/share/pico4/userspace-build.sha256`. Keep the output private. Build hosts and
 timings are in [development.md](development.md).
 
 ### Reproducible builds
 
-Two clean builds of a commit (a new `BUILD_ROOT`, the same assets and lock) give the same archive, and the same
-archive gives the same system image. Every time the build records is this repository's commit date (its Git in a
+Two clean builds of a commit (a new `BUILD_ROOT`, the same assets and lock) give the same image root, and the same
+build gives the same file system in `super`. Every time the build records is this repository's commit date (its Git in a
 clone, `headset.json`'s `date` in a release zip), as `SOURCE_DATE_EPOCH` (set it to override):
 
 | What would differ | How the build fixes it |
@@ -298,19 +301,18 @@ clone, `headset.json`'s `date` in a release zip), as `SOURCE_DATE_EPOCH` (set it
 | pacman's install dates | written as `SOURCE_DATE_EPOCH` into the database's `local/*/desc` |
 | the project repositories' databases (`repo-add` records when it ran) | not in the image: the headset's `pacman.conf` has none of them |
 | ldconfig's `aux-cache` (inode numbers, change times) | removed; it only speeds up the next ldconfig run |
-| file times, access and change times | the archive clamps every time to `SOURCE_DATE_EPOCH` and keeps no access or change times |
-| the ext4 image's UUID, hash seed and times | [build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh) derives UUID and hash seed from the archive's SHA-256 and takes every time from the archive's `/usr` |
+| file times, access and change times | [build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh) sets every access and change time to `SOURCE_DATE_EPOCH` and clamps later modification times to it |
+| the file system's UUID and hash seed | build-system-image.sh derives both from the build's identity, its manifest's SHA-256 |
 
 A build that reuses project packages from an earlier commit (an old `BUILD_ROOT`) keeps those packages' build dates,
-so its archive differs from a clean build's in them.
+so its image differs from a clean build's in them.
 
 ## Run
 
-The archive becomes the read-only system image in `super`, with data in `userdata` ([install.md](install.md)):
+The headset builds the system and makes it the read-only file system in `super`, with data in `userdata`
+([install.md](install.md)):
 
 ```sh
-overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
-    out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 overpressure dev recovery
 overpressure dev install
 overpressure dev check

@@ -111,9 +111,7 @@ _firmware = Param(
     FIRMWARES,
     "the PICO OS build in firmware.json whose stock kernel the image takes",
 )
-# The Linux build folders live in /var/tmp on purpose: the build container's volume, on a Linux file system and kept.
-#: The userspace build's root, on the Linux side.
-USERSPACE_BUILD = "/var/tmp/pico4-userspace-build"  # noqa: S108  # a root-owned build folder, not a temporary file
+# The kernel's build folder lives in /var/tmp on purpose: the build container's volume, on a Linux file system and kept.
 #: The kernel build's folder (kernel-build), on the Linux side.
 KERNEL_BUILD = "/var/tmp/pico4-kernel-build"  # noqa: S108  # a root-owned build folder, not a temporary file
 
@@ -167,9 +165,6 @@ class Phoenix(Headset):
 
     def steps(self) -> Sequence[Step]:
         """Return the window's steps, in the order a new headset goes through them."""
-        build = USERSPACE_BUILD
-        archive = "out/userspace/pico4-userspace.tar.zst"
-        system = "out/userspace/pico4-system.img"
         return (
             tools_step(),
             Step(
@@ -179,48 +174,6 @@ class Phoenix(Headset):
                 ("build", "--firmware", "{firmware}"),
                 "The Alpine initramfs with the stock kernel: out/pico4-stage1-FIRMWARE.img.",
                 (_firmware,),
-            ),
-            Step(
-                "userspace",
-                "Userspace archive",
-                "Image",
-                (
-                    "build-userspace.sh",
-                    "{build_root}",
-                    "{output}",
-                    "{refresh}",
-                    "{build_packages}",
-                ),
-                "Holo Core and the Frame's packages, the project's from the pinned release, with this headset's "
-                "adaptation; no file of PICO OS's (the install writes them from the backup); incremental.",
-                (
-                    Param("build_root", "Build folder (container volume)", build, "path"),
-                    Param("output", "Output folder", "out/userspace", "path"),
-                    Param("refresh", "Refresh package databases", "0", "flag", option="--refresh"),
-                    Param(
-                        "build_packages",
-                        "Build the project's packages here",
-                        "0",
-                        "flag",
-                        option="--build-packages",
-                        help="every recipe, instead of the pinned release's packages; slow on x86-64",
-                    ),
-                ),
-                builder=True,
-                linux_root=True,
-            ),
-            Step(
-                "system",
-                "System image for super",
-                "Image",
-                ("build-system-image.sh", "{archive}", "{image}"),
-                "The installed system's read-only ext4 image from the userspace archive.",
-                (
-                    Param("archive", "Userspace archive", archive, "path"),
-                    Param("image", "System image", system, "path"),
-                ),
-                builder=True,
-                linux_root=True,
             ),
             Step(
                 "dev-image",
@@ -252,7 +205,7 @@ class Phoenix(Headset):
                 "Image",
                 ("dev", "boot-image"),
                 "out/kernel/valve-boot.img: Valve's kernel, its device tree and the command line that starts "
-                "the system image.",
+                "the system.",
             ),
             Step(
                 "unlock-files",
@@ -314,14 +267,10 @@ class Phoenix(Headset):
                 "install",
                 "Install the system",
                 "Headset",
-                ("dev", "install", "{system}", "{format_data}", "{on_headset}"),
-                "From the maintenance stage 1: boot, super and the data partition; then starts it. Built on the "
-                "headset: it builds the system image itself (no build container here).",
-                (
-                    Param("system", "System image", system, "path"),
-                    Param("format_data", "Format the data partition", "0", "flag", option="--format-data"),
-                    Param("on_headset", "Built on the headset", "1", "flag", option="--on-headset"),
-                ),
+                ("dev", "install", "{format_data}"),
+                "From the maintenance stage 1: the headset builds its system on the data partition and puts it in "
+                "super; then boot, the keys and PICO OS's files, and it starts.",
+                (Param("format_data", "Format the data partition", "0", "flag", option="--format-data"),),
                 writes=True,
             ),
             Step(

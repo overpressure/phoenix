@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | how the PICO 4's part is laid out, built and tested, and the fastest way from a change to the headset |
-| Build | the userspace and system image in the build container (`overpressure container run -- ...`); PICO OS's files come from the headset's backup at the install |
+| Build | the headset builds its system itself at the install; the userspace build also runs in the build container (`overpressure container run -- ...`) for its package check; PICO OS's files come from the headset's backup at the install |
 | Test | `python -m unittest` on the host; the installed system (`dev install`, `dev check`) is the integration test |
 | Code | this repository, in `devices/phoenix/` of an overpressure checkout ([layout](#repository-layout)); the generic package `overpressure/` ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md)) |
 
@@ -95,7 +95,7 @@ what is missing; `overpressure tools` fetches adb, fastboot and edl-ng
 | Task | Needs |
 | --- | --- |
 | Stage-1 image, assets, host tests, headset commands | Python 3.12+ on Windows, Linux or macOS: the app's own, or a checkout's through `uv run` (`uv sync` adds the pinned pyusb and libusb-package); platform-tools and OpenSSH for the headset |
-| Userspace archive, system image, Valve's kernel, the QEMU test kernel | the build container ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)): Docker or Podman on any host. Its image has every tool, LLVM 20 and qemu-user-static, and registers the aarch64 binfmt handler (F flag) on an x86-64 engine that has none |
+| The userspace build on the PC, Valve's kernel, the QEMU test kernel | the build container ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)): Docker or Podman on any host. Its image has every tool, LLVM 20 and qemu-user-static, and registers the aarch64 binfmt handler (F flag) on an x86-64 engine that has none |
 | Windows NCM initialization (a stage 1 on the stock kernel: the acceptance runner's) | UsbDk; pyusb and libusb-package |
 
 On an arm64 engine (Apple silicon, an arm64 Linux host) the build environment runs natively.
@@ -175,8 +175,7 @@ user's backup remains the way back to stock and the reference of the write check
 ## The userspace build
 
 ```sh
-# In the build container, as root (the window's "Userspace archive" step and make userspace do the
-# same with these defaults):
+# In the build container, as root (make userspace does the same with these defaults):
 overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 ```
@@ -184,7 +183,7 @@ overpressure container run -- bash overpressure/build/build-userspace.sh devices
 The image holds no file of PICO OS's, only links to where they are on the headset
 ([install.md](install.md#pico-oss-files)); the tracker's host `pico4-slamd` is one of the release's packages. The
 same build runs on the headset itself, which is how the installer builds ([install.md](install.md#built-on-the-headset)),
-and gives the same archive.
+and gives the same image root.
 
 | Option | Effect |
 | --- | --- |
@@ -220,18 +219,18 @@ Each step is skipped when its inputs did not change:
    [overpressure/elfdeps.py](https://github.com/overpressure/overpressure/blob/main/overpressure/elfdeps.py) checks natively that the programs and libraries of
    the Frame's and the project's packages, and of those depending on them, find their libraries and symbol
    versions and that the programs' symbols are all defined; the script excludes a few optional programs by name.
-5. **Archive.** The upstream packages are checked against the definition's `packages.lock`, then
-   `pico4-userspace.tar.zst` (zstd level 12, multithreaded) and `pico4-userspace.manifest.json` with the
-   sources, hashes and installed package versions.
+5. **Manifest.** The upstream packages are checked against the definition's `packages.lock`, then
+   `pico4-userspace.manifest.json` with the sources, hashes, the installed size and package versions; the image
+   root stays in the build root, where the headset's build makes `super`'s file system from it.
 
-Times on the same host (Docker on WSL2), with the pinned release; the archive is 1.76 GB, 4.0 GiB installed:
+Times on the same host (Docker on WSL2), with the pinned release; the image is 4.0 GiB installed:
 
 | Change | Build time |
 | --- | --- |
 | nothing | 2 min |
 | everything: a new build root, the project's packages from the release and 1.9 GB of Valve's packages downloaded | 8 min |
 
-Writing the archive takes about 1.5 min of each. A package built here (`--packages`, `--build-packages`) rebuilds
+Both still include writing an archive, about 1.5 min, which the build no longer does. A package built here (`--packages`, `--build-packages`) rebuilds
 in full; makepkg's stripping, debug packages and compression run emulated: about a minute for Monado.
 
 ## Upgrade check
@@ -289,14 +288,12 @@ both on Valve's kernel ([hardware-testing.md](hardware-testing.md#development-mo
 [install.md](install.md)). Commands that touch the headset ask the disclaimer first; `--accept-disclaimer` (or
 `OVERPRESSURE_ACCEPT_DISCLAIMER=1`) accepts it for an unattended run.
 
-1. Change the code, then build: `make userspace` (or the script above), incremental. A change to a package is
-   made in a checkout of overpressure/packages and built into the image with `--packages DIR`; once it is
-   released there, `userspace/packages.json` pins the new tag.
-2. The system image: the window's *System image for super*, or `build-system-image.sh` in the build container
-   ([install.md](install.md#install-and-update)).
-3. `overpressure dev recovery` (it stays until `dev normal`), then `overpressure dev install`,
-   which starts the installed system.
-4. `overpressure dev check`; `dev installed` reconnects after a reboot.
+1. Change the code. A change to a package is made in a checkout of overpressure/packages and tried with
+   `dev install --packages DIR`; once it is released there, `userspace/packages.json` pins the new tag.
+   `make userspace` (or the script above) checks the build on the PC first, incremental.
+2. `overpressure dev recovery` (it stays until `dev normal`), then `overpressure dev install`: the headset
+   builds the system into `super` ([install.md](install.md#install-and-update)) and starts it.
+3. `overpressure dev check`; `dev installed` reconnects after a reboot.
 
 A changed stage-1 image is built with `overpressure build` and written with `dev image` and
 `dev flash`; the installed system's boot image holds no stage 1. A new kernel goes through `dev boot-image`,

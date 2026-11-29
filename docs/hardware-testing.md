@@ -81,10 +81,8 @@ overpressure dev install          # boot, super, userdata; the installed system 
 Then iterate:
 
 ```sh
-overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
-    out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
 overpressure dev recovery         # into the maintenance stage 1
-overpressure dev install          # writes what changed; the installed system starts
+overpressure dev install          # the headset builds the system again; the installed system starts
 overpressure dev check            # the runner's stage-2 checks
 overpressure dev installed        # after a later reboot: connect again
 ```

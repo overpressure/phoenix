@@ -19,12 +19,12 @@ the EDL backup's LUNs, the unlock's fastboot serial and the Wi-Fi profile.
    (device unlock), the images from the backup's boot and recovery (stage-1 image, Valve's
    kernel, dev image, boot image; each skips when its output is there), the maintenance stage 1
    (dev flash, dev connect).
-4. install: Wi-Fi (a form, optional), dev install --on-headset (the headset builds the system),
+4. install: Wi-Fi (a form, optional), dev install (the headset builds the system),
    dev installed, the Wi-Fi profile over SSH (the password on stdin only), dev check, then
    "unplug it and put it on".
 
 The upgrade (upgrade_stages) checks this computer, makes this version's images from the backup,
-then dev flash, dev connect, dev install --on-headset, dev installed and dev check: the data partition stays.
+then dev flash, dev connect, dev install, dev installed and dev check: the data partition stays.
 The way back (restore_stages) checks the backup file by file, then with one consent brings back
 PICO OS's system, boot, recovery and fresh data, a task each (dev restore --installed --only PART,
 unless PICO OS runs already), waits for PICO OS's setup and USB debugging, and returns the stock
@@ -102,7 +102,7 @@ SETUP_SECONDS = 1800
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 15 min"
 UPGRADE_ESTIMATE = "about 8 min"
-#: The install's parts (dev install --on-headset names them, maintenance.SEND to START): the build is most of it.
+#: The install's parts (dev install names them, maintenance.SEND to START): the build is most of it.
 INSTALL_PARTS = (
     Part("Send the downloads", "about 3 min"),
     Part("Build the system", "about 8 min"),
@@ -193,12 +193,9 @@ class Plan(roles.Roles[Settings]):
         return devloop.Dev(ctx.settings(Settings), self.work)
 
     def step_values(self, ctx: Context, key: str) -> dict[str, str]:
-        """Return the step's values: the firmware of .env; the install built on the headset."""
+        """Return the step's values: the firmware of .env."""
         step = self.steps[key]
-        values = {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
-        if key == "install":
-            values["on_headset"] = "1"
-        return values
+        return {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
 
     @staticmethod
     def put_down(ctx: Context) -> None:
