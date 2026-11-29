@@ -52,13 +52,19 @@ checks the links; a link may not leave this repository, so links to overpressure
 
 - `tooling/`: the PICO 4's host tooling, reached as `overpressure
   build|inspect|match|assets|stock-files|bootchain|device|hwtest|dev|cycle`. `__init__.py` holds `HEADSET`
-  (its commands, the window's steps, the installer's workflows, its backup); `install.py` the
-  installer's plans (install, upgrade, restore); `device.py` EDL/fastboot/ADB and the verified
-  firmware list; `devloop.py` the development loop; `cycle.py`, `hardware_test.py` the acceptance
-  runs; `image.py` the stage-1 image; `stockfiles.py` PICO OS's files for the data partition, from the
-  headset's own backup (through `assets.py`, which also writes them as folders for development).
-  What every headset shares comes from overpressure's headset interface, `overpressure.api.v1`
-  ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)).
+  (its commands, the window's steps, the installer's workflows and questions, its backup); `install.py` the
+  installer's plans (install, upgrade, restore, check, rescue); `look.py` the look at the headset; `device.py`
+  the PICO 4's device commands (identity checks, the verified firmware and panels, the engineering ABL, the
+  unlock); `devloop.py` the development loop; `cycle.py`, `hardware_test.py` the acceptance runs; `rescue.py`
+  PICO OS without a backup; `image.py` the stage-1 image; `stockfiles.py` PICO OS's files for the data partition,
+  from the headset's own backup (through `assets.py`, which also writes them as folders for development).
+  These describe what to run; overpressure executes it. What every headset shares comes from overpressure's
+  headset interface, `overpressure.api.v1`
+  ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)):
+  the plans' building blocks (`roles`), the maintenance system's client (`maintenance.QualcommMaintenance`, which
+  `devloop.Dev` derives from), the adb and EDL steps (`edl`), the device and dev command lines (`devicecli`,
+  `devcli`), the acceptance runner (`acceptance`) and the look (`look`). Their tests are overpressure's; this
+  repository's tests check only the PICO 4's own code.
 - `initramfs/`: the PICO 4's overlay on overpressure's headset runtime
   ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md)) in stage 1, the
   maintenance environment in `recovery` and the base of test images: its values in `etc/overpressure/headset`

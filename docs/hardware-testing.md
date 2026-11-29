@@ -189,7 +189,7 @@ to use instead. Valve's kernel (the installed system and the maintenance stage 1
 as it is.
 
 [overpressure/windows_ncm.py](https://github.com/overpressure/overpressure/blob/main/overpressure/windows_ncm.py) does it; `--windows-ncm-python` (runner) or
-`PICO4_NCM_PYTHON` (cycle, dev loop) enables it. Install [UsbDk](https://github.com/daynix/UsbDk/releases)
+`PICO4_NCM_PYTHON` (cycle) enables it. Install [UsbDk](https://github.com/daynix/UsbDk/releases)
 (`winget install daynix.UsbDk`, as administrator; the helper loads `UsbDkHelper.dll` from
 `%ProgramFiles%\UsbDk Runtime Library`) and run overpressure on a Python with pyusb and libusb-package (the
 app's and `uv sync`'s have them). `overpressure doctor` checks both ("NCM Python and
@@ -393,10 +393,10 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 | `image` | builds `out/dev/dev-boot.img` (stage 1 on the stock kernel) and `dev-recovery.img` (the maintenance stage 1 on Valve's kernel) from `out/pico4-stage1-<PICO4_FIRMWARE>.img`: a runner image with the run identifier `dev-loop`, the dev key and long deadlines ([install.md](install.md#boot-images)) |
 | `boot-image` | builds `out/kernel/valve-boot.img`, the installed system's boot image, from Valve's kernel and the header of `dev-recovery.img` (`recovery_image.py --direct --boot`) |
 | `flash` | to fastboot (from PICO OS by ADB, from stage 1 or 2 by SSH; up to 180 s), the partition checks of `flash-run` (unlocked, one non-slotted partition of the backed-up size, an image that fits), the OEM authorization, the dev image into `recovery`, then starts it |
-| `connect` | forgets the old host key, runs the NCM initialization only for a stage 1 on the stock kernel with an NCM Python (up to 120 s) and logs in within 120 s; the endpoint must report `dev-loop` and the SoC ID of `PICO4_IDENTITY` (this clears the connection deadline); the partition stage 1 came from must hash (`pico4-install hash`) to `dev-boot.img` or `dev-recovery.img` |
+| `connect` | forgets the old host key and logs in within 120 s; the endpoint must report `dev-loop` and the SoC ID of `PICO4_IDENTITY` (this clears the connection deadline); the partition stage 1 came from must hash (`pico4-install hash`) to `dev-boot.img` or `dev-recovery.img` |
 | `check` | the runner's [stage-2 checks](#userspace-checks) on the installed system; results in `out/dev/check-<time>/`; exit 0 only if all pass |
 | `ssh COMMAND...` | the words as one remote command (up to 600 s), output as text; the remote exit status is not passed on |
-| `reboot` | reboots over SSH, or with `fastboot reboot` from fastboot (no write); waits for another boot ID and connects to what started (the maintenance stage 1 while `misc` holds its request, else the installed system); for a stage 1 on the stock kernel, the NCM initialization once after 60 s of silence |
+| `reboot` | reboots over SSH, or with `fastboot reboot` from fastboot (no write); waits for another boot ID and connects to what started (the maintenance stage 1 while `misc` holds its request, else the installed system) |
 | `restore` | leaves development mode: with the system installed as in [install.md](install.md#back-to-stock) (`--installed` when this PC did not record the install, `--only system|data|recovery` one part of it); otherwise the backup's stock boot image, checked as in `flash`, into `boot`, and up to 300 s for PICO OS. The ABL stays engineering |
 | `release-check [--attended]` | the automated part of [release-checklist.md](release-checklist.md); `--attended` adds what needs someone near |
 | `support-bundle [--output PATH]` | the [support bundle](#support-bundle) |

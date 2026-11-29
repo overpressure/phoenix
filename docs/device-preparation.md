@@ -1,6 +1,7 @@
 # Device preparation
 
-**TL;DR.** `overpressure device` ([tooling/device.py](../tooling/device.py)) makes an original PICO 4
+**TL;DR.** `overpressure device` ([tooling/device.py](../tooling/device.py), the PICO 4's words on overpressure's
+[device commands](https://github.com/overpressure/overpressure/blob/main/overpressure/devicecli.py)) makes an original PICO 4
 recoverable and unlocked, and returns it to stock: identity, a verified EDL backup, the engineering ABL, the
 unlock, and later the stock ABL, or, after an EDL accident, the whole backup. The installer (`overpressure install`,
 [install.md](install.md#the-installer)) runs these steps itself; `dev stage-abl` and `cycle` run `stage` and `restore-abl` unattended
