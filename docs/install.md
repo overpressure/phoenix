@@ -513,7 +513,9 @@ overpressure dev check              # the acceptance checks, on the installed sy
 overpressure dev installed          # after a later reboot: connect to it again
 ```
 
-`dev install` writes through [`pico4-install`](../initramfs/usr/bin/pico4-install) in the maintenance stage 1,
+`dev install` writes through [`pico4-install`](../initramfs/usr/bin/pico4-install) in the maintenance stage 1 (overpressure's
+[`overpressure-install`](https://github.com/overpressure/overpressure/blob/main/overpressure/runtime/usr/bin/overpressure-install)
+under the PICO 4's name, by its values in `etc/overpressure/headset`; the PC's side is overpressure's maintenance client),
 which writes only these:
 
 | Command | Writes | Checks |

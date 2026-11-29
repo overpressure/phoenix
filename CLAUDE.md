@@ -62,8 +62,8 @@ checks the links; a link may not leave this repository, so links to overpressure
 - `initramfs/`: the PICO 4's overlay on overpressure's headset runtime
   ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md)) in stage 1, the
   maintenance environment in `recovery` and the base of test images: its values in `etc/overpressure/headset`
-  (which the image takes too), `pico4-install` (the installer's only writer), `pico4-probe`, `pico4-info`, the status
-  page. The runtime's `overpressure-init` is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel
+  (which the image takes too), `pico4-install` (the installer's only writer: overpressure's `overpressure-install`
+  under the PICO 4's name, by the values there), `pico4-probe`, `pico4-info`, the status page. The runtime's `overpressure-init` is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel
   threads that accept signals.
 - `kernel/`: Valve's kernel: `release.json` (the pinned release of overpressure/linux: tag, commit,
   build image, file hashes), `build-tree.sh` (builds a checkout of it), `imx471_mode.py` (the RGB
