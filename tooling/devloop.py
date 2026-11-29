@@ -65,10 +65,11 @@ from overpressure.api.v1 import (
 )
 from overpressure.api.v1.fastboot import flash as flash_image
 from overpressure.api.v1.headset import manifest
+from overpressure.api.v1.process import run
 
 from . import FASTBOOT_MODE, GADGET, USB_MODES, device, localconfig, prefetch, stockfiles
 from . import hardware_test as hw
-from .cycle import Headset, run
+from .cycle import Headset
 
 if TYPE_CHECKING:
     from collections.abc import Callable
