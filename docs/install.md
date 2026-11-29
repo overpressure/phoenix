@@ -5,7 +5,7 @@
 | What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
 | Install, upgrade, back to stock | `overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
-| Code | [`tooling/install.py`](../tooling/install.py), [`tooling/devloop.py`](../tooling/devloop.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
+| Code | [`tooling/install.py`](../tooling/install.py), [`tooling/devloop.py`](../tooling/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 
 Installing replaces PICO OS's system and data. The way back writes them from the EDL backup; PICO OS then
 starts with fresh data, as after a factory reset, because the backup does not hold its userdata. The
@@ -339,13 +339,13 @@ Once the PICO 4 is chosen, the window asks what to do: *Install*, *Upgrade* or *
 ([below](#the-upgrade-and-the-way-back)); its start page also exports and imports the backup
 ([below](#the-backup-as-one-file)). On the command line these are `overpressure install`, `upgrade`
 and `restore` ([`tooling/install.py`](../tooling/install.py): `Plan.stages`, `upgrade_stages`,
-`restore_stages`; the engine: [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#the-installer); the owner's steps:
+`restore_stages`, `check_stages`, `rescue_stages`, on overpressure's [roles](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py); the engine: [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#the-installer); the owner's steps:
 [README](../README.md#install)).
 
 ### The look at the headset
 
-The app asks for the headset first and looks at it without changing it (`Headset.assess`, headset interface
-1.11; [`tooling/look.py`](../tooling/look.py)), within one and a half seconds. In this order: the USB bus for EDL
+The app asks for the headset first and looks at it without changing it (`Headset.assess`;
+[`tooling/look.py`](../tooling/look.py) on overpressure's [look](https://github.com/overpressure/overpressure/blob/main/overpressure/look.py)), within one and a half seconds. In this order: the USB bus for EDL
 mode (enumeration only, no loader session; without pyusb Windows' device list, ioreg or sysfs); fastboot when the bus holds the headset in fastboot mode
 (`oem device-info`: the engineering bootloader and its lock, or PICO's stock one); `adb devices` and, for a
 headset listed ready, its properties (build, `ro.oem.state`, `ro.boot.flash.locked`, model, memory) and battery;
@@ -416,9 +416,8 @@ keeping the data; it is offered only when `out/dev/installed.json` exists. *Chec
 runner's stage-2 checks on the installed system, one task each, so the window's list ticks them off one by one; it
 changes nothing, needs `out/dev/installed.json` too, and the install's and the upgrade's finished pages offer it
 (`overpressure install --workflow check` on the command line). A failed check ends it there; the system
-stays installed; a run starts afresh and leaves the install's record (`Workflow.changes`). *Restore to stock* brings
-back PICO OS and its
-bootloader; it needs a backup on this computer, made by the install or imported. A finished workflow forgets
+stays installed. Each run starts afresh and leaves the install's record (`Workflow.changes`). *Restore to stock*
+brings back PICO OS and its bootloader; it needs a backup on this computer, made by the install or imported. A finished workflow forgets
 the others' recorded progress (the install starts afresh after a restore).
 
 | Workflow | Stage | Tasks | Headset |
@@ -524,6 +523,8 @@ which writes only these:
 | `pico4-install build-file --size out/…` | nothing | the build's record or manifest, from the data partition mounted read-only |
 | `pico4-install write boot\|super --size --bytes --sha256 [--zstd] [--from-data PATH]` | the image to the start of the partition, through `dd` in 4 MiB blocks; `--zstd` decompresses the stream first; `--from-data` reads it from the data partition (mounted read-only), where the headset built it | the partition's size equals the backup's, the image fits, a readback against the image's SHA-256 |
 | `pico4-install hash NAME BYTES` | nothing | the SHA-256 of the partition's first BYTES (whether it holds its image already) |
+| `pico4-install stock --size --bytes --sha256` (stdin: the archive of [PICO OS's files](#pico-oss-files)) | `var/lib/pico4-stock` on the data partition, replacing the old copy only when complete | the backup's size, the `pico4-data` label, the archive's size and hash, every file against its `SHA256SUMS` |
+| `pico4-install stock-hash --size` | nothing | the SHA-256 of that copy's manifest (whether it holds this backup's files already) |
 | `pico4-install format-data --size` | ext4 `pico4-data` on `userdata` | the backup's size; the label afterwards |
 | `pico4-install keys --size --id` (stdin: `authorized_keys`) | `/root/.ssh/authorized_keys` and `/etc/overpressure/install-id` in the `/etc` overlay's upper layer on the data partition | the backup's size, the `pico4-data` label, at least one public key |
 | `pico4-install wipe userdata\|metadata --size` | zeros over the first 64 MiB | the backup's size; a readback |

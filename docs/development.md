@@ -23,15 +23,25 @@ git clone https://github.com/overpressure/phoenix devices/phoenix   # never repl
 headset.json      codename, name, version, the overpressure headset interface (api); commit and date in a release
 env.example       its keys in overpressure's .env (PICO4_), added to a new .env
 tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
-  __init__.py       HEADSET: its commands, the window's steps and the installer's workflows
-  install.py        the installer's three workflows: install, upgrade, restore to stock
+  __init__.py       HEADSET: its commands, the window's steps, the installer's workflows and questions, its backup
+  install.py        the installer's plans (install, upgrade, restore to stock, check, rescue) on overpressure's roles
+  look.py           the look at the headset on USB (PICO OS, its bootloader, EDL) on overpressure's look
   image.py          stage-1 boot image (build, inspect, match) on overpressure/stage1.py
   firmware.json     PICO's OTA builds (the stage-1 image's firmware, bootchain)
+  bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
   assets.py         every file the system takes from PICO OS, from the backup (overpressure/assets.py)
-  device.py         identity, EDL backups, engineering ABL, unlock and restore; unlockfiles.py: their downloads
-  hardware_test.py  the bounded acceptance runner (preflight, flash-run)
-  cycle.py          the unattended acceptance cycle that ends on stock boot and ABL
-  devloop.py        the development loop: maintenance stage 1, install, checks, restore, release check
+  stockfiles.py     PICO OS's files for the data partition, from the backup
+  device.py         the device commands' PICO 4 words on overpressure's: identity checks, engineering ABL,
+                    unlock token and unlock; unlockfiles.py: their downloads
+  hardware_test.py  the PICO 4's acceptance runner on overpressure's: its words, its checks of the installed system
+  cycle.py          the unattended acceptance cycle that ends on stock boot and ABL (its adb and EDL steps on
+                    overpressure's edl.py)
+  devloop.py        the development loop on overpressure's maintenance client: its profile and hooks, dev check,
+                    the release check, the support bundle
+  rescue.py         PICO OS back without a backup, from PICO's own downloads over EDL
+  kernel.py         the pinned release of overpressure/linux: fetch, build, check, contracts
+  prefetch.py       the pins of the downloads made on this computer before the install
+  doctor.py         the PICO 4's checks for overpressure doctor
   localconfig.py    the headset's settings from .env (PICO4_ keys)
   userspace.py, graphics.py   validators of the on-device checks
   ledmodel.py, aimgrip.py, leverarm.py, controllermodel.py   controller data from PICO OS's libraries
@@ -57,7 +67,11 @@ What every headset shares is overpressure's, and this repository reaches it only
 interface, `overpressure.api.v1` ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)): `.env` settings, the doctor, the stage-1
 builder, OTA handling, adb and fastboot, Qualcomm EDL, verified backups and their words in the window, the
 installer's stages and asks, processes and waits, SSH, recorded runs, the read-only storage policy, the
-formats (with the ext4 and FAT readers) and the Windows USB link. The window, the command line, the
+formats (with the ext4 and FAT readers) and the Windows USB link. So is the executor this repository describes
+its steps for: the plans' building blocks (`roles`), the maintenance system's client (`maintenance`, the
+Qualcomm one `QualcommMaintenance`), the adb and EDL steps (`edl`), the device and dev command lines
+(`devicecli`, `devcli`), the acceptance runner (`acceptance`), the look (`look`) and the on-headset writer
+(`overpressure-install`, which `pico4-install` names). The window, the command line, the
 disclaimer, the power check and the build container are overpressure's own: this repository declares, they
 run it. overpressure's `scripts/stock-lib.sh` serves the kernel build (a file out of the stock vendor image,
 through its ext4 reader).
@@ -240,7 +254,7 @@ builds fails nothing: whether the session runs on it is the headset's check befo
 
 | Level | Command | Takes |
 | --- | --- | --- |
-| Host tests: protocols, validators, the installer, runner, cycle and dev loop against fakes | `python -m unittest discover -t . -s devices/phoenix/tests` (`python -m unittest`: with the generic tests) | seconds |
+| Host tests: the PICO 4's protocols, validators, plans, hooks and words against fakes (overpressure's own tests cover the executor they run on) | `python -m unittest discover -t . -s devices/phoenix/tests` (`python -m unittest`: with the generic tests) | seconds |
 | Formatting, lint and types (CI runs them; `make lint` runs them here and in every headset in `devices/`) | `uv run ruff format --check devices/phoenix`, `uv run ruff check devices/phoenix`, `uv run ty check devices/phoenix` | seconds |
 | The host tests and every shell test above | `make test` (on Linux) | seconds |
 | The same on any host, in the build container, as root | `overpressure container run -- make test` (`make container-test`) | as `make test`, once the image is built |
@@ -257,7 +271,9 @@ pinned kernel release and its contracts: it also loads the headset as overpressu
 pinned actionlint. Its job `ci` is the one required check: it passes when every check passed, or was
 skipped because the same tree passed before against the same tree of overpressure's `main`.
 
-New behaviour gets host tests with fakes for hardware and golden data for protocols. The packages' tests (the
+New behaviour gets host tests with fakes for hardware and golden data for protocols, in the repository whose code it
+is: a test of overpressure's code (its roles, maintenance client, adb and EDL steps, command lines, runner, look)
+goes to overpressure's tests, on generic fakes; this repository's check the PICO 4's own. The packages' tests (the
 driver's C protocol tests, the controller tracker's C++ tests) run inside their builds in overpressure/packages.
 
 ## From a change to the headset
