@@ -370,6 +370,8 @@ Both read `.env` at the overpressure checkout's root (a new one starts with this
 
 ## Host tests
 
-`python -m unittest` runs [tests/test_device.py](../tests/test_device.py) and the cycle and dev-loop tests with
-simulated tools: protocol vectors, tool failures, ambiguous or unauthorized devices, backup tampering, previews,
-write and readback, data-loss gating and unlock persistence, and the whole backup through a fake edl-ng.
+`python -m unittest` runs [tests/test_device.py](../tests/test_device.py) with simulated tools: the identity's
+checks (verified builds and models, panels), the unlock, its token and its persistence, and the unlock files.
+overpressure's [tests/test_devicecli.py](https://github.com/overpressure/overpressure/blob/main/tests/test_devicecli.py) covers the device commands themselves: tool
+failures, ambiguous or unauthorized devices, backup tampering, previews, write and readback, and the whole backup
+through a fake edl-ng.

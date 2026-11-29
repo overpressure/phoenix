@@ -1,34 +1,30 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4's downloads: through overpressure's web."""
+"""The PICO 4's downloads: the kernel's files from its pinned release.
+
+overpressure tests the download itself, through its web and kept once per commit (its tests/test_kernelpin.py).
+"""
 
 from __future__ import annotations
 
+import io
 import tempfile
-import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from devices.phoenix.tooling import kernel
-from overpressure.api.v1 import kernelpin
 
 
 class KernelFileTests(unittest.TestCase):
-    def test_without_an_opener_overpressures_web_reads_it_once(self):
+    def test_the_kernels_files_are_its_pinned_releases(self):
         asked = []
 
-        def read(url: str, timeout: float) -> bytes:
-            asked.append((url, timeout))
-            return b"source"
+        def opener(url: str, timeout: float = 0) -> io.BytesIO:  # noqa: ARG001  # urlopen's signature
+            asked.append(url)
+            return io.BytesIO(b"source")
 
-        pin = kernel.release()
-        with (
-            tempfile.TemporaryDirectory() as tmp,
-            mock.patch.object(kernelpin, "web", types.SimpleNamespace(read=read)),
-        ):
-            self.assertEqual(kernel.kernel_file("drivers/x.c", pin, cache=Path(tmp)), "source")
-            self.assertEqual(kernel.kernel_file("drivers/x.c", pin, cache=Path(tmp)), "source")
-        self.assertEqual(asked, [(pin.source_url("drivers/x.c"), 60)])
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(kernel.kernel_file("drivers/x.c", cache=Path(tmp), opener=opener), "source")
+        self.assertEqual(asked, [kernel.release().source_url("drivers/x.c")])
 
 
 if __name__ == "__main__":

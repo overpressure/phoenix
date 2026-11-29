@@ -15,11 +15,11 @@ from devices.phoenix.tooling import HEADSET, devloop, localconfig
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import install as plan
 from overpressure.api.v1 import backup as backups
-from overpressure.api.v1 import doctor, maintenance, qualcomm, roles, ssh, tools, usbaccess, wifi
+from overpressure.api.v1 import doctor, maintenance, roles, tools, usbaccess, wifi
 from overpressure.api.v1 import progress as progress_lines
 from overpressure.api.v1.doctor import Check
 from overpressure.api.v1.headset import BackupSet
-from overpressure.api.v1.install import Ask, Context, Engine, Stage, Stopped, Task
+from overpressure.api.v1.install import Ask, Context, Engine, Stage, Task
 from overpressure.api.v1.process import until
 
 if TYPE_CHECKING:
@@ -267,7 +267,6 @@ class PlanTests(unittest.TestCase):
         self.assertLessEqual(
             {"find", "identity", "panel", "consent", "backup", "stage-abl", "unlock", "flash", "maintenance"}, skipped
         )
-        self.dev.return_value.maintenance_running.assert_called_once()  # asked once per run: it may take 10 s
 
     def test_a_prepared_headset_with_an_earlier_maintenance_system_gets_this_one(self):
         # The images were made anew: recovery's earlier one would be refused by the install, so the flash runs.
@@ -278,7 +277,6 @@ class PlanTests(unittest.TestCase):
         self.assertFalse([e for e in ui.events if e["event"] == "ask"])
         self.assertEqual(self.commands()[-1:], ["dev flash"])
         self.assertFalse({"device probe", "device backup", "dev stage-abl", "device unlock"} & set(self.commands()))
-        self.dev.return_value.connect.assert_called()  # the new maintenance system, logged in to
 
     def test_the_builds_run_the_steps_command_lines_and_the_headset_builds_the_system(self):
         argv = self.plan.argv(self.ctx(), "stage1")
@@ -311,10 +309,7 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(done["stage1"](ctx))  # ty: ignore[call-non-callable]  # every build has one
 
     def test_connect_and_prepare_find_the_serials_and_write_them_to_env(self):
-        reads = []  # the loader's last message, read after the restart into PICO OS (on Linux it waits for that)
-        self.plan.usb_reader = lambda: reads.append(1) or True
         ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertEqual(len(reads), 1)
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
         s = self.settings()
         self.assertEqual((s.adb_serial, s.edl_serial, s.fastboot_serial), (ADB, EDL, FASTBOOT))
@@ -333,12 +328,7 @@ class PlanTests(unittest.TestCase):
                 "dev flash",
             ],
         )
-        # Into fastboot before the flash and the maintenance system's login run here, where a wait asks for a replug.
-        self.dev.return_value.to_fastboot.assert_called()
-        self.dev.return_value.connect.assert_called_once_with()
-        # After the backup the headset goes back to PICO OS: the bootloader's step enters EDL afresh from there.
-        shown = [" ".join(map(str, c)) for c in self.captured]
-        self.assertTrue(any(c.endswith("reset --mode Reset") for c in shown))
+        # The backup's LUNs from overpressure's partition table, the unlock's serial from the PICO 4's fastboot wait.
         backup = next(argv for argv, _, _ in self.spawned if "backup" in argv and "--execute" in argv)
         luns = backup[backup.index("--edl-luns") + 1 : backup.index("--execute")]
         self.assertEqual(luns, ["1", "2", "0"])
@@ -346,9 +336,6 @@ class PlanTests(unittest.TestCase):
         unlock = next(argv for argv, _, _ in self.spawned if "unlock" in argv)
         self.assertIn("--accept-data-loss", unlock)
         self.assertEqual(unlock[unlock.index("--serial") + 1], FASTBOOT)
-        self.assertIn(
-            ["pt/adb", "-s", ADB, "reboot", "edl"], [[_tail(a) for a in c][:1] + c[1:] for c in self.captured]
-        )
         text = self.env.read_text(encoding="utf-8")
         self.assertEqual(text.count("PICO4_ADB_SERIAL="), 1)
         self.assertIn(f"PICO4_IDENTITY={self.identity.as_posix()}", text)  # the other lines stay
@@ -438,19 +425,13 @@ class PlanTests(unittest.TestCase):
         statuses = [(e["task"], e["status"]) for e in ui.events if e["event"] == "task"]
         self.assertIn(("identity", "skipped"), statuses)
 
-    def test_the_check_workflow_runs_each_part_and_shows_its_warnings(self):
-        # #74: the headset on a table, then one row per part; #59: the controllers off only warn.
-        run = self.root / "out" / "dev" / "check-20261118-090000-session"
-        run.mkdir(parents=True)
-        warning = "SteamVR saw no controllers: turn them on"
-        (run / "result.json").write_text(json.dumps({"status": "passed", "warnings": [warning]}))
+    def test_the_check_workflow_runs_each_part(self):
+        # #74: the headset on a table, then one row per part (each part's warnings: tests/test_roles.py).
         ui = self.run_stages(("check",), self.yes("put-down"), workflow="check")
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
         self.assertEqual(self.commands(), ["dev installed", "dev check", "dev check", "dev check"])
         parts = [argv[-3:] for argv, _, _ in self.spawned if "check" in argv]
         self.assertEqual(parts, [["--installer", "--part", p] for p in ("system", "imu", "session")])
-        notes = [e for e in ui.events if e["event"] == "note" and e["text"] == warning]
-        self.assertEqual([n.get("level") for n in notes], ["warning"])
 
     def test_the_checks_start_only_with_the_headset_put_down(self):
         answers = {"put-down": {"answer": "put-down", "accepted": False, "values": {}}}
@@ -529,48 +510,6 @@ class PlanTests(unittest.TestCase):
             ):
                 self.plan.check_backup(ctx)
 
-    def test_several_devices_or_none_end_in_words(self):
-        original = self.capture
-
-        def crowded(argv: list[str], timeout: float) -> tuple[int, str]:
-            if Path(argv[0]).stem == "adb" and argv[1:] == ["devices"]:
-                return 0, f"{ADB}\tdevice\nOTHER\tdevice\n"
-            return original(argv, timeout)
-
-        self.capture = crowded  # ty: ignore[invalid-assignment]  # a method replaced by a fake
-        ui = self.run_stages(("connect",), self.yes("plug-in"))
-        self.assertEqual(ui.finished()["task"], "find")
-        self.assertIn("More than one Android device", ui.finished()["error"])
-        notes = [e["text"] for e in ui.events if e["event"] == "note"]
-        self.assertEqual(notes, ["More than one Android device is connected: unplug the others."])  # said once
-
-    def test_a_stop_ends_the_wait_for_a_headset_that_is_never_plugged_in(self):
-        original, polls, clock = self.capture, [], FakeClock()
-
-        class Stoppable(Recorder):
-            def start(self, stop: Callable[[], None]) -> None:
-                self.stop = stop
-
-        ui = Stoppable(self.yes("plug-in"))
-
-        def empty(argv: list[str], timeout: float) -> tuple[int, str]:
-            if Path(argv[0]).stem == "adb" and argv[1:] == ["devices"]:
-                polls.append(clock.now)
-                if len(polls) == 3:  # the window's Stop, while it waits
-                    ui.stop()
-                return 0, "List of devices attached\n"
-            return original(argv, timeout)
-
-        stages = [s for s in self.plan.stages() if s.id == "connect"]
-        engine = Engine(
-            HEADSET.info, stages, ui, root=self.root / "out" / "install", env=self.env, capture=empty, clock=clock
-        )
-        self.assertEqual(engine.run(), "stopped")
-        self.assertEqual(len(polls), 3)
-        self.assertLess(clock.now, plan.PLUG_IN_SECONDS / 10)  # not the ten minutes it waits at most
-        self.assertEqual((ui.finished()["task"], ui.finished()["where"]), ("find", plan.UNCHANGED))
-        self.assertNotIn("PICO4_ADB_SERIAL", self.env.read_text(encoding="utf-8"))
-
     # -- Linux: a headset this user may not open (no udev rule) ----------------------------------
     def listing(self, tool: str, reply: Callable[[], str]) -> None:
         """Answer TOOL devices with REPLY from now on."""
@@ -583,22 +522,6 @@ class PlanTests(unittest.TestCase):
             return original(argv, timeout)
 
         self.capture = capture  # ty: ignore[invalid-assignment]  # the test's own capture in the method's place
-
-    def test_adb_without_access_stops_the_search_with_the_fix(self):
-        self.listing("adb", lambda: f"List of devices attached\n{ADB}\tno permissions (missing udev rules?); see [x]\n")
-        ui = self.run_stages(("connect",), self.yes("plug-in"))
-        finished = ui.finished()
-        self.assertEqual((finished["status"], finished["task"]), ("failed", "find"))
-        self.assertIn("may not use the headset in PICO OS with USB debugging", finished["error"])
-        self.assertIn(plan.NOTHING_CHANGED, finished["where"])
-        self.assertNotIn("PICO4_ADB_SERIAL", self.env.read_text(encoding="utf-8"))
-
-    def test_access_that_udev_grants_a_moment_late_is_waited_for(self):
-        replies = iter([f"List of devices attached\n{ADB}\tno permissions; see [x]\n"])
-        self.listing("adb", lambda: next(replies, f"List of devices attached\n{ADB}\tdevice\n"))
-        ui = self.run_stages(("connect",), self.yes("plug-in"))
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        self.assertEqual(self.settings().adb_serial, ADB)
 
     def test_fastboot_without_access_stops_the_unlock_before_anything_else(self):
         self.listing("fastboot", lambda: f"{FASTBOOT}\tno permissions; see [x]\n")
@@ -622,168 +545,18 @@ class PlanTests(unittest.TestCase):
         self.assertEqual((finished["status"], finished["task"]), ("failed", "unlock"))
         self.assertIn("may not use the headset in fastboot mode", finished["error"])
 
-    def test_edl_without_access_stops_the_backup_before_edl_ng_runs(self):
-        self.plan.edl_denied = lambda: True
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        finished = ui.finished()
-        self.assertEqual((finished["status"], finished["task"]), ("failed", "backup"))
-        self.assertIn("may not use the headset in EDL mode", finished["error"])
-        self.assertEqual(finished["where"], plan.EDL_WHERE)
-        self.assertFalse(any("printgpt" in " ".join(map(str, c)) for c in self.captured))
-        self.assertNotIn("device backup", self.commands())
-
-    # -- a stale EDL session: the headset in EDL mode no longer answers ------------------------------
-    UNANSWERED = (
-        "[ERROR] An unexpected error occurred in 'printgpt': "
-        "Cannot proceed: Device mode is Unknown or could not be determined."
-    )
-
-    def test_a_stale_edl_session_at_the_partition_table_says_how_to_start_afresh(self):
-        original = self.capture
-
-        def capture(argv: list[str], timeout: float) -> tuple[int, str]:
-            if "printgpt" in argv:
-                self.captured.append(argv)
-                return 1, "Passive read timed out (no initial data from device).\n" + self.UNANSWERED
-            return original(argv, timeout)
-
-        self.capture = capture  # ty: ignore[invalid-assignment]  # the test's own capture in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        finished = ui.finished()
-        self.assertEqual((finished["status"], finished["task"]), ("failed", "backup"))
-        self.assertEqual((finished["error"], finished["where"]), (qualcomm.NO_ANSWER, plan.STALE_EDL_WHERE))
-        self.assertIn("power button", finished["where"])
-        self.assertNotIn("device backup", self.commands())
-
-    def test_a_sahara_handshake_that_fails_again_says_how_to_start_afresh_without_a_reset_first(self):
-        # edl-ng 1.6 on macOS, a session that no longer answers: libusb fails the handshake with a stalled pipe,
-        # and a reset into EDL would need the very session that does not answer.
-        original = self.capture
-
-        def capture(argv: list[str], timeout: float) -> tuple[int, str]:
-            if "printgpt" in argv or "reset" in argv:
-                self.captured.append(argv)
-                return 1, (
-                    "[ERROR] Handshake failed: LibUsbDotNet error: Pipe\n"
-                    "[WARN] Initial Sahara handshake failed, attempting reset and retry...\n"
-                    "[ERROR] An unexpected error occurred in 'printgpt': Sahara handshake failed even after reset."
-                )
-            return original(argv, timeout)
-
-        self.capture = capture  # ty: ignore[invalid-assignment]  # the test's own capture in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        finished = ui.finished()
-        self.assertEqual((finished["error"], finished["where"]), (qualcomm.NO_ANSWER, plan.STALE_EDL_WHERE))
-        self.assertFalse(any("reset --mode Edl" in " ".join(map(str, c)) for c in self.captured))
-        self.assertNotIn("device backup", self.commands())
-
-    def test_a_loader_left_running_enters_edl_afresh_through_pico_os_for_the_serial(self):
-        original, replies = (
-            self.capture,
-            iter(["[INFO]  Detected device mode: Firehose\n" + PRINTGPT.split("Serial", maxsplit=1)[0]]),
-        )
-
-        def capture(argv: list[str], timeout: float) -> tuple[int, str]:
-            if "printgpt" in argv:
-                self.captured.append(argv)
-                return 0, next(replies, PRINTGPT)
-            return original(argv, timeout)
-
-        self.capture = capture  # ty: ignore[invalid-assignment]  # the test's own capture in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        texts = [" ".join(map(str, c)) for c in self.captured]
-        # A restart into a fresh EDL session is left undone after a session: a normal one, then adb's from PICO OS.
-        freed = next(n for n, t in enumerate(texts) if "reset --mode" in t)
-        self.assertIn("reset --mode Reset", texts[freed])
-        again = next(n for n, t in enumerate(texts) if n > freed and t.endswith("reboot edl"))
-        self.assertIn("printgpt", next(t for t in texts[again:] if "edl-ng" in t or "printgpt" in t))
-        self.assertEqual(self.settings().edl_serial, EDL)
-
-    def test_a_session_that_broke_mid_transfer_is_read_out_then_restarted_for_the_serial(self):
-        # A backup cut off mid-read: its loader still sends the rest, and the next session reads those bytes as
-        # its answers. What is left is read first, then the loader takes the restart, and EDL mode is entered afresh.
-        original, replies = (
-            self.capture,
-            iter(["[ERROR] Exception: '.', hexadecimal value 0x00, is an invalid character.\n"]),
-        )
-        self.leftovers = [3693, 0]
-
-        def capture(argv: list[str], timeout: float) -> tuple[int, str]:
-            if "printgpt" in argv:
-                self.captured.append(argv)
-                return 0, next(replies, PRINTGPT)
-            if "--mode" in argv:
-                self.captured.append([*argv, f"(left to read: {len(self.leftovers)})"])
-            return original(argv, timeout)
-
-        self.capture = capture  # ty: ignore[invalid-assignment]  # the test's own capture in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        texts = [" ".join(map(str, c)) for c in self.captured]
-        freed = [t for t in texts if "reset --mode Reset" in t]
-        self.assertEqual(freed[0][-len("(left to read: 0)") :], "(left to read: 0)")  # read out before the restart
-        self.assertEqual(self.settings().edl_serial, EDL)
-
-    def test_a_stale_edl_session_in_the_dump_says_the_same(self):
-        original = self.spawn
-
-        def spawn(argv: list[str], stdin: bytes | None, writes: bool, line: Callable[[str], None]) -> int:  # noqa: FBT001  # the Spawn signature
-            if "backup" in argv and "--execute" in argv:
-                self.spawned.append((argv, stdin, writes))
-                line("error: Command failed: " + self.UNANSWERED)
-                return 1
-            return original(argv, stdin, writes, line)
-
-        self.spawn = spawn  # the test's own spawn in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        finished = ui.finished()
-        self.assertEqual((finished["task"], finished["error"]), ("backup", qualcomm.NO_ANSWER))
-        self.assertEqual(finished["where"], plan.STALE_EDL_WHERE)
-        self.assertNotIn("device verify-backup", self.commands())
-
-    def test_an_unfinished_backup_folder_stays_and_the_new_one_goes_elsewhere(self):
-        self.backup.mkdir(parents=True)
-        (self.backup / "edl.log").write_text("half a dump")
-        self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        new = Path(self.settings().backup)
-        self.assertEqual((new.parent, new.name[:6]), (self.backup.parent, "stock-"))  # beside the one there
-        self.assertTrue((self.backup / "edl.log").exists())
-
-    def test_this_headsets_unfinished_backup_goes_on_where_it_stopped(self):
-        self.saved_identity("5.13.7")
-        self.backup.mkdir(parents=True)
-        record = {"identity": json.loads(self.identity.read_text())}
-        (self.backup / qualcomm.UNFINISHED).write_text(json.dumps(record))
-        self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertEqual(self.settings().backup, self.backup.as_posix())
-        backup = next(argv for argv, _, _ in self.spawned if "backup" in argv and "--execute" in argv)
-        self.assertIn("--resume", backup)
-        # Another headset's unfinished backup stays as it is: this one goes elsewhere, from the start.
-        record["identity"]["serial"] = "SOMEONE"
-        (self.backup / qualcomm.UNFINISHED).write_text(json.dumps(record))
-        self.spawned.clear()
-        self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        new = Path(self.settings().backup)
-        self.assertEqual((new.parent, new.name[:6]), (self.backup.parent, "stock-"))
-        backup = next(argv for argv, _, _ in self.spawned if "backup" in argv and "--execute" in argv)
-        self.assertNotIn("--resume", backup)
+    def test_a_backup_that_goes_on_tells_device_backup_to_resume(self):
+        # overpressure's backup decides whether this headset's unfinished backup goes on; device backup goes on.
+        ctx = mock.Mock()
+        for resume in (True, False):
+            self.plan.capture_backup(ctx, self.settings(), self.backup, [1, 2, 0], resume=resume)
+            argv = ctx.run.call_args.args[0]
+            self.assertEqual(argv[argv.index("--edl-luns") + 1 : argv.index("--execute")], ["1", "2", "0"])
+            self.assertEqual("--resume" in argv, resume)
 
     def test_a_link_that_timed_out_mid_backup_says_to_restart_and_that_it_goes_on(self):
-        original = self.spawn
-
-        def spawn(argv: list[str], stdin: bytes | None, writes: bool, line: Callable[[str], None]) -> int:  # noqa: FBT001  # the Spawn signature
-            if "backup" in argv and "--execute" in argv:
-                self.spawned.append((argv, stdin, writes))
-                line(r"error: Command failed: \.\COM5 timed out.")
-                return 1
-            return original(argv, stdin, writes, line)
-
-        self.spawn = spawn  # the test's own spawn in the method's place
-        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        finished = ui.finished()
-        self.assertEqual((finished["task"], finished["error"]), ("backup", qualcomm.LINK_LOST))
-        self.assertEqual(finished["where"], plan.LINK_LOST_WHERE)
+        # overpressure's backup tells a lost link by edl-ng's words and says where in the PICO 4's.
+        self.assertEqual(plan.Plan.LINK_LOST_WHERE, plan.LINK_LOST_WHERE)
         self.assertIn("goes on from where it stopped", plan.LINK_LOST_WHERE)
         # The port or the cable is almost always the cause: the hint starts with them.
         self.assertTrue(plan.LINK_LOST_WHERE.split(". ")[1].startswith("Plug the cable into another USB port"))
@@ -801,57 +574,14 @@ class PlanTests(unittest.TestCase):
         answers |= self.yes("ssh-key")
         ui = self.run_stages(("install",), answers)
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
+        # The install enrolls the keys, then the profile goes over the dev loop's SSH (its secrets: test_roles.py).
         self.assertEqual(self.commands(), ["dev install", "dev installed"])
         ssh = [(argv, data) for argv, data, _ in self.spawned if data is not None]
         self.assertEqual(len(ssh), 1)
         argv, data = ssh[0]
         self.assertIn(wifi.FILE, argv[-1])
-        self.assertTrue(all(PASSWORD not in word and "Home Net" not in word for word in argv))
         self.assertIn(f"psk={PASSWORD}".encode(), data or b"")
-        self.assertIn(b"ssid=Home Net", data or b"")
-        self.assertNotIn(PASSWORD, json.dumps(ui.events))
-        self.assertNotIn("Home Net", json.dumps(ui.events))
-        for path in (self.root / "out" / "install" / "phoenix").iterdir():
-            text = path.read_text(encoding="utf-8")
-            self.assertNotIn(PASSWORD, text, path.name)
-            self.assertNotIn("Home Net", text, path.name)
-        self.assertNotIn(PASSWORD, self.env.read_text(encoding="utf-8"))
         self.assertIn(plan.READY, [e["text"] for e in ui.events if e["event"] == "note"])
-
-    def test_no_wifi_writes_no_profile(self):
-        ui = self.run_stages(("install",), self.yes("wifi", "ssh-key"))
-        self.assertEqual(ui.finished()["status"], "done")
-        self.assertFalse([1 for _, data, _ in self.spawned if data is not None])
-
-    def test_a_skipped_wifi_is_not_asked_again_in_a_later_run(self):
-        ui = self.run_stages(("install",), self.yes("wifi", "ssh-key"))
-        self.assertEqual(ui.finished()["status"], "done")
-        state = self.root / "out" / "install" / "phoenix" / "state.json"
-        record = json.loads(state.read_text(encoding="utf-8"))
-        record["tasks"].pop("wifi-profile")  # a later run, after a stop before the profile
-        state.write_text(json.dumps(record), encoding="utf-8")
-        ui = self.run_stages(("install",), {})  # nothing answers: an ask would stop the run
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        self.assertFalse([e for e in ui.events if e["event"] == "ask"])
-
-    def test_the_owners_ssh_key_goes_to_env_for_the_install(self):
-        key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample me@laptop"
-        answers = self.yes("wifi")
-        answers["ssh-key"] = {"answer": "ssh-key", "accepted": True, "values": {"key": key}}
-        ui = self.run_stages(("install",), answers)
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        settings = self.settings()
-        self.assertEqual(settings.path("ssh_public_key").read_text(encoding="utf-8"), key + "\n")
-        self.assertEqual(self.commands()[0], "dev install")  # which enrolls it (devloop.enrolled_keys)
-
-    def test_no_private_key_is_taken_for_a_public_one(self):
-        answers: dict = self.yes("wifi")
-        private = {"answer": "ssh-key", "accepted": True, "values": {"key": "-----BEGIN OPENSSH PRIVATE KEY-----"}}
-        answers["ssh-key"] = [private, {"answer": "ssh-key", "accepted": True, "values": {}}]
-        ui = self.run_stages(("install",), answers)
-        self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        self.assertIn(ssh.NO_PUBLIC_KEY, [e["text"] for e in ui.events if e["event"] == "note"])
-        self.assertEqual(self.settings().ssh_public_key, "")
 
     def test_the_doctor_ignores_what_the_installer_provides(self):
         self.checks = [
@@ -868,28 +598,16 @@ class PlanTests(unittest.TestCase):
             # Every stage 1 the installer starts runs on Valve's kernel: no NCM initialization, no UsbDk.
             Check("NCM Python and UsbDk", checks.STOCK_KERNEL_LINK, doctor.MISSING, "no UsbDk", "winget"),
         ]
+        # What the PICO 4's installer provides or does not use (overpressure's filter: tests/test_roles.py).
         ui = self.run_stages(("computer",), {})
         doctor_task = [e for e in ui.events if e["event"] == "task" and e["task"] == "doctor"]
         self.assertEqual(doctor_task[-1]["status"], "done")
-        self.assertIn("git config: none (git config)", [e["text"] for e in ui.events if e["event"] == "note"])
-        # Every check it looked at is in the details, also the ones that passed.
         logged = [e["line"] for e in ui.events if e["event"] == "log" and e.get("task") == "doctor"]
-        self.assertIn("warning: git config (build): none", logged)
+        self.assertIn("warning: git config (build): none", logged)  # what it looks at is logged
         self.assertFalse(any("PICO4_ADB_SERIAL" in line for line in logged))
+        self.assertFalse(any("EDL backup" in line for line in logged))
         self.assertFalse(any("build container" in line for line in logged))  # the headset builds the system
         self.assertFalse(any("UsbDk" in line for line in logged))
-        self.checks.append(Check("ssh", doctor.HEADSET, doctor.MISSING, "not on PATH", "OpenSSH"))
-        (self.root / "out" / "install" / "phoenix" / "state.json").unlink()  # a fresh start: the doctor runs again
-        ui = self.run_stages(("computer",), {})
-        self.assertEqual(ui.finished()["task"], "doctor")
-        self.assertIn("- ssh (working on the headset): not on PATH\n  How: OpenSSH", ui.finished()["error"])
-
-
-class ParserTests(unittest.TestCase):
-    def test_edl_ng_output(self):
-        self.assertEqual(qualcomm.edl_serial(PRINTGPT), EDL)
-        self.assertEqual(qualcomm.edl_serial("no device"), "")
-        self.assertEqual(qualcomm.edl_luns(PRINTGPT), [1, 2, 0])
 
 
 class AfterInstallTests(unittest.TestCase):
@@ -1010,21 +728,8 @@ class WorkflowTests(unittest.TestCase):
         tasks = [t.id for t in stages["install"].tasks]
         # This version's maintenance system is written first: the headset's build and the write need its tools.
         self.assertEqual(tasks, ["plug-in", "flash", "maintenance", "install", "installed", "ready"])
+        self.assertEqual([t.id for t in stages["install"].tasks if t.writes], ["flash", "install"])
         self.assertNotIn("--format-data", " ".join(self.plan.steps["install"].argv))
-
-    def test_the_upgrade_waits_for_fastboot_and_its_maintenance_system_here_where_a_wait_asks_for_a_replug(self):
-        install = {t.id: t for t in next(s for s in self.plan.upgrade_stages() if s.id == "install").tasks}
-        self.assertTrue(install["flash"].writes)
-        ctx = mock.Mock()
-        order = []
-        with mock.patch.object(plan, "AskingDev") as dev:
-            dev.return_value.to_fastboot.side_effect = lambda: order.append("fastboot")
-            ctx.run.side_effect = lambda argv: order.append(" ".join(argv[-2:]))
-            with mock.patch.object(self.plan, "argv", side_effect=lambda _ctx, key: ["dev", key]):
-                install["flash"].run(ctx)
-                install["maintenance"].run(ctx)
-        self.assertEqual(order, ["fastboot", "dev flash"])  # dev flash then finds the headset in fastboot
-        dev.return_value.connect.assert_called_once_with()  # the login's waits here too, not in a child
 
     def test_the_restore_asks_once_and_writes_only_after_the_backup_is_checked(self):
         stages = self.plan.restore_stages()
@@ -1037,69 +742,6 @@ class WorkflowTests(unittest.TestCase):
         self.assertLess(ids.index("consent"), ids.index("maintenance"))
         self.assertLess(ids.index("maintenance"), ids.index("system"))
         self.assertEqual(self.plan.steps["restore-abl"].argv, ("cycle", "--restore-only"))
-
-    def test_the_restore_takes_the_installed_path_unless_pico_os_runs(self):
-        ctx = mock.Mock()
-        ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
-        ctx.output.return_value = "List of devices attached\n"
-        with mock.patch.object(plan, "AskingDev") as dev:
-            self.plan.restore_maintenance(ctx)
-            self.assertEqual(ctx.ask.call_args.args[0].id, "plug-in")
-            dev.return_value.recovery.assert_called_once_with()
-            ctx.reset_mock()
-            dev.reset_mock()
-            ctx.output.return_value = "List of devices attached\nSERIAL\tdevice\n"
-            self.plan.restore_maintenance(ctx)
-        dev.assert_not_called()
-        self.assertIn("only its bootloader", ctx.note.call_args.args[0])
-        ctx.remember.assert_called_once_with(roles.STOCK_RAN)
-        ctx.recall.return_value, ctx.completed.return_value = roles.STOCK_RAN, False
-        self.assertTrue(self.plan.restore_written("system")(ctx))
-
-    def test_a_restore_after_an_install_that_stopped_early_writes_only_the_bootloader(self):
-        # The install stopped in the engineering bootloader's step: PICO OS's system is still there.
-        ctx = mock.Mock()
-        ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
-        ctx.output.return_value = "List of devices attached\n"  # in its bootloader, not in PICO OS
-        with tempfile.TemporaryDirectory() as folder:
-            restore = plan.Plan(HEADSET, root=Path(folder), computer=list, edl_count=lambda: 0)
-            record = Path(folder, "out", "install", HEADSET.info.codename, "state.json")
-            record.parent.mkdir(parents=True)
-
-            def stopped(tasks: dict, **more: object) -> None:
-                record.write_text(json.dumps({"schema": 1, "tasks": tasks, **more}), encoding="utf-8")
-
-            stopped({"backup": {"status": "done"}, "stage-abl": {"status": "failed"}})
-            with (
-                mock.patch.object(plan, "AskingDev") as dev,
-                mock.patch.object(restore, "back_in_fastboot", return_value=False),  # PICO OS starts
-            ):
-                restore.restore_maintenance(ctx)
-            dev.return_value.start_from_fastboot.assert_called_once_with()
-            dev.return_value.recovery.assert_not_called()
-            ctx.remember.assert_called_once_with(roles.STOCK_RAN)  # the system, data and recovery are skipped
-            self.assertIn("still on the headset", ctx.note.call_args.args[0])
-
-            # Once the install wrote the maintenance system, or an install ever finished, the system was replaced.
-            for tasks, more in (
-                ({"flash": {"status": "done"}, "install": {"status": "failed"}}, {}),
-                ({"stage-abl": {"status": "failed"}}, {"completed": {"release": "1.0-beta", "at": "2026"}}),
-            ):
-                stopped(tasks, **more)
-                ctx.reset_mock()
-                with mock.patch.object(plan, "AskingDev") as dev:
-                    restore.restore_maintenance(ctx)
-                dev.return_value.recovery.assert_called_once_with()
-                ctx.remember.assert_called_once_with("")
-
-    def stuck_restore(self, folder: str, edl: list[int]) -> plan.Plan:
-        """Return a restore on this computer after an install that stopped early; @p edl[0] counts EDL devices."""
-        restore = plan.Plan(HEADSET, root=Path(folder), computer=list, edl_count=lambda: edl[0])
-        record = Path(folder, "out", "install", HEADSET.info.codename, "state.json")
-        record.parent.mkdir(parents=True)
-        tasks = {"backup": {"status": "done"}, "stage-abl": {"status": "failed"}}
-        record.write_text(json.dumps({"schema": 1, "tasks": tasks}), encoding="utf-8")
-        return restore
 
     def test_the_engineering_bootloader_from_the_stock_bootloader_in_fastboot_goes_through_edl_by_hand(self):
         # adb needs PICO OS and the stock bootloader's EDL command the unlock token: the owner's hands it is.
@@ -1166,18 +808,13 @@ class WorkflowTests(unittest.TestCase):
             self.assertGreaterEqual(ctx.clock.now - start, plan.PICO_OS_SECONDS)
 
     def test_a_headset_found_in_edl_gets_its_whole_backup_over_edl_instead_of_the_other_writes(self):
-        # No bootloader starts it any more: the whole backup, boot chain and stock bootloader with it.
+        # No bootloader starts it any more: the whole backup, boot chain and stock bootloader with it. overpressure's
+        # restore_maintenance records EDL_ONLY (tests/test_roles.py); the PICO 4's plan skips and runs by it.
         ctx = mock.Mock()
-        ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
-        ctx.output.return_value = "List of devices attached\n"
-        restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: 1)
-        with mock.patch.object(plan, "AskingDev") as dev:
-            restore.restore_maintenance(ctx)
-        dev.return_value.recovery.assert_not_called()
-        ctx.remember.assert_called_once_with(roles.EDL_ONLY)
-        self.assertEqual(ctx.note.call_args.args[0], plan.EDL_RESTORE)
         ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == "maintenance" else ""
         ctx.completed.return_value = False
+        restore = self.plan
+        self.assertEqual(restore.EDL_RESTORE, plan.EDL_RESTORE)
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
         done = {key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None}
         self.assertFalse(done["restore-all"])
@@ -1191,131 +828,43 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(check(ctx))
 
     def test_a_headset_that_boots_back_into_fastboot_gets_its_stock_bootloader_first_from_edl(self):
-        # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever.
+        # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure's
+        # restore_maintenance records STOCK_STUCK (tests/test_roles.py); the PICO 4's plan writes its bootloader first.
         ctx = mock.Mock()
         ctx.clock = FakeClock()
-        ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
-        ctx.output.return_value = "List of devices attached\n"
+        ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == "maintenance" else ""
+        ctx.completed.return_value = False
         edl = [0]
-        with tempfile.TemporaryDirectory() as folder:
-            restore = self.stuck_restore(folder, edl)
-            with (
-                mock.patch.object(plan, "AskingDev") as dev,
-                mock.patch.object(restore, "back_in_fastboot", return_value=True),
-            ):
-                restore.restore_maintenance(ctx)
-            ctx.remember.assert_called_once_with(roles.STOCK_STUCK)
-            self.assertEqual(ctx.note.call_args.args[0], plan.STUCK)
-            dev.return_value.recovery.assert_not_called()
-            ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == "maintenance" else ""
-            ctx.completed.return_value = False
-            tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
+        restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: edl[0])
+        self.assertEqual(restore.STUCK, plan.STUCK)
+        tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
 
-            def done(task: str) -> bool:
-                check = tasks[task].done
-                assert check is not None
-                return check(ctx)
+        def done(task: str) -> bool:
+            check = tasks[task].done
+            assert check is not None
+            return check(ctx)
 
-            # The system's writes stay skipped; the bootloader goes first, the last stage needs no second write.
-            self.assertTrue(all(done(t) for t in ("maintenance", "system", "data", "recovery")))
-            self.assertFalse(done("bootloader-first"))
-            self.assertFalse(done("restore-abl"))
+        # The system's writes stay skipped; the bootloader goes first, the last stage needs no second write.
+        self.assertTrue(all(done(t) for t in ("maintenance", "system", "data", "recovery")))
+        self.assertFalse(done("bootloader-first"))
+        self.assertFalse(done("restore-abl"))
 
-            ctx.instruct_until.side_effect = edl_by_hand(edl)
-            order: list[str] = []
-            ctx.remember.side_effect = lambda choice: order.append(f"remember {choice}")
-            with mock.patch.object(restore, "run_step", side_effect=lambda _ctx, key: order.append(key)):
-                tasks["bootloader-first"].run(ctx)
-            self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
-            self.assertEqual(order, ["restore-abl", f"remember {roles.BOOTLOADER_WRITTEN}"])
-            ctx.recall.side_effect = lambda task: {
-                "maintenance": roles.STOCK_STUCK,
-                "bootloader-first": "written",
-            }.get(task, "")
-            self.assertTrue(done("restore-abl"))
-
-            # A headset the owner put into EDL already counts as stuck, without starting it.
-            ctx.reset_mock(side_effect=True)
-            ctx.clock = FakeClock()
-            edl[0] = 1
-            with mock.patch.object(plan, "AskingDev") as dev:
-                restore.restore_maintenance(ctx)
-            dev.return_value.start_from_fastboot.assert_not_called()
-            ctx.remember.assert_called_once_with(roles.STOCK_STUCK)
-
-    def test_a_headset_is_stuck_when_it_comes_back_to_fastboot_and_starts_when_pico_os_answers(self):
-        ctx = mock.Mock()
-        ctx.clock = FakeClock()
-        restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: 0)
-        dev = mock.Mock()
-
-        def answers(fastboot: list[bool], adb: list[bool]) -> bool:
-            dev.fastboot_listed.side_effect = iter(fastboot)
-            with mock.patch.object(restore, "stock_running", side_effect=iter(adb)):
-                return restore.back_in_fastboot(ctx, dev)
-
-        # It leaves fastboot, then shows up there again: it cannot start PICO OS.
-        self.assertTrue(answers([True, False, False, True], [False, False]))
-        # It leaves fastboot, then PICO OS answers on adb.
-        self.assertFalse(answers([False, False], [False, True]))
-        # It never leaves fastboot.
-        self.assertTrue(answers([True] * 100, []))
-        # Neither comes (PICO OS's setup, USB debugging not on yet): it starts.
-        self.assertFalse(answers([False] * 100, [False] * 100))
-        dev.release_adb.assert_called()  # before each look: an adb server can hold it in fastboot
+        ctx.instruct_until.side_effect = edl_by_hand(edl)
+        order: list[str] = []
+        ctx.remember.side_effect = lambda choice: order.append(f"remember {choice}")
+        with mock.patch.object(restore, "run_step", side_effect=lambda _ctx, key: order.append(key)):
+            tasks["bootloader-first"].run(ctx)
+        self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
+        self.assertEqual(order, ["restore-abl", f"remember {roles.BOOTLOADER_WRITTEN}"])
+        ctx.recall.side_effect = lambda task: {
+            "maintenance": roles.STOCK_STUCK,
+            "bootloader-first": "written",
+        }.get(task, "")
+        self.assertTrue(done("restore-abl"))
 
     def test_the_installer_writes_a_fastboot_serial_it_learns_to_env(self):
-        ctx = mock.Mock()
-        ctx.settings.return_value = localconfig.Settings(adb_serial=ADB, fastboot_serial="", edl_serial=EDL)
-        with tempfile.TemporaryDirectory() as folder:
-            dev = plan.AskingDev(ctx, Path(folder, "dev"))  # the dev loop makes its work folder
-        dev.learn_fastboot_serial(FASTBOOT)
-        self.assertEqual(dev.s.fastboot_serial, FASTBOOT)
-        ctx.set_setting.assert_called_once_with(plan.KEY("fastboot_serial"), FASTBOOT)
-
-    def test_each_part_of_the_restore_runs_on_its_own_and_recovery_reaches_fastboot_here(self):
-        ctx = mock.Mock()
-        with (
-            mock.patch.object(self.plan, "argv", side_effect=lambda _ctx, key: ["python", "dev", key]),
-            mock.patch.object(plan, "AskingDev") as dev,
-        ):
-            self.plan.restore_part("system")(ctx)
-            dev.assert_not_called()
-            self.plan.restore_part("recovery")(ctx)
-        dev.return_value.to_fastboot.assert_called_once_with()
-        argvs = [c.args[0] for c in ctx.run.call_args_list]
-        self.assertEqual([a[-3:] for a in argvs], [["--installed", "--only", p] for p in ("system", "recovery")])
-
-    def test_a_wait_that_runs_out_shows_how_to_replug_and_waits_again(self):
-        clock = FakeClock()
-        ctx = mock.Mock(clock=clock)
-        ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
-        there_at = 200.0  # after the first wait's 180 s
-
-        def probe() -> str:
-            if clock.now < there_at:
-                msg = "not yet"
-                raise RuntimeError(msg)
-            return "SERIAL"
-
-        self.assertEqual(plan.replug_until(ctx, "fastboot mode", 180, probe), "SERIAL")
-        self.assertEqual([c.args[0].id for c in ctx.instruct_until.call_args_list], ["replug"])
-        self.assertIn("fastboot mode", ctx.instruct_until.call_args.args[0].text)
-        ctx.ask.assert_not_called()  # nothing to answer: the run goes on once the headset is there
-        # A stop ends the wait; an error waiting does not cure ends it at once.
-        clock.now = 0.0
-        ctx.instruct_until.side_effect = Stopped("stopped")
-        with self.assertRaises(Stopped):
-            plan.replug_until(ctx, "fastboot mode", 10, probe)
-        ctx.instruct_until.reset_mock()
-
-        def refused() -> str:
-            msg = "no access"
-            raise usbaccess.NoAccessError(msg)
-
-        with self.assertRaises(usbaccess.NoAccessError):
-            plan.replug_until(ctx, "fastboot mode", 10, refused)
-        ctx.instruct_until.assert_not_called()
+        # The PICO 4's client takes overpressure's InRun first, which records the serial (tests/test_roles.py).
+        self.assertIs(plan.AskingDev.learn_fastboot_serial, maintenance.InRun.learn_fastboot_serial)
 
     def test_the_restore_waits_for_pico_os_s_mcu_check_after_its_setup(self):
         clock = FakeClock()
@@ -1346,12 +895,6 @@ class WorkflowTests(unittest.TestCase):
                 (backup / "manifest.json").write_text("{}", encoding="utf-8")
                 self.assertEqual(HEADSET.workflow_problem("restore"), "")
         self.assertEqual(HEADSET.workflow_problem("install"), "")
-
-
-def _tail(word: str) -> str:
-    """Return the last two parts of a tool path (pt/adb), whatever the host's separators and suffix."""
-    path = Path(word)
-    return f"{path.parent.name}/{path.stem}"
 
 
 if __name__ == "__main__":

@@ -45,8 +45,6 @@ EDL_FROM_FASTBOOT = (
     "the headset waits in fastboot with its stock bootloader: put it into EDL mode by hand (power it off, then hold "
     "both volume buttons while plugging in the cable), then start this again"
 )
-#: How long a just-started adb server may list no device before none counts (Headset.adb_devices).
-ADB_LIST_SECONDS = 5
 #: The engineering ABL's unlock state in oem device-info; the stock ABL writes DeviceUnlocked= instead.
 ENGINEERING_LOCK = re.compile(
     r"^\s*(?:\(bootloader\)\s*)?Device unlocked\s*:\s*(?:yes|no|true|false)\s*$", re.IGNORECASE | re.MULTILINE

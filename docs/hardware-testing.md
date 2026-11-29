@@ -427,12 +427,15 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 
 `python -m unittest` (or `make test`, which adds the shell tests, overpressure's recovery policy among them)
 needs no hardware ([development.md](development.md)). With simulated devices,
-[tests/test_hardware.py](../tests/test_hardware.py) covers the runner (preflight, bootloader states, SSH
-identity, storage, HTTP, tampered backups, partial writes, restores, the stage-2 checks, the NCM order) and
-[tests/test_headset.py](../tests/test_headset.py) the cycle's order and refusals and the dev loop.
-[tests/test_evidence.py](https://github.com/overpressure/overpressure/blob/main/tests/test_evidence.py), [tests/test_storage.py](https://github.com/overpressure/overpressure/blob/main/tests/test_storage.py)
-and [tests/test_windows_ncm.py](https://github.com/overpressure/overpressure/blob/main/tests/test_windows_ncm.py) cover the recorded runs, the read-only
-storage policy and the NCM helper. They do not replace a run on the headset.
+[tests/test_hardware.py](../tests/test_hardware.py) covers the PICO 4's runner (its words, its unlock token, the
+stage-2 checks of the installed system) and [tests/test_headset.py](../tests/test_headset.py) the cycle's own steps
+and refusals and the dev loop's checks. overpressure's tests cover what the runner and the loop are made of:
+[tests/test_acceptance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_acceptance.py) the runner (preflight, bootloader states, SSH identity, storage,
+HTTP, tampered backups, partial writes, restores, the NCM order), [tests/test_edl.py](https://github.com/overpressure/overpressure/blob/main/tests/test_edl.py) and
+[tests/test_maintenance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_maintenance.py) the adb and EDL steps and the maintenance system,
+[tests/test_evidence.py](https://github.com/overpressure/overpressure/blob/main/tests/test_evidence.py), [tests/test_storage.py](https://github.com/overpressure/overpressure/blob/main/tests/test_storage.py) and
+[tests/test_windows_ncm.py](https://github.com/overpressure/overpressure/blob/main/tests/test_windows_ncm.py) the recorded runs, the read-only storage policy and the NCM
+helper. They do not replace a run on the headset.
 
 ## Support bundle
 

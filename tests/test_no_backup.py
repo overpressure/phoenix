@@ -6,14 +6,11 @@ They come from the headset's backup and reach the data partition at the install
 (sm8250-persist.service).
 """
 
-import re
-import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 from devices.phoenix.tooling import assets, stockfiles
-from overpressure.api.v1 import REPO, ota
+from overpressure.api.v1 import REPO
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,28 +34,6 @@ class ExtractionTests(unittest.TestCase):
         build = read(ROOT / "userspace/build.sh") + read(REPO / "overpressure/build/build-userspace.sh")
         self.assertNotIn("wlan_mac.bin", build)
         self.assertIn('mkdir -p "$T/mnt/vendor/persist"', build)
-
-
-class OtaTests(unittest.TestCase):
-    def test_either_image_out_of_an_ota_zip(self):
-        # For development only (build --stock-boot): the install takes both from the headset's backup.
-        with tempfile.TemporaryDirectory() as tmp:
-            zip_path = Path(tmp) / "ota.zip"
-            with zipfile.ZipFile(zip_path, "w") as zf:
-                zf.writestr("boot.img", b"ANDROID!boot")
-                zf.writestr("recovery.img", b"ANDROID!recovery")
-            self.assertEqual(ota.fetch_boot_image(str(zip_path), log=lambda *_: None), b"ANDROID!boot")
-            self.assertEqual(
-                ota.fetch_boot_image(str(zip_path), log=lambda *_: None, partition="recovery"), b"ANDROID!recovery"
-            )
-
-
-class StockLibTests(unittest.TestCase):
-    def test_the_build_scripts_dump_through_overpressures_ext4_reader(self):
-        lib = read(ROOT.parent.parent / "scripts/stock-lib.sh")
-        self.assertTrue(re.search(r"dump\(\) \{", lib))
-        self.assertIn("python3 -m overpressure.ext4 cat", lib)
-        self.assertNotIn("debugfs", lib)
 
 
 if __name__ == "__main__":

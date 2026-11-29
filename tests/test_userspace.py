@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from devices.phoenix.tooling import userspace
-from overpressure.api.v1 import maintenance, stage1
 
 # `pico4-fan state` on the headset (docs/cooling.md).
 FAN_STATE: dict[str, Any] = {
@@ -64,16 +63,10 @@ class SshAccessTests(unittest.TestCase):
     ROOT = Path(__file__).resolve().parents[1]
 
     def test_the_keys_reach_the_system_only_on_its_data_partition(self):
-        # The boot image has no ramdisk to carry them; the maintenance stage 1 writes them onto the
-        # data partition, where /root lives (docs/security.md).
-        install = (stage1.RUNTIME / "usr/bin/overpressure-install").read_text(encoding="utf-8")
-        keys = install[install.index("keys() {") : install.index("wipe() {")]
-        self.assertIn("dev=$(data_dev", keys)  # the data partition, with the headset's label checked
-        self.assertIn("OP_DATA_LABEL=pico4-data", (self.ROOT / "initramfs/etc/overpressure/headset").read_text())
-        self.assertIn('"$mnt/root/.ssh/authorized_keys"', keys)
-        self.assertIn("readonly_again", keys)
-        # The install ID goes to the /etc overlay's upper layer, where the dev loop reads it back.
-        self.assertIn(f'> "$mnt/etc/upper/{maintenance.INSTALL_ID.removeprefix("/etc/")}"', keys)
+        # overpressure-install writes them onto the data partition by its label (overpressure's
+        # tests/test_runtime.py), where /root lives (docs/security.md): the PICO 4's label, and no key in its image.
+        values = (self.ROOT / "initramfs/etc/overpressure/headset").read_text(encoding="utf-8")
+        self.assertIn("OP_DATA_LABEL=pico4-data", values)
         self.assertNotIn("dropbear-convert", (self.ROOT / "tooling/image.py").read_text(encoding="utf-8"))
 
 
