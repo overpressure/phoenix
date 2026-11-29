@@ -234,8 +234,9 @@ passed.
   the kernel's `step_wise` zones throttle. Keep GPU-heavy runs short (`pico4-valve-session-check`
   runs 30 s), stop them as soon as the evidence is in, and read
   `/sys/class/thermal/thermal_zone*/temp` when in doubt.
-- **Back to stock, only when the user asks**: the installer's restore, or `dev restore`, PICO OS's
-  setup with USB debugging, then `cycle --restore-only`. The headset can stay off after the final
+- **Back to stock, only when the user asks**: the installer's restore, which runs to its end unattended
+  (PICO OS's first start is a debug start with USB debugging on, docs/install.md#the-debug-start), or by hand
+  `dev restore --installed --debug-start`, then `cycle --restore-only`. The headset can stay off after the final
   EDL reset with stock boot and ABL verified; a hard reset brings PICO OS back. If PICO OS does not
   appear, ask the user to look at the headset rather than retrying anything.
 - **Venus.** A firmware exception can end the driver's recovery in an interrupt storm that starves storage or

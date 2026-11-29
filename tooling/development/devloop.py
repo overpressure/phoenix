@@ -46,7 +46,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, HOST, USB_MODES, VALUES, localconfig, prefetch
 from devices.phoenix.tooling.development import recovery_image
-from devices.phoenix.tooling.stock import stockfiles
+from devices.phoenix.tooling.stock import debugstart, stockfiles
 from overpressure.api.v1 import (
     REPO,
     acceptance,
@@ -338,6 +338,13 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         return stockfiles.manifest_sha256(
             stockfiles.from_backup(self.s.path("backup"), archive, log=lambda _line: None)
         )
+
+    def first_start_boot(self, stock: Path) -> Path:
+        """Return PICO OS's debug start after a restore (tooling/stock/debugstart.py), made from the backup's boot.
+
+        The restore's bootloader step writes @p stock back (cycle --restore-only).
+        """
+        return debugstart.build(self.s.path("backup"), stock, self.work / debugstart.IMAGE)
 
     def authenticate(self) -> None:
         """Refuse an SSH endpoint that is not this headset's dev image; mark the stage 1 authenticated."""

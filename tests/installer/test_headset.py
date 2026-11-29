@@ -289,11 +289,31 @@ class CycleTests(HeadsetFixture):
         run = next(w for w in self.calls if "flash-run" in w)
         self.assertEqual(run[run.index("--fastboot-serial") + 1], "FB1")
 
-    def test_boot_that_differs_from_the_backup_keeps_the_engineering_abl(self):
-        self.readback = b"something else"
-        with self.assertRaisesRegex(RuntimeError, "differs from boot.bin"):
-            self.run_cycle(self.make())
-        self.assertNotIn("restore-abl", self.steps())
+    def test_a_boot_that_differs_from_the_backup_goes_back_before_the_stock_abl(self):
+        # The restore's debug start leaves its own boot image: the backup's goes back over EDL, then the ABL.
+        self.readback = b"the debug start's boot image"
+        self.run_cycle(self.make())
+        writes = [" ".join(w) for w in self.calls if "device restore-abl" in " ".join(w)]
+        self.assertEqual([w.split("--partition ")[1].split()[0] for w in writes], ["boot", "abl"])
+        self.assertTrue(all("--readback" in w and "--execute" in w for w in writes))
+
+    def test_the_restore_ends_on_pico_os_with_or_without_usb_debugging(self):
+        c = self.make()
+        self.booted = True
+        self.assertIn("5.13.7", c.wait_pico_os())
+        # USB debugging off: PICO OS's own USB functions, counted once they stayed without adb.
+        self.booted = False
+        self.adb_listed = {}
+        seen = []
+        c.usb_devices = lambda mode: seen.append(mode) or 1
+        start = self.clock.monotonic()
+        self.assertEqual(c.wait_pico_os(settle=60), cycle.NO_DEBUGGING.name)
+        self.assertGreaterEqual(self.clock.monotonic() - start, 60)
+        self.assertEqual(seen[0], cycle.NO_DEBUGGING)
+        # Neither: the wait runs out.
+        c.usb_devices = lambda _mode: 0
+        with self.assertRaises(RuntimeError):
+            c.wait_pico_os(seconds=10, settle=5)
 
     def test_the_pipe_is_read_after_the_stages_reset(self):
         # Linux: the loader carries out a reset only once its last message is read.
@@ -824,7 +844,7 @@ class QuestionTests(unittest.TestCase):
     def test_without_a_look_everything_is_asked(self):
         self.assertEqual(self.ids("install"), ["plug-in", "consent", "wifi", "ssh-key"])
         self.assertEqual(self.ids("upgrade"), ["plug-in"])
-        self.assertEqual(self.ids("restore"), ["consent", "plug-in"])
+        self.assertEqual(self.ids("restore"), ["consent", "usb-debugging", "plug-in"])
 
     def test_pico_os_answering_adb_needs_no_connecting(self):
         answering = Found(headsets.MAKER, "PICO OS", "5.13.8", (("Model", "PICO 4"),), ("install",))
@@ -845,8 +865,8 @@ class QuestionTests(unittest.TestCase):
     def test_a_connected_headset_needs_no_connecting_for_the_upgrade_or_the_restore(self):
         installed = Found(headsets.OVERPRESSURE, "overpressure", "2026.11.0", workflows=("upgrade",))
         self.assertEqual(self.ids("upgrade", installed), [])
-        self.assertEqual(self.ids("restore", Found(headsets.BOOTLOADER, "Bootloader")), ["consent"])
-        self.assertEqual(self.ids("restore", Found(headsets.UNKNOWN)), ["consent", "plug-in"])
+        self.assertEqual(self.ids("restore", Found(headsets.BOOTLOADER, "Bootloader")), ["consent", "usb-debugging"])
+        self.assertEqual(self.ids("restore", Found(headsets.UNKNOWN)), ["consent", "usb-debugging", "plug-in"])
         self.assertEqual(self.ids("check", installed), ["put-down"])  # where it lies is no connection
 
 

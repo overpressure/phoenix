@@ -256,6 +256,8 @@ class Commands(devicecli.DeviceCommands):
     MODEL_PROPERTIES = MODEL_PROPERTIES
     IDENTITY = Path("backup/phoenix/device.json")
     WITH_IDENTITY = (*devicecli.DeviceCommands.WITH_IDENTITY, "unlock")
+    #: restore-abl writes boot back too: the restore's debug start had its own (tooling/stock/debugstart.py).
+    RESTORE_PARTITIONS = r"(?:abl|boot)(?:_[ab])?"
 
     def settings(self) -> localconfig.Settings:
         """Return the PICO 4's settings (.env)."""
