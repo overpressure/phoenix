@@ -580,12 +580,14 @@ files added to its ramdisk ([`tooling/stock/debugstart.py`](../tooling/stock/deb
 | `userdebug_plat_sepolicy.cil` | PICO OS's own platform policy from the backup's system, unchanged: the start keeps the stock rules (no `adb root`) |
 
 Kernel, device tree, command line and header stay the stock image's. `cycle --restore-only` reads `boot` back whole
-and writes the backup's image back where it differs (`device restore-abl --partition boot`, read back), before the
-stock ABL. The properties count for that one start only; PICO OS's framework stores USB debugging only when its
+and writes the backup's image back where it differs (`device restore-abl --partition boot`, read back), then reads out what the loader still
+sent after that readback (it broke the ABL's session on the headset) before the stock ABL. The properties count for that one start only; PICO OS's framework stores USB debugging only when its
 setting changes. So at the end the installer switches it off as PICO OS's own switch does
 (`settings put global adb_enabled 0`), or, when the owner ticked *Keep USB debugging on in PICO OS*, switches
 developer mode on and USB debugging off and on in the debug start, as the switches in Developer settings do, which
-stores `mtp,adb` for every later start, and checks at the end that adb still answers. PICO OS without USB debugging
+stores `mtp,adb` for every later start, and checks at the end that adb still answers. With USB debugging on,
+PICO OS asks no computer to allow it: `ro.pvr.adb_noauth` lets `adbd` skip the authorization although
+`ro.adb.secure` is 1. PICO OS without USB debugging
 shows as its own USB functions (`2d40:00b6`), which the final wait takes once they stayed 60 s without adb.
 
 Read from PICO OS's own code: on its first start with fresh data, `PvrManagerService` turns USB debugging on by
@@ -681,6 +683,7 @@ each session, and frees a loader its first session finds used (drain, restart, E
 | Install | `boot` (24 MiB) and `super` (4,706 MiB) written and read back, `userdata` formatted (104 GiB for data); keys and install ID written, and `dev installed` logs in with them |
 | Built on the headset | `dev install` from the maintenance stage 1 on Valve's kernel: the build from an empty folder in 504 s (hottest zone 73.6 °C, the build's fan), one going on from a stopped build in 3 to 4 minutes, the build folder removed at the end; `dev check` passes ([above](#built-on-the-headset)). Measured with the system written as an image from the data partition: the file system made straight on `super` is still to run on the headset |
 | Restore, install and upgrade through the installer | on Windows, on the command line, with the maintenance stage 1 on Valve's kernel: the restore wrote PICO OS's system, boot and recovery back in 7 min 45 s and its bootloader in 45 s; the install from PICO OS took a new backup in 4 min 27 s (9.77 GiB, 6.78 GiB on disk, cache and the crash dumps left out), then the engineering bootloader, the unlock, the images from that backup and the maintenance system in under 2 minutes; the upgrade ran in 7 min 7 s, its build and install 4 min 51 s; `dev check` passed at 72 Hz, the default a fresh install gets (72.04 commits/s, hottest 57 °C) |
+| Restore with the debug start | the installer's restore with *Keep USB debugging on in PICO OS*, from the installed system, nobody at the headset: `super` and the debug start's boot image written and read back; PICO OS's first start answered adb as an authorized device about 2 minutes after its reset; its MCU check, then its USB debugging switch (adb gone and back); the backup's boot written back over EDL and read back, the stock ABL, PICO OS 5.13.7 over adb. Afterwards `persist.sys.usb.config=mtp,adb`, `adb_enabled` and `development_settings_enabled` 1, no debug properties (`ro.force.debuggable` empty), boot state orange |
 | Direct boot | the ABL boots a boot image without a ramdisk; `root=PARTLABEL=super` mounts the system image (`sda7`) read-only 1.43 s after the kernel starts; the display and the GPU bind |
 | Windows NCM on Valve's kernel | after a reboot the installed system answers SSH without the NCM initialization; no `Wrong NDP SIGN` |
 | Start without stage 1 | preinit at 1.4 s, systemd at 1.9 s (storage sweep 0.03 s); USB link at about 4 s, `wlan0` (re-probed) at about 9 s; systemd `running`, no failed units; `/` read-only from `sda7`, `/data` writable, `/etc` an overlay; governor `schedutil` |
@@ -712,7 +715,7 @@ each session, and frees a loader its first session finds used (drain, restart, E
    `key-mgmt=sae`).
 5. **The boot indication in the lenses.** Tested on the host (the drawing also on aarch64 under QEMU); still to
    see: the picture in both lenses and the bar carrying on when `pico4-splash.service` takes over.
-6. **The restore's debug start.** The debug start ([above](#the-debug-start)) is still to run on the headset: adb on fresh data with nobody at
-   it, the boot image written back, *Keep USB debugging on* surviving the stock start, its switch off at the end,
-   whether PICO OS asks a new computer to allow USB debugging, and why a fresh PICO OS kept USB debugging off
-   although its own code turns it on for this headset's country.
+6. **The restore's debug start.** Still to run on the headset: the restore without *Keep USB debugging on*
+   (USB debugging switched off at the end), the boot image and the ABL written back in one bootloader step (the
+   drain between them), and why a fresh PICO OS kept USB debugging off although its own code turns it on for this
+   headset's country.
