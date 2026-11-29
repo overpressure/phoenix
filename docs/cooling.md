@@ -271,7 +271,7 @@ image: the `auto` profile reads the serial number from persist at start and keep
   hottest sensor and mean, MCU error). The MCU must have acknowledged a duty (the daemon's `duty` is the last
   acknowledged one) within 10 s and report no error; otherwise the check fails and names the error. Without the UART
   the section is `skipped`.
-- **The acceptance runner** requires the service (`validate_check` in [tooling/userspace.py](../tooling/userspace.py)),
+- **The acceptance runner** requires the service (`validate_check` in [tooling/checks/userspace.py](../tooling/checks/userspace.py)),
   rejects a state without an acknowledged duty or with an MCU error, and keeps the `fan` object in `result.json`.
 - **`pico4-valve-session-check`** records the daemon's state before and after the session (`fan.before`,
   `fan.after_run`; null without a daemon), next to the hottest zone.
@@ -310,5 +310,5 @@ daemon's hottest CPU/GPU mean.
 | A worn game for about 10 minutes (Beat Saber through Proton and FEX) | hottest zone 75.6 °C, GPU at 587 MHz ([kernel.md](kernel.md#results)) |
 | Build: [test_fan.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_fan.py) | frames against the stock bytes and the allowlist, replies, both tables and their hysteresis, boost and failsafe, means and timing, retries, the state file, zone selection, profile choice, the batch rule on synthetic serial numbers; a UART transaction over a pty on Linux; the power-off with a silent MCU or stalled fan, and none with a cooling fan, below the limit or after the MCU answers again |
 | Build: [test_battery_guard.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_battery_guard.py) | PICO OS's levels and delay, screen on and off, charging, an unreadable battery |
-| Host: [tests/test_userspace.py](../tests/test_userspace.py), [tests/test_hardware.py](../tests/test_hardware.py) | the userspace check's `fan` object and the session check's `fan.before`/`fan.after_run`, through the runner into `result.json` |
+| Host: [tests/checks/test_userspace.py](../tests/checks/test_userspace.py), [tests/development/test_hardware.py](../tests/development/test_hardware.py) | the userspace check's `fan` object and the session check's `fan.before`/`fan.after_run`, through the runner into `result.json` |
 | Build: [test_pico4_lens.c](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/test_pico4_lens.c) | the IPD reader gives up with `-EBUSY` after a second while another descriptor holds the port lock, and goes on once it is free |

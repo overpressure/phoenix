@@ -7,10 +7,10 @@ is the way back to stock, not a step of every task.
 
 | Command | Code | Writes | Ends in |
 | --- | --- | --- | --- |
-| `dev ...` | [tooling/devloop.py](../tooling/devloop.py) | `abl` (`stage-abl`), `recovery` (`flash`), `boot`, `super`, `userdata` (`install`), until `dev restore` | development mode, kept between tasks; PICO OS after `dev restore` |
-| `hwtest preflight` | [tooling/hardware_test.py](../tooling/hardware_test.py) | temporary files under `/data/local/tmp`, removed again | PICO OS, never left |
+| `dev ...` | [tooling/development/devloop.py](../tooling/development/devloop.py) | `abl` (`stage-abl`), `recovery` (`flash`), `boot`, `super`, `userdata` (`install`), until `dev restore` | development mode, kept between tasks; PICO OS after `dev restore` |
+| `hwtest preflight` | [tooling/development/hardware_test.py](../tooling/development/hardware_test.py) | temporary files under `/data/local/tmp`, removed again | PICO OS, never left |
 | `hwtest flash-run` | the same | `boot` (stage 1 on the stock kernel), restored afterwards | the original PICO OS |
-| `cycle` | [tooling/cycle.py](../tooling/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
+| `cycle` | [tooling/development/cycle.py](../tooling/development/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
 
 Every command that touches the headset first shows the disclaimer and asks y or n; `--accept-disclaimer`
 (`overpressure --accept-disclaimer dev ...`) or `OVERPRESSURE_ACCEPT_DISCLAIMER=1` accepts it for
@@ -57,7 +57,7 @@ command-line options instead; the cycle passes these settings to it.
 | `PICO4_ENGINEERING_ABL` | `assets/phoenix/engineering-abl.elf` | engineering ABL image |
 | `PICO4_ENGINEERING_ABL_SHA256` | the hash of the file `device fetch-unlock-files` fetches | its expected SHA-256; the cycle refuses an empty one |
 | `PICO4_EDL` | the fetched edl-ng, else `PATH` | edl-ng executable |
-| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/firmware.json](../tooling/firmware.json); selects `out/pico4-stage1-<firmware>.img` |
+| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/stock/firmware.json](../tooling/stock/firmware.json); selects `out/pico4-stage1-<firmware>.img` |
 | `PICO4_SSH_PUBLIC_KEY` | empty | the owner's own public key file, enrolled on the installed system besides this PC's key |
 | `PICO4_NCM_PYTHON` | on Windows the Python that runs overpressure when it has pyusb and libusb-package | Python for the NCM initialization |
 | `PICO4_PLATFORM_TOOLS` | the fetched platform-tools, else `PATH` | folder with `adb` and `fastboot` |
@@ -250,7 +250,7 @@ what it tests:
 | Head IMU | the manifest has sensor data | `pico4-imu stream --rate 500 --seconds 10 --check --orientation`: accelerometer and gyroscope samples with increasing timestamps at 500 Hz |
 | Valve's session | the archive has `deckard-steamvr-rel` | `pico4-valve-session-check --seconds 30`: `gamescope-session.target`, SteamVR and gamescope active, the configured session restored; SteamVR's compositor runs as a gamescope client without asserts and presents (msm's events) at ≥ 95 % of 90 Hz, at most 1 % late, no stalls, 99 % of its jobs at least 1 ms before their vblank; the headset and both controllers with finite poses, the controllers with positions |
 
-Thresholds: [tooling/userspace.py](../tooling/userspace.py) and the headset's
+Thresholds: [tooling/checks/userspace.py](../tooling/checks/userspace.py) and the headset's
 [session-performance](https://github.com/overpressure/packages/blob/main/phoenix/pico4-checks/session-performance). Before Valve's session the
 runner stops the session and waits for SteamVR and the Steam client to exit; afterwards the session runs
 again, also after a failure. The cool-down reads the hottest thermal zone every 5 s (ignoring ≥ 200 °C) and
@@ -427,8 +427,8 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 
 `python -m unittest` (or `make test`, which adds the shell tests, overpressure's recovery policy among them)
 needs no hardware ([development.md](development.md)). With simulated devices,
-[tests/test_hardware.py](../tests/test_hardware.py) covers the PICO 4's runner (its words, its unlock token, the
-stage-2 checks of the installed system) and [tests/test_headset.py](../tests/test_headset.py) the cycle's own steps
+[tests/development/test_hardware.py](../tests/development/test_hardware.py) covers the PICO 4's runner (its words, its unlock token, the
+stage-2 checks of the installed system) and [tests/installer/test_headset.py](../tests/installer/test_headset.py) the cycle's own steps
 and refusals and the dev loop's checks. overpressure's tests cover what the runner and the loop are made of:
 [tests/test_acceptance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_acceptance.py) the runner (preflight, bootloader states, SSH identity, storage,
 HTTP, tampered backups, partial writes, restores, the NCM order), [tests/test_edl.py](https://github.com/overpressure/overpressure/blob/main/tests/test_edl.py) and

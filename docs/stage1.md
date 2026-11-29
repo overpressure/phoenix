@@ -14,7 +14,7 @@ itself.
 | Build | `overpressure build --firmware 5.13.7-global-seko` → `out/pico4-stage1-<firmware>.img` |
 | Into `recovery` | `overpressure dev image`, `dev flash` ([hardware-testing.md](hardware-testing.md)) |
 | Connect | `ssh root@172.16.42.1` or <http://172.16.42.1/> |
-| Code | [tooling/image.py](../tooling/image.py) on [overpressure/stage1.py](https://github.com/overpressure/overpressure/blob/main/overpressure/stage1.py) with overpressure's [headset runtime](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md); the PICO 4's overlay [initramfs/](../initramfs/) |
+| Code | [tooling/stock/image.py](../tooling/stock/image.py) on [overpressure/stage1.py](https://github.com/overpressure/overpressure/blob/main/overpressure/stage1.py) with overpressure's [headset runtime](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md); the PICO 4's overlay [initramfs/](../initramfs/) |
 
 The installed system (stage 2, [userspace.md](userspace.md)) starts without it: its boot image has no ramdisk
 ([install.md](install.md#how-it-starts)).
@@ -46,7 +46,7 @@ A panic reboots after 5 s (`panic=5`) into stage 1 again (the bootloader message
 | --- | --- |
 | Kernel and device trees | the stock image's, byte for byte, with every other header field (load addresses, page size, OS version, patch level) |
 | Kernel command line | the stock one plus `printk.devkmsg=on` (the init's `/dev/kmsg` lines are not rate-limited), `rng_core.default_quality=1000` (the hardware RNG credits entropy, so dropbear's first host key cannot block) and `console=none` (the tree's UART console at 115200 baud delayed `/init` from 1.0 s to 14 s; `dmesg` and pstore keep every message) |
-| Ramdisk | Alpine 3.24.2 aarch64: the minirootfs, the packages of `PACKAGES` in [tooling/image.py](../tooling/image.py) (BusyBox extras, dropbear, an SFTP server, e2fsprogs for the data partition, zstd for the compressed system image, OpenSSL for fast SHA-256, curl and GNU tar for the headset's own build, exploration tools), overpressure's runtime ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#the-maintenance-system)) under the [initramfs/](../initramfs/) overlay (the PICO 4's values in `etc/overpressure/headset`, `pico4-install`, `pico4-probe`, `pico4-info`, the status page, the login profile, the QEMU self-test) and `pico4-reboot` |
+| Ramdisk | Alpine 3.24.2 aarch64: the minirootfs, the packages of `PACKAGES` in [tooling/stock/image.py](../tooling/stock/image.py) (BusyBox extras, dropbear, an SFTP server, e2fsprogs for the data partition, zstd for the compressed system image, OpenSSL for fast SHA-256, curl and GNU tar for the headset's own build, exploration tools), overpressure's runtime ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#the-maintenance-system)) under the [initramfs/](../initramfs/) overlay (the PICO 4's values in `etc/overpressure/headset`, `pico4-install`, `pico4-probe`, `pico4-info`, the status page, the login profile, the QEMU self-test) and `pico4-reboot` |
 | PID 1 | the runtime's `overpressure-init`, which runs `/etc/inittab` like busybox init ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#the-maintenance-system)) |
 
 Over the USB-C cable:
@@ -93,7 +93,7 @@ adb shell getprop ro.oem.state           # true = "seko" build, empty = "sek" bu
 overpressure match --fingerprint "Pico/Phoenix_ovs/..." --oem-state false
 ```
 
-[tooling/firmware.json](../tooling/firmware.json) lists PICO's official full OTAs: 5.13.3 (global), 5.13.7
+[tooling/stock/firmware.json](../tooling/stock/firmware.json) lists PICO's official full OTAs: 5.13.3 (global), 5.13.7
 (global and CN) and 5.13.8 (global), each as sek and seko; the same OTA serves PICO 4, Pro and Enterprise.
 `match` returns the entry with the same fingerprint, else the one with the same version, region (`_ovs` =
 global) and OEM state, with a note that the build number (`_bNNNN_` in `ro.pvr.internal.version`) is not

@@ -57,7 +57,7 @@ class SplashTests(unittest.TestCase):
         # The installed system's preinit starts it; stage 1 is the maintenance environment.
         for init in (stage1.RUNTIME / "init", stage1.RUNTIME / "usr/libexec/overpressure/overpressure-init"):
             self.assertNotIn("splash", init.read_text(encoding="utf-8"))
-        image = (ROOT / "tooling/image.py").read_text(encoding="utf-8")
+        image = (ROOT / "tooling/stock/image.py").read_text(encoding="utf-8")
         self.assertNotIn("pico4-splash", image)
 
 

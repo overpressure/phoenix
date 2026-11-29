@@ -23,28 +23,33 @@ git clone https://github.com/overpressure/phoenix devices/phoenix   # never repl
 headset.json      codename, name, version, the overpressure headset interface (api); commit and date in a release
 env.example       its keys in overpressure's .env (PICO4_), added to a new .env
 tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
-  __init__.py       HEADSET: its commands, the window's steps, the installer's workflows and questions, its backup
-  install.py        the installer's plans (install, upgrade, restore to stock, check, rescue) on overpressure's roles
-  look.py           the look at the headset on USB (PICO OS, its bootloader, EDL) on overpressure's look
-  image.py          stage-1 boot image (build, inspect, match) on overpressure/stage1.py
-  firmware.json     PICO's OTA builds (the stage-1 image's firmware, bootchain)
-  bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
-  assets.py         every file the system takes from PICO OS, from the backup (overpressure/assets.py)
-  stockfiles.py     PICO OS's files for the data partition, from the backup
-  device.py         the device commands' PICO 4 words on overpressure's: identity checks, engineering ABL,
-                    unlock token and unlock; unlockfiles.py: their downloads
-  hardware_test.py  the PICO 4's acceptance runner on overpressure's: its words, its checks of the installed system
-  cycle.py          the unattended acceptance cycle that ends on stock boot and ABL (its adb and EDL steps on
-                    overpressure's edl.py)
-  devloop.py        the development loop on overpressure's maintenance client: its profile and hooks, dev check,
-                    the release check, the support bundle
-  rescue.py         PICO OS back without a backup, from PICO's own downloads over EDL
-  kernel.py         the pinned release of overpressure/linux: fetch, build, check, contracts
-  prefetch.py       the pins of the downloads made on this computer before the install
-  doctor.py         the PICO 4's checks for overpressure doctor
+  __init__.py       HEADSET, the index: its commands, the window's steps, the installer's workflows and questions,
+                    its backup
   localconfig.py    the headset's settings from .env (PICO4_ keys)
-  userspace.py, graphics.py   validators of the on-device checks
-  ledmodel.py, aimgrip.py, leverarm.py, controllermodel.py   controller data from PICO OS's libraries
+  doctor.py         the PICO 4's checks for overpressure doctor
+  prefetch.py       the pins of the downloads made on this computer before the install
+  kernel.py         the pinned release of overpressure/linux: fetch, build, check, contracts
+  installer/        the installer, on overpressure's roles and look
+    install.py        its plans: install, upgrade, restore to stock, check, rescue (stages, timings, parts)
+    texts.py          its words: where the headset is when a task stops, the asks, the notes
+    look.py           the look at the headset on USB (PICO OS, its bootloader, EDL)
+    rescue.py         PICO OS back without a backup, from PICO's own downloads over EDL
+  development/      the development loop and the acceptance runs, on overpressure's executor
+    devloop.py        the dev loop on overpressure's maintenance client: its profile and hooks, dev check, the
+                      release check, the support bundle
+    device.py         the device commands' PICO 4 words: identity checks, engineering ABL, unlock token and unlock;
+                      unlockfiles.py: their downloads
+    cycle.py          the unattended acceptance cycle that ends on stock boot and ABL (on overpressure's edl.py)
+    hardware_test.py  the PICO 4's acceptance runner: its words, its checks of the installed system
+  stock/            what the system takes from PICO OS
+    assets.py         every file, from the backup (overpressure/assets.py)
+    stockfiles.py     PICO OS's files for the data partition, from the backup
+    bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
+    image.py          the stage-1 boot image (build, inspect, match) on overpressure/stage1.py
+    firmware.json     PICO's OTA builds (the stage-1 image's firmware, bootchain)
+  controllers/      controller data from PICO OS's libraries: ledmodel.py, aimgrip.py, leverarm.py,
+                    controllermodel.py
+  checks/           validators of the on-headset checks: userspace.py, graphics.py
 initramfs/        stage 1: files added to the Alpine ramdisk (pico4-init, services, pico4-install)
 userspace/        stage 2: the SteamOS-compatible userspace
   packages.json     the release of overpressure/packages the image is built from: its definition, the
@@ -59,7 +64,8 @@ scripts/          build-userspace.sh, build-system-image.sh, build-on-headset.sh
                   upstream.py), c-tests.sh and the on-headset preflight
 userspace/build.sh  this headset's part of the userspace build: its prefix, masks and adaptation hooks
 .github/          CI (against overpressure's main), the release, the weekly upgrade check
-tests/            host tests (unittest), qemu/
+tests/            host tests (unittest), in the tooling's folders (installer/, development/, stock/,
+                  controllers/, checks/), qemu/
 docs/             documentation
 ```
 
@@ -130,7 +136,7 @@ as folders, from the same backup and with no download:
 overpressure assets [--backup DIR] [--assets DIR] [KIND...]
 ```
 
-`assets` ([tooling/assets.py](../tooling/assets.py)) reads the backup's `super` (its `system` and `vendor`
+`assets` ([tooling/stock/assets.py](../tooling/stock/assets.py)) reads the backup's `super` (its `system` and `vendor`
 logical partitions), `modem`, `dsp` and `bluetooth`, checked against the backup's hashes, and writes each kind
 into a fresh `assets/KIND-VERSION.new` that replaces the old folder only when complete; VERSION is the backup's
 firmware number. It is Python only: the images are read by overpressure's read-only ext4 and FAT readers
@@ -317,7 +323,7 @@ Valve's session draws while it renders. The charger reports "Charging" also whil
 battery's `current_now` (positive while charging) tells. `pico4-userspace-check` reports port type, input limit,
 input current, VBUS and the battery's state (`power`); `dev check` warns on a standard port, when the battery
 drains while tethered, and when it charges at less than 200 mA below 95 % (`power_warnings` in
-[tooling/userspace.py](../tooling/userspace.py)).
+[tooling/checks/userspace.py](../tooling/checks/userspace.py)).
 
 ## Windows host
 

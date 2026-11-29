@@ -1,6 +1,6 @@
 # Device preparation
 
-**TL;DR.** `overpressure device` ([tooling/device.py](../tooling/device.py), the PICO 4's words on overpressure's
+**TL;DR.** `overpressure device` ([tooling/development/device.py](../tooling/development/device.py), the PICO 4's words on overpressure's
 [device commands](https://github.com/overpressure/overpressure/blob/main/overpressure/devicecli.py)) makes an original PICO 4
 recoverable and unlocked, and returns it to stock: identity, a verified EDL backup, the engineering ABL, the
 unlock, and later the stock ABL, or, after an EDL accident, the whole backup. The installer (`overpressure install`,
@@ -78,7 +78,7 @@ log on stderr contains device identifiers. Identity files, logs and backups stay
 
 ## Other PICO OS builds
 
-`tooling/firmware.json` lists PICO's public full packages for the PICO 4, all still on PICO's servers; 5.13.8
+`tooling/stock/firmware.json` lists PICO's public full packages for the PICO 4, all still on PICO's servers; 5.13.8
 is the newest. `seko` and `sek` are secure-boot user builds of the same source, built minutes apart: `seko` with
 `ro.oem.state=true` in `system/build.prop`, `sek` with it empty, each with its own AVB key for `vbmeta` and
 `recovery`. Only PICO's updater (`SystemUpdate2`) reads the property, and every package refuses a headset with
@@ -104,7 +104,7 @@ copies them (`stock-files`):
   - The GPU's zap shader, the video codec's firmware and the three DSPs' differ only in their hash segment.
 - **5.13.8:** the three controller libraries are byte-identical to 5.13.7's.
 
-The extractors (`tooling/ledmodel.py`, `tooling/aimgrip.py`) know each library build's addresses by its
+The extractors (`tooling/controllers/ledmodel.py`, `tooling/controllers/aimgrip.py`) know each library build's addresses by its
 SHA-256, and refuse an unknown build before anything is written.
 
 `overpressure bootchain` compares those members of each package with 5.13.7 `global-seko`'s: an image
@@ -371,7 +371,7 @@ Both read `.env` at the overpressure checkout's root (a new one starts with this
 
 ## Host tests
 
-`python -m unittest` runs [tests/test_device.py](../tests/test_device.py) with simulated tools: the identity's
+`python -m unittest` runs [tests/development/test_device.py](../tests/development/test_device.py) with simulated tools: the identity's
 checks (verified builds and models, panels), the unlock, its token and its persistence, and the unlock files.
 overpressure's [tests/test_devicecli.py](https://github.com/overpressure/overpressure/blob/main/tests/test_devicecli.py) covers the device commands themselves: tool
 failures, ambiguous or unauthorized devices, backup tampering, previews, write and readback, and the whole backup

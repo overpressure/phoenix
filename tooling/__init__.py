@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from overpressure.api.v1 import backup, maintenance, qualcomm, ssh, usblink, wifi
 from overpressure.api.v1 import headset as headsets
-from overpressure.api.v1 import install as installer
+from overpressure.api.v1 import install as engine
 from overpressure.api.v1.headset import (
     INSTALL,
     Action,
@@ -33,7 +33,7 @@ from overpressure.api.v1.headset import (
 )
 from overpressure.api.v1.usbaccess import UsbMode
 
-from . import texts  # the owner's words alone: it imports nothing of this package
+from .installer import texts  # the owner's words alone: it imports nothing of this package
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -118,30 +118,36 @@ class Phoenix(Headset):
         """Return the command words of overpressure and their modules."""
         return {
             "build": Command(
-                "image", "build the stage-1 boot image from the headset's backup (or another boot.img)", keep=True
+                "stock.image", "build the stage-1 boot image from the headset's backup (or another boot.img)", keep=True
             ),
-            "inspect": Command("image", "analyse a stock boot image and its kernel configuration", keep=True),
-            "match": Command("image", "find the firmware.json entry for a headset's fingerprint", keep=True),
-            "assets": Command("assets", "every file the system takes from PICO OS, from the headset's backup"),
-            "stock-files": Command("stockfiles", "PICO OS's files for the data partition, from the headset's backup"),
+            "inspect": Command("stock.image", "analyse a stock boot image and its kernel configuration", keep=True),
+            "match": Command("stock.image", "find the firmware.json entry for a headset's fingerprint", keep=True),
+            "assets": Command("stock.assets", "every file the system takes from PICO OS, from the headset's backup"),
+            "stock-files": Command(
+                "stock.stockfiles", "PICO OS's files for the data partition, from the headset's backup"
+            ),
             "bootchain": Command(
-                "bootchain", "each PICO OS build's boot chain against the verified one, from PICO's OTAs"
+                "stock.bootchain", "each PICO OS build's boot chain against the verified one, from PICO's OTAs"
             ),
             "device": Command(
-                "device",
+                "development.device",
                 "identity, EDL backups, engineering ABL, unlock and restore",
                 headset=("probe", "check-unlocked", "backup", "stage", "unlock", "restore-abl", "restore-all"),
             ),
-            "hwtest": Command("hardware_test", "preflight and the bounded acceptance runner", headset=True),
+            "hwtest": Command("development.hardware_test", "preflight and the bounded acceptance runner", headset=True),
             "dev": Command(
-                "devloop",
+                "development.devloop",
                 "the development loop: maintenance stage 1, install, checks",
                 headset=DEV_ON_HEADSET,
             ),
-            "cycle": Command("cycle", "unattended acceptance cycle that ends on stock boot and ABL", headset=True),
+            "cycle": Command(
+                "development.cycle", "unattended acceptance cycle that ends on stock boot and ABL", headset=True
+            ),
             "kernel": Command("kernel", "the pinned release of overpressure/linux: download, check, contracts"),
             "rescue": Command(
-                "rescue", "PICO OS back without a backup, from PICO's own downloads over EDL", headset=("look", "write")
+                "installer.rescue",
+                "PICO OS back without a backup, from PICO's own downloads over EDL",
+                headset=("look", "write"),
             ),
         }
 
@@ -409,8 +415,8 @@ class Phoenix(Headset):
         return USB_MODES
 
     def install_plan(self) -> Sequence[Stage]:
-        """Return the installer's stages (tooling/install.py)."""
-        from .install import Plan  # noqa: PLC0415  # install imports this package's modules: a top-level import is circular
+        """Return the installer's stages (tooling/installer/install.py)."""
+        from .installer.install import Plan  # noqa: PLC0415  # install imports this package's modules: a top-level import is circular
 
         return Plan(self).stages()
 
@@ -477,8 +483,8 @@ class Phoenix(Headset):
         )
 
     def plan(self, workflow: str) -> Sequence[Stage]:
-        """Return the stages of WORKFLOW (tooling/install.py)."""
-        from .install import Plan  # noqa: PLC0415  # install imports this package's modules: a top-level import is circular
+        """Return the stages of WORKFLOW (tooling/installer/install.py)."""
+        from .installer.install import Plan  # noqa: PLC0415  # install imports this package's modules: a top-level import is circular
 
         plan = Plan(self)
         return {
@@ -491,7 +497,7 @@ class Phoenix(Headset):
 
     def workflow_problem(self, workflow: str) -> str:
         """Return why WORKFLOW cannot run now: an upgrade needs a system this computer installed, a restore a backup."""
-        from . import devloop  # noqa: PLC0415  # devloop imports this package's modules: a top-level import is circular
+        from .development import devloop  # noqa: PLC0415  # devloop imports this package's modules: a top-level import is circular
 
         if workflow in (UPGRADE, CHECK) and not (devloop.WORK / maintenance.INSTALLED).is_file():
             return "This computer has not installed the system on a headset: install it first."
@@ -500,11 +506,12 @@ class Phoenix(Headset):
         return ""
 
     def assess(self) -> Found:
-        """Look at the headset on USB without changing it (tooling/look.py): what runs, what fits."""
-        from . import devloop, localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
-        from .look import Look  # noqa: PLC0415  # look imports this package's modules: circular otherwise
+        """Look at the headset on USB without changing it (tooling/installer/look.py): what runs, what fits."""
+        from . import localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from .development import devloop  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from .installer.look import Look  # noqa: PLC0415  # look imports this package's modules: circular otherwise
 
-        look = Look(localconfig.load(), devloop.WORK, installer.OUT, self.info.codename)
+        look = Look(localconfig.load(), devloop.WORK, engine.OUT, self.info.codename)
         look.backup_there = (self.backup_set().folder / "manifest.json").is_file
         return look.found(USB_MODES, qualcomm.EDL_MODE)
 
@@ -550,7 +557,8 @@ class Phoenix(Headset):
         goes along once the install has made it: before, this computer put no maintenance system on the
         headset, and the way back needs none (a backup can be exported right after it is made).
         """
-        from . import devloop, localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from . import localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from .development import devloop  # noqa: PLC0415  # they import this package's modules: circular otherwise
 
         settings = localconfig.load()
         serials = {
@@ -596,7 +604,8 @@ class Phoenix(Headset):
         """
         import shutil  # noqa: PLC0415  # only here
 
-        from . import devloop, localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from . import localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from .development import devloop  # noqa: PLC0415  # they import this package's modules: circular otherwise
 
         work = devloop.WORK
         for name in ("state.json", "dev-image.json"):
@@ -626,7 +635,8 @@ class Phoenix(Headset):
         """
         import json  # noqa: PLC0415  # only here
 
-        from . import device, localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from . import localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
+        from .development import device  # noqa: PLC0415  # they import this package's modules: circular otherwise
 
         try:
             identity = json.loads(localconfig.load().path("identity").read_text(encoding="utf-8"))

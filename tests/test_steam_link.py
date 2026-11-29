@@ -3,7 +3,7 @@
 
 import unittest
 
-from devices.phoenix.tooling import assets
+from devices.phoenix.tooling.stock import assets
 
 
 class SteamLinkTests(unittest.TestCase):

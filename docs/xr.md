@@ -657,13 +657,13 @@ bytes, 4 with bit 6) in µs before the packet's time.
   newest sample is 0.2 s old holds its orientation, untracked.
 - **Aim and grip.** The tracked pose is the aim pose; the grip is aim × T, per hand, from PICO OS's
   tracking service (about 34° about x and 5 cm of lever arm), read by
-  [`tooling/aimgrip.py`](../tooling/aimgrip.py) into `calibration/controllers/aim-to-grip.json`. Without
+  [`tooling/controllers/aimgrip.py`](../tooling/controllers/aimgrip.py) into `calibration/controllers/aim-to-grip.json`. Without
   the file the grip is the aim. SteamVR gets the aim pose, the render models' frame.
 - **Vibration.** One motor frame (command `01`) per request, mapped as PICO OS maps OpenXR haptics:
   level = amplitude × 255, whole milliseconds, at least 10 ms, Monado's minimum duration as 500 ms,
   0 ms as a stop, at PICO OS's default strength of 75% (so PICO OS's low-battery limit never applies).
   SteamVR's pulses without a duration (hover feedback) go out as 10 ms.
-- **Render models.** [`tooling/controllermodel.py`](../tooling/controllermodel.py) converts PICO OS's
+- **Render models.** [`tooling/controllers/controllermodel.py`](../tooling/controllers/controllermodel.py) converts PICO OS's
   textured OBJs (`/system/pre_resource/data/misc/user/controller/Neo3Phx/`, `60.obj` left, `61.obj`
   right) to `{monado}pico4_controller_left` and `_right`, in metres in the aim frame. For the known
   disconnected topology it separates the four face buttons, trigger, grip and thumbstick from the
@@ -682,7 +682,7 @@ bytes, 4 with bit 6) in µs before the packet's time.
 ### Controller tracking
 
 Each controller's ring of 20 IR LEDs lights in the station's short controller exposure, every other
-camera frame (4 lines at gain 26). [`tooling/ledmodel.py`](../tooling/ledmodel.py) reads the nominal
+camera frame (4 lines at gain 26). [`tooling/controllers/ledmodel.py`](../tooling/controllers/ledmodel.py) reads the nominal
 rings (20 points and normals per hand) from PICO OS's `libpico_controller_tracking.pxr.so` into
 `calibration/controllers/led-models.json`. On every connect the station thread reads the
 controller's calibration record and hands it to the tracker: the IMU calibration, its own 20 LED
@@ -713,7 +713,7 @@ The tracker (`pico4_ctrack_*` in `pico4-monado`, C++17 with Eigen) reimplements 
 
 `pico4_slam.c` converts the LED sets to 8 bits and hands them to the tracker's thread, which waits up
 to 60 ms for the IMU up to the exposure and takes the head pose at that time. The aim pose is the
-LED-model frame offset by PICO OS's lever arm (about 2 cm, [`tooling/leverarm.py`](../tooling/leverarm.py)
+LED-model frame offset by PICO OS's lever arm (about 2 cm, [`tooling/controllers/leverarm.py`](../tooling/controllers/leverarm.py)
 → `calibration/controllers/lever-arm.json`); without it or the LED models the tracker stays off.
 `PICO4_CTRACK=0` turns it off; `PICO4_CTRACK_TRACE=FILE` writes a CSV row per hand and update.
 

@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from overpressure.api.v1 import localconfig as _base
 
 from . import FIRMWARE
-from .unlockfiles import ENGINEERING_ABL_SHA256
+from .development.unlockfiles import ENGINEERING_ABL_SHA256
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

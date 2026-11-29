@@ -5,7 +5,7 @@
 | What | Linux installed on the headset, in PICO OS's layout: Valve's kernel in `boot`, a read-only system image in `super`, data in `userdata`, the maintenance stage 1 (Valve's kernel too) in `recovery`. It starts without the PC and keeps its data across reboots and updates |
 | Install, upgrade, back to stock | `overpressure install`, `upgrade` or `restore`, or the app's installer ([the installer](#the-installer)) |
 | By hand | `dev recovery`, then `dev install` ([install and update](#install-and-update)); back with `dev restore` ([back to stock](#back-to-stock)) |
-| Code | [`tooling/install.py`](../tooling/install.py), [`tooling/devloop.py`](../tooling/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
+| Code | [`tooling/installer/install.py`](../tooling/installer/install.py), [`tooling/development/devloop.py`](../tooling/development/devloop.py) on overpressure's [`roles.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py) and [`maintenance.py`](https://github.com/overpressure/overpressure/blob/main/overpressure/maintenance.py), [`scripts/build-system-image.sh`](../scripts/build-system-image.sh), [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit), [`pico4-install`](../initramfs/usr/bin/pico4-install) |
 
 Installing replaces PICO OS's system and data. The way back writes them from the EDL backup; PICO OS then
 starts with fresh data, as after a factory reset, because the backup does not hold its userdata. The
@@ -72,9 +72,9 @@ its DSPs, video codec and wireless chip. The image holds none of them, only link
 | `/run/pico4/audio-calibration.bin` | the audio calibration, from PICO OS's databases | `pico4-adsp.service`, before the audio DSP starts |
 | `persist`, mounted read-only | the headset's own calibration and addresses | nothing: read at boot |
 
-- **The copy.** [`tooling/stockfiles.py`](../tooling/stockfiles.py) reads `super`'s logical partitions
+- **The copy.** [`tooling/stock/stockfiles.py`](../tooling/stock/stockfiles.py) reads `super`'s logical partitions
   out of the backup ([overpressure/lp.py](https://github.com/overpressure/overpressure/blob/main/overpressure/lp.py)) with the project's ext4 reader, takes
-  the same files as from PICO's OTA of that firmware ([`assets.py`](../tooling/assets.py)) and writes them,
+  the same files as from PICO's OTA of that firmware ([`assets.py`](../tooling/stock/assets.py)) and writes them,
   laid out as the system expects them, into a gzip-compressed tar with a manifest and `SHA256SUMS`; the same
   backup gives the same archive. `dev install` makes it before it builds or writes anything, so a backup it
   cannot be read from (a PICO OS build whose controller libraries are not known) leaves the headset as it was,
@@ -338,14 +338,14 @@ without `-y`; whatever the PC did not send is downloaded through its connection 
 Once the PICO 4 is chosen, the window asks what to do: *Install*, *Upgrade* or *Restore to stock*
 ([below](#the-upgrade-and-the-way-back)); its start page also exports and imports the backup
 ([below](#the-backup-as-one-file)). On the command line these are `overpressure install`, `upgrade`
-and `restore` ([`tooling/install.py`](../tooling/install.py): `Plan.stages`, `upgrade_stages`,
+and `restore` ([`tooling/installer/install.py`](../tooling/installer/install.py): `Plan.stages`, `upgrade_stages`,
 `restore_stages`, `check_stages`, `rescue_stages`, on overpressure's [roles](https://github.com/overpressure/overpressure/blob/main/overpressure/roles.py); the engine: [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#the-installer); the owner's steps:
 [README](../README.md#install)).
 
 ### The look at the headset
 
 The app asks for the headset first and looks at it without changing it (`Headset.assess`;
-[`tooling/look.py`](../tooling/look.py) on overpressure's [look](https://github.com/overpressure/overpressure/blob/main/overpressure/look.py)), within one and a half seconds. In this order: the USB bus for EDL
+[`tooling/installer/look.py`](../tooling/installer/look.py) on overpressure's [look](https://github.com/overpressure/overpressure/blob/main/overpressure/look.py)), within one and a half seconds. In this order: the USB bus for EDL
 mode (enumeration only, no loader session; without pyusb Windows' device list, ioreg or sysfs); fastboot when the bus holds the headset in fastboot mode
 (`oem device-info`: the engineering bootloader and its lock, or PICO's stock one); `adb devices` and, for a
 headset listed ready, its properties (build, `ro.oem.state`, `ro.boot.flash.locked`, model, memory) and battery;
@@ -607,7 +607,7 @@ the headset on the cable may start in PICO OS's charger mode; holding the power 
 ### Without a backup: the rescue
 
 *Rescue PICO OS* (`install --workflow rescue`; by hand `overpressure rescue look`, `prepare`, `write
---execute`, [`tooling/rescue.py`](../tooling/rescue.py)) brings PICO OS back to a headset whose owner has no backup,
+--execute`, [`tooling/installer/rescue.py`](../tooling/installer/rescue.py)) brings PICO OS back to a headset whose owner has no backup,
 from PICO's own full package, over EDL mode. The look offers it for a headset in EDL mode when this computer has no
 backup of it (with one, *Restore to stock*).
 

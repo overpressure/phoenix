@@ -51,14 +51,18 @@ checks the links; a link may not leave this repository, so links to overpressure
 ## Layout
 
 - `tooling/`: the PICO 4's host tooling, reached as `overpressure
-  build|inspect|match|assets|stock-files|bootchain|device|hwtest|dev|cycle`. `__init__.py` holds `HEADSET`
-  (its commands, the window's steps, the installer's workflows and questions, its backup); `install.py` the
-  installer's plans (install, upgrade, restore, check, rescue); `look.py` the look at the headset; `device.py`
+  build|inspect|match|assets|stock-files|bootchain|device|hwtest|dev|cycle|kernel|rescue`, in folders by role.
+  `__init__.py` holds `HEADSET` (its commands, the window's steps, the installer's workflows and questions, its
+  backup), beside `localconfig.py`, `doctor.py`, `prefetch.py` and `kernel.py`. `installer/`: `install.py` the
+  installer's plans (install, upgrade, restore, check, rescue), `texts.py` their words, `look.py` the look at the
+  headset, `rescue.py` PICO OS without a backup. `development/`: `devloop.py` the development loop, `device.py`
   the PICO 4's device commands (identity checks, the verified firmware and panels, the engineering ABL, the
-  unlock); `devloop.py` the development loop; `cycle.py`, `hardware_test.py` the acceptance runs; `rescue.py`
-  PICO OS without a backup; `image.py` the stage-1 image; `stockfiles.py` PICO OS's files for the data partition,
-  from the headset's own backup (through `assets.py`, which also writes them as folders for development).
-  These describe what to run; overpressure executes it. What every headset shares comes from overpressure's
+  unlock), `cycle.py` and `hardware_test.py` the acceptance runs. `stock/`: `image.py` the stage-1 image,
+  `stockfiles.py` PICO OS's files for the data partition from the headset's own backup (through `assets.py`,
+  which also writes them as folders for development), `bootchain.py`. `controllers/` the controller data from PICO
+  OS's libraries, `checks/` the validators of the on-headset checks; `tests/` follows the same folders. A
+  command's module is named within the package, dotted in a folder (`stock.image`). These describe what to run;
+  overpressure executes it. What every headset shares comes from overpressure's
   headset interface, `overpressure.api.v1`
   ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)):
   the plans' building blocks (`roles`), the maintenance system's client (`maintenance.QualcommMaintenance`, which
@@ -152,7 +156,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
   by `dev install` to the data partition (`pico4-install keys`), never into the system image or a boot image
   ([docs/security.md](docs/security.md)).
 - **Verified hardware.** The tools refuse firmware, headsets and panels the whole path hasn't run on
-  (`tooling/device.py`); extend that list only after a run.
+  (`tooling/development/device.py`); extend that list only after a run.
 - **Private data.** Never commit or redistribute device data or vendor files: `backup/`,
   `assets/` (engineering ABL, firehose, GPU firmware, sensor data), `out/`, `cache/` and `.env`
   are ignored on purpose. Valve's packages and the built userspace archives are private too.
