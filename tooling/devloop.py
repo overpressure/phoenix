@@ -49,6 +49,7 @@ from devices.phoenix.kernel import recovery_image
 from overpressure.api.v1 import (
     REPO,
     contract,
+    devcli,
     maintenance,
     process,
     qualcomm,
@@ -590,113 +591,79 @@ def unanswered(*, linux: bool | None = None) -> str:
     return maintenance.unanswered(PROFILE.stock, HOST, linux=linux)
 
 
-def main(argv: list[str] | None = None) -> int:  # noqa: C901, PLR0912, PLR0915  # one branch per command word
-    """Run the development loop's command line."""
-    ap = argparse.ArgumentParser(
-        prog="overpressure dev", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    sub = ap.add_subparsers(dest="command", required=True)
-    for name in (
-        "stage-abl",
-        "image",
-        "flash",
-        "connect",
-        "check",
-        "reboot",
-        "normal",
-        "recovery",
-        "installed",
-        "edl",
-    ):
-        sub.add_parser(name)
-    sub.choices["check"].add_argument(
-        "--installer",
-        action="store_true",
-        help="the installer's check: controllers SteamVR does not see, missed performance limits and a headset "
-        "that moved during the IMU check only warn",
-    )
-    sub.choices["check"].add_argument(
-        "--part", choices=DevChecks.PARTS, default="", help="one part only: the system, the head IMU or Valve's session"
-    )
-    sub.add_parser("boot-image", help="out/kernel/valve-boot.img from out/kernel, out/dev and the backup's recovery")
-    release = sub.add_parser("release-check", help="the automated part of docs/release-checklist.md")
-    release.add_argument("--attended", action="store_true", help="also what needs someone near: tones, a suspend")
-    bundle = sub.add_parser("support-bundle", help="logs for a bug report, identifiers masked, into out/support")
-    bundle.add_argument("--output", type=Path)
-    inst = sub.add_parser("install")
-    inst.add_argument("system", nargs="?", type=Path, default=SYSTEM)
-    inst.add_argument("--format-data", action="store_true", help="format userdata even if it holds data")
-    inst.add_argument("--boot", type=Path, help="the boot image to install instead of out/kernel/valve-boot.img")
-    inst.add_argument(
-        "--on-headset", action="store_true", help="the headset builds the system image itself, no build here"
-    )
-    inst.add_argument(
-        "--packages",
-        type=Path,
-        metavar="DIR",
-        help="with --on-headset: a checkout of overpressure/packages, whose changed recipes the headset builds",
-    )
-    restore = sub.add_parser("restore", help="back to PICO OS from the backup: system, boot, recovery, fresh data")
-    restore.add_argument(
-        "--installed", action="store_true", help="the system is installed, also where this computer did not record it"
-    )
-    restore.add_argument(
-        "--only",
-        choices=RESTORE_PARTS,
-        help="one part of an installed system's restore, the headset in stage 1 (recovery: or in fastboot)",
-    )
-    restore_part = sub.add_parser("restore-partition")
-    restore_part.add_argument("partition", choices=RESTORABLE)
-    restore_part.add_argument("--no-reboot", action="store_true")
-    shell = sub.add_parser("ssh")
-    shell.add_argument("words", nargs="+")
-    sub.add_parser("prefetch", help="what the headset's build downloads, into cache/headset/phoenix first")
-    args = ap.parse_args(argv)
-    if args.command == "prefetch":  # before the install touches the headset: no headset needed
+#: The command line's help: this module's own words.
+DESCRIPTION = __doc__
+
+
+class Commands(devcli.DevCommands):
+    """The PICO 4's development loop: overpressure's commands and its own (the engineering ABL, its checks)."""
+
+    description = DESCRIPTION
+
+    def make(self) -> Dev:
+        """Return the dev loop on the headset .env names."""
+        return Dev(localconfig.load())
+
+    def default_system(self) -> Path:
+        """Return out/userspace's system image."""
+        return SYSTEM
+
+    def add_own(self, sub: argparse._SubParsersAction) -> None:
+        """Add the engineering ABL, the checks, the boot image, the release check, the logs and the downloads."""
+        sub.add_parser("stage-abl")
+        check = sub.add_parser("check")
+        check.add_argument(
+            "--installer",
+            action="store_true",
+            help="the installer's check: controllers SteamVR does not see, missed performance limits and a headset "
+            "that moved during the IMU check only warn",
+        )
+        check.add_argument(
+            "--part",
+            choices=DevChecks.PARTS,
+            default="",
+            help="one part only: the system, the head IMU or Valve's session",
+        )
+        sub.add_parser(
+            "boot-image", help="out/kernel/valve-boot.img from out/kernel, out/dev and the backup's recovery"
+        )
+        release = sub.add_parser("release-check", help="the automated part of docs/release-checklist.md")
+        release.add_argument("--attended", action="store_true", help="also what needs someone near: tones, a suspend")
+        bundle = sub.add_parser("support-bundle", help="logs for a bug report, identifiers masked, into out/support")
+        bundle.add_argument("--output", type=Path)
+        sub.add_parser("prefetch", help="what the headset's build downloads, into cache/headset/phoenix first")
+
+    def before_headset(self, args: argparse.Namespace) -> int | None:
+        """Fetch the downloads before the install touches the headset: no headset needed."""
+        if args.command != "prefetch":
+            return None
         try:
             prefetch.prefetcher().run()
         except (ValueError, OSError) as exc:
             print(f"error: {exc}; nothing on the headset changed", file=sys.stderr)
             return 1
         return 0
-    dev = Dev(localconfig.load())
-    try:
+
+    def run_own(self, dev: maintenance.Maintenance, args: argparse.Namespace) -> int | None:  # noqa: PLR0911  # one per command
+        """Run the PICO 4's own commands."""
+        if not isinstance(dev, Dev):
+            return None
         if args.command == "stage-abl":
             folder = WORK / ("stage-abl-" + dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S"))
             folder.mkdir(parents=True)
             Headset(dev.s, folder).stage_abl()
-        elif args.command == "check":
+            return 0
+        if args.command == "check":
             return dev.check(installer=args.installer, part=args.part)
-        elif args.command == "install":
-            dev.install(
-                args.system,
-                format_data=args.format_data,
-                boot=args.boot,
-                on_headset=args.on_headset,
-                packages=args.packages,
-            )
-        elif args.command == "boot-image":
+        if args.command == "boot-image":
             print(dev.boot_image())
-        elif args.command == "release-check":
+            return 0
+        if args.command == "release-check":
             return dev.release_check(attended=args.attended)
-        elif args.command == "support-bundle":
+        if args.command == "support-bundle":
             print(dev.support_bundle(args.output))
-        elif args.command == "restore":
-            dev.restore(installed=args.installed, only=args.only)
-        elif args.command == "restore-partition":
-            dev.restore_partition(args.partition, reboot=not args.no_reboot)
-        elif args.command == "ssh":
-            print(dev.ssh(" ".join(args.words), 600, check=False))
-        elif args.command == "edl":  # Headset.edl runs edl-ng
-            dev.to_edl()
-            print("the headset is in EDL mode; edl-ng's reset or a long press of the power key starts it again")
-        else:
-            getattr(dev, args.command)()
-    except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    return 0
+            return 0
+        return None
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+main = Commands().main

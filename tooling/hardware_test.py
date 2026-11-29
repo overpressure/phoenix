@@ -871,7 +871,7 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901  # every option ch
             p.add_argument("--backup", type=Path, required=True, help="verified original device backup")
             p.add_argument("--confirm-device", required=True, help="repeat --serial to authorize boot writes")
     args = ap.parse_args(argv)
-    device.default_tools(args)
+    device.COMMANDS.default_tools(args)
     if args.command == "preflight" and args.rootfs is None:
         args.rootfs = newest_rootfs()
     try:
