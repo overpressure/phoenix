@@ -112,7 +112,8 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 2. Accept the disclaimer, add the PICO 4 with **+** and open it.
 3. Click **Install** and follow the app. It checks your computer and the headset, backs the headset up, then
    installs. In between you switch on developer mode and USB debugging in PICO OS; the headset builds its new
-   system itself, over your computer's internet connection.
+   system itself, over your computer's internet connection (or from what your computer downloaded first, if you
+   tick that before the start).
 4. When the app says so, unplug the headset and put it on.
 
 **Upgrade** installs a newer release and keeps your data. **Restore to stock** brings PICO OS back from the
