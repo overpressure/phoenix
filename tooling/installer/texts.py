@@ -159,14 +159,25 @@ USB_DEBUGGING = Ask(
     "turn it off there whenever you like.",
     fields=(Field("keep", "Keep USB debugging on in PICO OS", choice=True),),
 )
+#: Where the build's downloads come from, asked before the install and the upgrade start.
+DOWNLOADS = Ask(
+    "downloads",
+    "form",
+    "Downloads",
+    "The headset downloads what its build needs, about 3 GB, through this computer's internet connection. Or this "
+    "computer downloads it all first, before anything on the headset changes, and keeps it: an upgrade then "
+    "downloads only what changed, at the cost of the disk space and of sending it over the cable.",
+    fields=(Field("here", "Download on this computer first and keep it", choice=True),),
+)
+DOWNLOADS_ON_HEADSET = "The headset downloads its packages itself, through this computer's connection."
 #: PICO OS's first start after the restore wrote its system: the debug start, which the installer goes on from.
 PICO_OS_FIRST_START = Ask(
     "pico-os-first-start",
     "action",
     "PICO OS starts",
-    "PICO OS has started with a fresh setup on the headset. Keep the cable in: this first start may update the "
-    "headset's lens and fan controller, and the installer goes on by itself to put PICO OS's own bootloader back. "
-    "You can go through PICO OS's setup now or once the restore has finished.",
+    "PICO OS has started on the headset. Keep the cable in and leave the headset as it is: this first start may "
+    "update the headset's lens and fan controller, and the installer goes on by itself to put PICO OS's own "
+    "bootloader back, which restarts it. Its setup comes once the restore has finished.",
 )
 PICO_OS_SETUP = Ask(
     "pico-os",
@@ -181,12 +192,18 @@ PICO_OS_SETUP = Ask(
 #: How long the install takes, as its consent says.
 INSTALL_TIME = "About 20 minutes."
 RESTORED = (
-    "Your headset runs PICO OS again, with the system and the bootloader from your backup. Its bootloader stays "
-    "unlocked, as the install left it. Keep your backup: the installer can install the system again from here."
+    "Your headset runs PICO OS again, with the system and the bootloader from your backup. Put it on and go through "
+    "PICO OS's setup now: it starts fresh. If the headset has switched itself off, hold its power button to start it. "
+    "Its bootloader stays unlocked, as the install left it. Keep your backup: the installer can install the system "
+    "again from here."
 )
 #: The end of the restore, by the owner's choice of USB debugging.
 DEBUGGING_KEPT = "USB debugging stays on in PICO OS: turn it off in Developer settings when you no longer need it."
 DEBUGGING_OFF = "USB debugging is off in PICO OS, as a fresh setup has it."
+DEBUGGING_UNSTORED = (
+    "PICO OS has not stored USB debugging in both its properties: it may be off after the restore. The task's log "
+    "shows what it holds."
+)
 DEBUGGING_LOST = (
     "USB debugging did not stay on in PICO OS. Turn it on in Developer settings (Settings, General, About: tap the "
     "software version seven times; then Developer, USB debugging)."

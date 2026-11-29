@@ -242,7 +242,7 @@ class PlanTests(unittest.TestCase):
         )
         # The build and install shows its parts: their estimates make the task's.
         build = next(t for t in stages[3].tasks if t.id == "install")
-        self.assertEqual([p.title for p in build.parts][1], "Build the system")
+        self.assertEqual([p.title for p in build.parts][1], "Build the system on the headset")
         self.assertEqual(
             sum(progress_lines.estimate_seconds(p.estimate) or 0 for p in build.parts),
             progress_lines.estimate_seconds(build.estimate),
@@ -884,7 +884,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("timed out waiting for PICO OS's check", str(failed.exception))
         self.assertIn("keep the headset on your head", ctx.note.call_args.args[0].lower())
 
-    def restore_ctx(self, choices: dict[str, str], adb: str = "device") -> tuple[mock.Mock, list[str]]:
+    def restore_ctx(
+        self, choices: dict[str, str], adb: str = "device", stored: str = "mtp,adb\nmtp,adb\n"
+    ) -> tuple[mock.Mock, list[str]]:
         """Return a run's context for the restore's PICO OS tasks, and the adb shell commands it ran."""
         clock = FakeClock()
         ctx = mock.Mock(clock=clock)
@@ -899,6 +901,8 @@ class WorkflowTests(unittest.TestCase):
                 return adb + "\n"
             if "shell" in argv:
                 shell.append(argv[-1])
+            if argv[-1] == debugstart.STORED:
+                return stored
             return "1\n" if "sys.pxr.init.status" in text else "List of devices attached\nSERIAL\tdevice\n"
 
         ctx.output.side_effect = output
@@ -920,6 +924,33 @@ class WorkflowTests(unittest.TestCase):
         self.plan.restored(ctx)
         self.assertEqual(shell, [])
 
+    def test_the_downloads_are_the_headsets_unless_the_owner_chose_this_computer(self):
+        for ticked, runs, on_headset in (("", [], "1"), ("1", ["prefetch"], "0")):
+            ctx = mock.Mock()
+            ctx.ask.side_effect = lambda ask, ticked=ticked: {"here": ticked} if ask.id == "downloads" else {}
+            with mock.patch.object(self.plan, "run_step") as run_step:
+                self.plan.prefetch(ctx)
+            self.assertEqual([c.args[1] for c in run_step.call_args_list], runs)
+            remembered = ctx.remember.call_args.args[0]
+            ctx.recall.side_effect = lambda task, remembered=remembered: remembered if task == "prefetch" else ""
+            values = self.plan.step_values(ctx, "install")
+            self.assertEqual(values["download_on_headset"], on_headset)
+        self.assertTrue(texts.DOWNLOADS.fields[0].choice)  # unticked by default: the headset downloads
+        install = next(s for s in HEADSET.steps() if s.key == "install")
+        self.assertEqual(install.command({"download_on_headset": "1"})[-1], "--download-on-headset")
+        self.assertNotIn("--download-on-headset", install.command({"download_on_headset": "0"}))
+
+    def test_the_upgrade_asks_for_the_cable_only_when_the_headset_does_not_answer(self):
+        ctx = mock.Mock()
+        link = mock.Mock()
+        with mock.patch.object(self.plan, "link", return_value=link):
+            link.answers.return_value = True
+            self.plan.plug_in_upgrade(ctx)
+            ctx.ask.assert_not_called()
+            link.answers.return_value = False
+            self.plan.plug_in_upgrade(ctx)
+        ctx.ask.assert_called_once_with(texts.UPGRADE_PLUG_IN)
+
     def test_kept_usb_debugging_is_switched_on_as_pico_os_s_own_switch_does_and_checked_at_the_end(self):
         ctx = mock.Mock()
         ctx.ask.side_effect = lambda ask: {"keep": "1"} if ask.id == "usb-debugging" else {}
@@ -927,7 +958,14 @@ class WorkflowTests(unittest.TestCase):
         ctx.remember.assert_called_once_with(plan.KEEP_DEBUGGING)
         ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING})
         self.plan.pico_os_setup(ctx)
-        self.assertEqual(shell[-1], debugstart.SWITCH_ON)
+        # The switch, then both properties read until they hold adb, then the storage synced.
+        self.assertEqual(shell[-3:], [debugstart.SWITCH_ON, debugstart.STORED, "sync"])
+        ctx.note.assert_not_called()
+        # One property without adb (the vendor's, which PICO OS's init copies over the other at each start): told.
+        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, stored="mtp,adb\n\n")
+        self.plan.pico_os_setup(ctx)
+        self.assertEqual(ctx.note.call_args.args, (texts.DEBUGGING_UNSTORED, "warning"))
+        self.assertEqual(shell[-1], "sync")
         # Developer mode first, then the switch off and on: it stores the USB functions only when they change.
         self.assertLess(debugstart.SWITCH_ON.index("development_settings_enabled 1"), debugstart.SWITCH_ON.index("0"))
         self.assertTrue(debugstart.SWITCH_ON.endswith("adb_enabled 1"))

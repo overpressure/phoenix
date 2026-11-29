@@ -269,10 +269,19 @@ class Phoenix(Headset):
                 "install",
                 "Install the system",
                 "Headset",
-                ("dev", "install", "{format_data}"),
+                ("dev", "install", "{format_data}", "{download_on_headset}"),
                 "From the maintenance stage 1: the headset builds its system on the data partition and puts it in "
                 "super; then boot, the keys and PICO OS's files, and it starts.",
-                (Param("format_data", "Format the data partition", "0", "flag", option="--format-data"),),
+                (
+                    Param("format_data", "Format the data partition", "0", "flag", option="--format-data"),
+                    Param(
+                        "download_on_headset",
+                        "The headset downloads everything itself",
+                        "0",
+                        "flag",
+                        option="--download-on-headset",
+                    ),
+                ),
                 writes=True,
             ),
             Step(
@@ -399,8 +408,14 @@ class Phoenix(Headset):
         ours = state == headsets.OVERPRESSURE and bool(found and found.facts)
         there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
         asked = {
-            INSTALL: (*(() if answering or ours else (texts.PLUG_IN,)), texts.CONSENT, wifi.ASK, ssh.PUBLIC_KEY),
-            UPGRADE: () if there else (texts.UPGRADE_PLUG_IN,),
+            INSTALL: (
+                *(() if answering or ours else (texts.PLUG_IN,)),
+                texts.CONSENT,
+                texts.DOWNLOADS,
+                wifi.ASK,
+                ssh.PUBLIC_KEY,
+            ),
+            UPGRADE: (texts.DOWNLOADS, *(() if there else (texts.UPGRADE_PLUG_IN,))),
             RESTORE: (texts.RESTORE_CONSENT, texts.USB_DEBUGGING, *(() if there else (texts.RESTORE_PLUG_IN,))),
             RESCUE: (texts.RESCUE_CONSENT,),
             CHECK: (texts.PUT_DOWN,),
