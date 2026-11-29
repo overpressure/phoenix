@@ -48,7 +48,7 @@ PACKAGES = [
     "dropbear",
     "dropbear-scp",
     "openssh-sftp-server",  # ssh/scp/sftp (Windows has an ssh client)
-    "zstd",  # pico4-install write --zstd: the system image arrives compressed
+    "zstd",  # the build host arrives as a zstd archive (build-on-headset.sh)
     "openssl",  # pico4-install: SHA-256 with the CPU's instructions (BusyBox's is 42 MB/s)
     "kmod",
     "dtc",

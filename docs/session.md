@@ -638,7 +638,7 @@ so they run in both sessions.
 
 ## Build
 
-The session's parts are packages of the userspace archive (overpressure's `build/build-userspace.sh`,
+The session's parts are packages of the userspace (overpressure's `build/build-userspace.sh`,
 [development.md](development.md)):
 
 | Package | Sources | Installs |
@@ -723,7 +723,7 @@ passed performance verdict.
 
 `overpressure dev check` runs the stage-2 checks on the installed system
 ([hardware-testing.md](hardware-testing.md)). After the userspace check and the head IMU, when the
-archive's manifest lists `deckard-steamvr-rel`, it stops the session (until SteamVR and the client have
+build's manifest lists `deckard-steamvr-rel`, it stops the session (until SteamVR and the client have
 exited), waits until the hottest zone is below 70 °C (180 s at most), runs
 `pico4-valve-session-check --seconds 30` (`VALVE_SESSION_*` in [tooling/checks/userspace.py](../tooling/checks/userspace.py))
 and keeps SteamVR's logs and the session user's journal with the results. The session runs again

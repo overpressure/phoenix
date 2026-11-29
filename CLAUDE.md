@@ -99,8 +99,8 @@ checks the links; a link may not leave this repository, so links to overpressure
   tag there and the pin here.
 - `src/`: the project's C sources outside the packages (`reboot/`, `splash/`). `pico4-slamd`, which
   runs PICO OS's head tracker (libSlam) in a bionic root, is a package of overpressure/packages.
-- The builds are overpressure's `overpressure/build/` scripts, run with this folder (the window's builder steps,
-  the headset's own build, `kernel build`, the weekly `upgrade-check.sh`); this headset's parts of them are
+- The builds are overpressure's `overpressure/build/` scripts, run with this folder (the headset's own build,
+  `kernel build`, the weekly `upgrade-check.sh`); this headset's parts of them are
   `userspace/build.sh` (its prefix, masks, ELF exceptions and adaptation hooks) and
   `userspace/build-on-headset-hook.sh` (the fan during the headset's own build). `scripts/`: `c-tests.sh` (the C
   tests of `src/`) and `preflight-hook.sh` (the PICO 4's checks in overpressure's preflight under PICO OS).
@@ -127,21 +127,17 @@ uv run ruff format --check devices/phoenix && uv run ruff check devices/phoenix 
                                                          # formatting, lint and types (make lint: also overpressure's)
 bash devices/phoenix/scripts/c-tests.sh                  # the C tests of src/
 overpressure build --firmware 5.13.7-global-seko   # stage-1 image -> out/, from the backup's boot
-# In the build container, as root (incremental; the project's packages from the pinned release of
+# The userspace build in the build container, as root, for its package check and manifest only: the
+# headset builds the system itself (incremental; the project's packages from the pinned release of
 # overpressure/packages; --refresh for new Valve packages; --packages DIR takes a checkout of it and
-# builds the recipes that differ from the pinned commit's, --build-packages every recipe, with native
-# clang/lld on x86-64). The image holds no file of PICO OS's: dev install writes them to the data
-# partition from the headset's own backup (docs/install.md#pico-oss-files):
+# builds the recipes that differ from the pinned commit's). The image holds no file of PICO OS's: dev
+# install writes them to the data partition from the headset's own backup (docs/install.md#pico-oss-files):
 overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 # The headset stays in development mode (settings from .env). The installed system is the integration
-# test (docs/install.md): the image in the build container, then from the maintenance stage 1:
-overpressure container run -- bash overpressure/build/build-system-image.sh devices/phoenix \
-    out/userspace/pico4-userspace.tar.zst out/userspace/pico4-system.img
-# Commands that touch the headset ask the disclaimer first; unattended (an agent, a script):
-# overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
-overpressure dev recovery && overpressure dev install   # boot, super, data; starts it
-overpressure dev install --on-headset   # the headset builds the system itself (the installer's way)
+# test (docs/install.md). Commands that touch the headset ask the disclaimer first; unattended (an
+# agent, a script): overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
+overpressure dev recovery && overpressure dev install   # the headset builds the system into super; boot, data; starts it
 overpressure dev installed && overpressure dev check    # reconnect after a reboot; check
 # Back to stock only when the user asks: the installer's restore (overpressure restore, or
 # the app's Restore to stock), or by hand overpressure dev restore, then after PICO OS's setup
@@ -163,7 +159,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
   (`tooling/development/device.py`); extend that list only after a run.
 - **Private data.** Never commit or redistribute device data or vendor files: `backup/`,
   `assets/` (engineering ABL, firehose, GPU firmware, sensor data), `out/`, `cache/` and `.env`
-  are ignored on purpose. Valve's packages and the built userspace archives are private too.
+  are ignored on purpose. Valve's packages and the built userspace are private too.
   Docs and code must not contain device serials or similar identifiers; they belong in `.env`.
 - **Valve's kernel.** The kernel and device tree are ours to change, as commits on overpressure/linux's
   layer branches (`common/7.2`, `sm8250/7.2`, `phoenix/7.2`), by pull request merged with a merge commit
@@ -220,16 +216,15 @@ passed.
   stage-abl`). The stock ABL reports `DeviceUnlocked=true`, and the runner refuses it. Writing
   boot also needs the per-session `fastboot oem <token> unlock` authorization, which the tools
   derive from the identity.
-- **Iterate on the installed system.** `dev install SYSTEM_IMAGE` writes the boot image
-  (`out/kernel/valve-boot.img`, or `--boot PATH`) and the system image from the maintenance stage 1,
-  which it enters by itself from a running installed system, skipping what is there by hash; a new
+- **Iterate on the installed system.** `dev install` sends the tree's build part, builds the system on
+  the data partition in the maintenance stage 1 (which it enters by itself from a running installed system)
+  and makes its file system straight in `super`, then writes the boot image (`out/kernel/valve-boot.img`, or
+  `--boot PATH`); overpressure's build/build-on-headset.sh comes with the tree, `pico4-install` with stage 1. A new
   kernel comes from `kernel fetch` (or `kernel build`) and `dev boot-image`;
   `dev installed` reconnects after a reboot, `dev check` runs the acceptance runner's stage-2 checks,
   `dev ssh CMD` a command. The session runs only on Valve's kernel, not in the maintenance stage 1. A
   changed stage-1 image needs `overpressure build`, `dev image` and `dev flash` (dev image takes
-  the stage-1 image as it is); the installed system's boot image holds no stage 1. `dev install
-  --on-headset` sends the tree's build part and builds on the data partition: in the installed system when it
-  runs, else in stage 1; overpressure's build/build-on-headset.sh comes with the tree, `pico4-install` with stage 1.
+  the stage-1 image as it is); the installed system's boot image holds no stage 1.
 - **Deadlines.** Device-side deadlines return the headset to fastboot; `dev reboot` starts
   stage 1 from there without a flash. The dev image's maximum runtime (an hour) counts from the
   last `overpressure dev` command, which renews it; plain `ssh` does not. A kernel panic reboots after 5 s (`panic=5`, the

@@ -32,7 +32,7 @@ release in `/usr/share/pico4/version`; a release build's commit carries no `-dir
    next `bN`. That change, with the README's *Newest release* row, goes to `main` by pull request like every change.
 3. **The image.** Build from clean checkouts of this repository and overpressure, the whole path of the
    [README](../README.md#install), with the package lock on, in a new build root: a second such build gives the
-   same archive and system image ([userspace.md](userspace.md#reproducible-builds)). Run the
+   same image root and file system ([userspace.md](userspace.md#reproducible-builds)). Run the
    [checklist](release-checklist.md) on that image.
 4. **The tag.** An annotated tag on that commit of `main`, named exactly as the version: its first line the
    release's title, the rest the release's own words, the checklist's results and what is known not to work. Then

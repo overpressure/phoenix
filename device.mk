@@ -11,7 +11,7 @@ PHOENIX := devices/phoenix
 image: ## PICO 4: stage-1 boot image for FIRMWARE in out/
 	$(PYTHON) -m overpressure --device phoenix build --firmware $(FIRMWARE)
 
-userspace: ## PICO 4: userspace archive in USERSPACE/, in the build container (USERSPACE_FLAGS+=--refresh for new packages)
+userspace: ## PICO 4: the userspace build in the build container, its manifest in USERSPACE/ (USERSPACE_FLAGS+=--refresh for new packages)
 	$(PYTHON) -m overpressure container run -- bash overpressure/build/build-userspace.sh $(PHOENIX) $(BUILD_ROOT) $(USERSPACE) $(USERSPACE_FLAGS)
 
 qemu-stage1: ## PICO 4, optional: stage 1 on the QEMU test kernel, about 3 min

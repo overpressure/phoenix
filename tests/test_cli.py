@@ -40,7 +40,6 @@ class TouchesTests(unittest.TestCase):
             ["dev", "boot-image"],
             ["device", "verify-backup", "--backup", "x"],
             ["device", "fetch-unlock-files"],
-            step("userspace"),
             step("tools"),
         ]
         for argv in touching:

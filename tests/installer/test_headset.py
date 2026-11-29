@@ -500,8 +500,8 @@ class DevTests(HeadsetFixture):
             self.calls[flash - 1], ["fastboot", "-s", "FB1", "oem", device.unlock_token(1234567), "unlock"]
         )
 
-    def install_setup(self) -> tuple[devloop.Dev, Path]:
-        """Return the dev loop on a headset whose backup has partition maps and PICO OS's files, and a system image."""
+    def install_setup(self) -> devloop.Dev:
+        """Return the dev loop on a headset whose backup has partition maps and PICO OS's files."""
         backup = Path(self.settings.backup)
         (backup / "lun0").mkdir(exist_ok=True)
         rows = "".join(
@@ -516,8 +516,6 @@ class DevTests(HeadsetFixture):
         kernel_dir = self.root / "kernel"
         kernel_dir.mkdir(exist_ok=True)
         (kernel_dir / "valve-boot.img").write_bytes(b"install boot")
-        system = self.root / "pico4-system.img"
-        system.write_bytes(b"system image")
         # PICO OS's files from the backup (stockfiles.from_backup reads a real backup's partitions).
         self.stock = {"schema": 1, "firmware": "5.13.7", "files": {}}
 
@@ -530,10 +528,10 @@ class DevTests(HeadsetFixture):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.fastboot_listed = False  # stage 1 runs: the headset is not in fastboot
-        return self.make(), system
+        return self.make()
 
     def test_the_install_takes_its_sizes_and_pico_oss_files_from_the_backup(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         # Sizes from the backup's partition maps, not from the headset.
         self.assertEqual(dev.partition_size("boot"), 24576 * 4096)
         self.assertEqual(dev.partition_size("super"), 2097152 * 4096)
@@ -558,7 +556,7 @@ class DevTests(HeadsetFixture):
         self.assertNotIn("USB link", str(raised.exception))
 
     def test_install_refuses_another_panel_before_any_write(self):
-        dev, system = self.install_setup()
+        dev = self.install_setup()
         verified = "console=x overpressure.part=recovery msm_drm.dsi_display0=qcom,mdss_dsi_sharp_ls026b3sa_90_video:"
         dev.ssh = lambda command, *_, **__: verified if command == "cat /proc/cmdline" else ""
         dev.check_before_install()  # the panel the path has run on
@@ -571,10 +569,10 @@ class DevTests(HeadsetFixture):
         )
         _real_connect, dev.connect = dev.connect, lambda *, flashed=True: "recovery"  # noqa: ARG005  # the signature
         with self.assertRaisesRegex(ValueError, "nt57900.*not verified"):
-            dev.install(system)
+            dev.install()
 
     def test_release_check_records_every_result_and_fails_on_one(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         dev.check = lambda *, installer=False, part="": 0  # noqa: ARG005  # dev check's signature
         answers = {
             "pico4-listeners": "sshd tcp/22",
@@ -603,7 +601,7 @@ class DevTests(HeadsetFixture):
             self.assertEqual(dev.release_check(), 1)
 
     def test_the_suspend_check_runs_detached_through_the_link_loss(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         dev.check = lambda *, installer=False, part="": 0  # noqa: ARG005  # dev check's signature
         sent: list[str] = []
         reads = [RuntimeError("ssh.exe failed (255)"), "", '{"status": "passed", "suspended": true}']
@@ -639,7 +637,7 @@ class DevTests(HeadsetFixture):
         self.assertIn("within 240 s", record["suspend with sound"]["output"])
 
     def test_release_check_fails_a_still_gate_that_lost_the_headset(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         dev.check = lambda *, installer=False, part="": 0  # noqa: ARG005  # dev check's signature
         answers = {
             "pico4-listeners": "sshd tcp/22",
@@ -658,7 +656,7 @@ class DevTests(HeadsetFixture):
         self.assertTrue(devloop.still_gate_lost("no pose"))
 
     def test_the_still_gate_waits_for_a_settled_session(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         dev.check = lambda *, installer=False, part="": 0  # noqa: ARG005  # dev check's signature
         order: list[str] = []
         start = dev.clock.monotonic()
@@ -677,7 +675,7 @@ class DevTests(HeadsetFixture):
         self.assertLess(dev.clock.monotonic() - start, 75)
 
     def test_release_check_fails_a_slow_boot(self):
-        dev, _ = self.install_setup()
+        dev = self.install_setup()
         dev.check = lambda *, installer=False, part="": 0  # noqa: ARG005  # dev check's signature
         slow = "Startup finished in 2.1s (kernel) + 1min 2.5s (userspace) = 1min 4.6s\n"
         dev.ssh = lambda command, *_, **__: (
@@ -715,25 +713,24 @@ class DevTests(HeadsetFixture):
         (self.root / "dev/installed.json").write_text("{}")
         build = self.root / "out" / "userspace"
         build.mkdir(parents=True)
-        (build / "pico4-userspace.tar.zst").write_bytes(b"archive")
-        digest = hashlib.sha256(b"archive").hexdigest()
-        manifest = {"archive": {"sha256": digest, "bytes": 7}, "packages": {}}
-        (build / "pico4-userspace.manifest.json").write_text(json.dumps(manifest))
+        manifest = json.dumps({"schema": 2, "installed_bytes": 7, "packages": {}}).encode()
+        (build / "pico4-userspace.manifest.json").write_bytes(manifest)
+        digest = hashlib.sha256(manifest).hexdigest()
         dev = self.make(
             {
                 "cat /proc/1/comm /proc/cmdline": "systemd\nconsole=x",
                 "cat /proc/1/comm /etc/overpressure/install-id": "systemd\ndev-loop\n1234567",
-                "userspace-archive.sha256": digest,
+                "userspace-build.sha256": digest,
             }
         )
         looked = []
-        real = devloop.hw.manifest_archive_sha256
-        with patch.object(devloop.hw, "manifest_archive_sha256", lambda p: looked.append(p) or real(p)):
+        real = devloop.acceptance.build_id
+        with patch.object(devloop.acceptance, "build_id", lambda p: looked.append(p) or real(p)):
             dev.reboot()
         self.assertTrue(looked)
         self.assertTrue(all(self.root in p.parents for p in looked), looked)  # never the checkout's own out/
         state = json.loads((self.root / "dev/state.json").read_text())
-        self.assertEqual((state["installed"], state["sha256"]), (True, digest))
+        self.assertEqual((state["installed"], state["build"]), (True, digest))
 
     def test_restore_flashes_the_verified_backup_boot_image(self):
         # The backup's boot goes back on the engineering ABL, after the unlock token's authorization.
