@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 
 from devices.phoenix.tooling import USB_MODES, localconfig, qualcomm
-from devices.phoenix.tooling.devloop import INSTALLED
-from devices.phoenix.tooling.look import ALLOW_DEBUGGING, NO_KEY, NOT_ANSWERING, REBOOT_FROM_RECOVERY, Look
+from devices.phoenix.tooling.look import ALLOW_DEBUGGING, REBOOT_FROM_RECOVERY, Look
 from overpressure.api.v1 import headset as headsets
+from overpressure.api.v1.look import NO_KEY, NOT_ANSWERING
+from overpressure.api.v1.maintenance import INSTALLED
 
 FINGERPRINT = "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/1:user/dev-keys"
 EDL = (0x05C6, 0x9008)

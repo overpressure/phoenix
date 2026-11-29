@@ -325,13 +325,5 @@ class Commands(devicecli.DeviceCommands):
 
 
 COMMANDS = Commands()
-#: overpressure's device commands under the names the PICO 4's tooling knows.
-confirm = devicecli.confirm
-restart_bootloader = devicecli.restart_bootloader
-restore_all = devicecli.restore_all
-unlock_step = devicecli.unlock_step
-run_dump = devicecli.run_dump
-default_tools = COMMANDS.default_tools
-parser = COMMANDS.parser
-dispatch = COMMANDS.dispatch
+#: The command line (the registry runs a command's main).
 main = COMMANDS.main

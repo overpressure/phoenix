@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4's downloads: through overpressure's web (headset interface 1.5)."""
+"""The PICO 4's downloads: through overpressure's web."""
 
 from __future__ import annotations
 

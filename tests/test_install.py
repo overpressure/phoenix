@@ -11,12 +11,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from devices.phoenix import tooling
 from devices.phoenix.tooling import HEADSET, devloop, localconfig
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import install as plan
 from overpressure.api.v1 import backup as backups
-from overpressure.api.v1 import doctor, qualcomm, ssh, tools, usbaccess, wifi
+from overpressure.api.v1 import doctor, maintenance, qualcomm, roles, ssh, tools, usbaccess, wifi
 from overpressure.api.v1 import progress as progress_lines
 from overpressure.api.v1.doctor import Check
 from overpressure.api.v1.headset import BackupSet
@@ -39,10 +38,6 @@ PRINTGPT = f"""[INFO]  Serial Number: {EDL}
 [INFO]  --- Partitions LUN 1 ---
 [INFO]  --- GPT Header LUN 2 ---
 """
-
-
-#: The install's and the upgrade's last check: none where the check is a workflow of its own (#74).
-END_CHECK = [] if tooling.CHECK_WORKFLOW else ["check"]
 
 
 def edl_by_hand(edl: list[int]) -> Callable[..., object]:
@@ -238,9 +233,8 @@ class PlanTests(unittest.TestCase):
                 ["find", "identity", "panel"],
                 # The images take the backup's boot and recovery: after the backup, before the flash.
                 ["consent", "backup", "stage-abl", "unlock", *images, "flash", "maintenance"],
-                # The checks are a workflow of their own, which the finished page offers (#74); with an older
-                # overpressure the install checks at its end.
-                ["wifi", "ssh-key", "install", "installed", "wifi-profile", *END_CHECK, "ready"],
+                # The checks are a workflow of their own, which the finished page offers.
+                ["wifi", "ssh-key", "install", "installed", "wifi-profile", "ready"],
             ],
         )
         # The build and install shows its parts: their estimates make the task's.
@@ -807,7 +801,7 @@ class PlanTests(unittest.TestCase):
         answers |= self.yes("ssh-key")
         ui = self.run_stages(("install",), answers)
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
-        self.assertEqual(self.commands(), ["dev install", "dev installed", *(["dev check"] if END_CHECK else [])])
+        self.assertEqual(self.commands(), ["dev install", "dev installed"])
         ssh = [(argv, data) for argv, data, _ in self.spawned if data is not None]
         self.assertEqual(len(ssh), 1)
         argv, data = ssh[0]
@@ -893,9 +887,9 @@ class PlanTests(unittest.TestCase):
 
 class ParserTests(unittest.TestCase):
     def test_edl_ng_output(self):
-        self.assertEqual(plan.edl_serial(PRINTGPT), EDL)
-        self.assertEqual(plan.edl_serial("no device"), "")
-        self.assertEqual(plan.edl_luns(PRINTGPT), [1, 2, 0])
+        self.assertEqual(qualcomm.edl_serial(PRINTGPT), EDL)
+        self.assertEqual(qualcomm.edl_serial("no device"), "")
+        self.assertEqual(qualcomm.edl_luns(PRINTGPT), [1, 2, 0])
 
 
 class AfterInstallTests(unittest.TestCase):
@@ -903,7 +897,7 @@ class AfterInstallTests(unittest.TestCase):
         after = HEADSET.after_install()
         self.assertEqual(after.title, "Unplug it and put it on")
         self.assertIn("sign in to Steam", after.text)
-        check = [("Check the headset", "", "check")] if tooling.CHECK_WORKFLOW else []
+        check = [("Check the headset", "", "check")]
         self.assertEqual([(a.label, a.step, a.workflow) for a in after.actions], check)
         self.assertEqual([(a.label, a.step, a.workflow) for a in HEADSET.finished_page("upgrade").actions], check)
         self.assertEqual(HEADSET.finished_page("check").title, "Checked")
@@ -930,8 +924,8 @@ class BackupSetTests(unittest.TestCase):
                     (work / name).write_text("key", encoding="utf-8")
                 here = HEADSET.backup_set()
                 self.assertEqual(sorted(here.files), ["id_ed25519", "id_ed25519.pub"])
-                (work / devloop.INSTALLED).write_text("{}", encoding="utf-8")
-                self.assertIn(devloop.INSTALLED, HEADSET.backup_set().files)
+                (work / maintenance.INSTALLED).write_text("{}", encoding="utf-8")
+                self.assertIn(maintenance.INSTALLED, HEADSET.backup_set().files)
             self.assertEqual(here.settings, {"PICO4_ADB_SERIAL": "ADB1", "PICO4_EDL_SERIAL": "EDL1"})
             self.assertEqual(here.folder, settings.path("backup"))
             saved = {}
@@ -978,27 +972,11 @@ class WorkflowTests(unittest.TestCase):
     def setUp(self):
         self.plan = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: 0)
 
-    def test_with_an_older_overpressure_the_install_and_upgrade_check_at_their_end(self):
-        # Without Workflow.changes (interface 1.3) the check is no workflow of its own: it would erase the
-        # install's record when it finished.
-        with (
-            mock.patch.object(tooling, "CHECK_WORKFLOW", new=False),
-            mock.patch.object(plan, "CHECK_WORKFLOW", new=False),
-        ):
-            self.assertNotIn("check", [w.key for w in HEADSET.workflows()])
-            self.assertNotIn("check", [a.workflow for a in HEADSET.after_install().actions])
-            install = next(s for s in self.plan.stages() if s.id == "install")
-            self.assertEqual([t.id for t in install.tasks][-2:], ["check", "ready"])
-            upgrade = next(s for s in self.plan.upgrade_stages() if s.id == "install")
-            self.assertEqual([t.id for t in upgrade.tasks][-2:], ["check", "ready"])
-        if tooling.CHECK_WORKFLOW:  # an overpressure with Workflow.changes
-            self.assertIn("check", [w.key for w in HEADSET.workflows()])
-            self.assertFalse(next(w for w in HEADSET.workflows() if w.key == "check").changes)
-
     def test_the_workflows_in_order_with_their_plans(self):
-        check = ["check"] if tooling.CHECK_WORKFLOW else []
-        self.assertEqual([w.key for w in HEADSET.workflows()], ["install", "upgrade", "restore", "rescue", *check])
-        self.assertEqual([w.erases for w in HEADSET.workflows()], [True, False, True, True, *[False for _ in check]])
+        self.assertEqual([w.key for w in HEADSET.workflows()], ["install", "upgrade", "restore", "rescue", "check"])
+        self.assertEqual([w.erases for w in HEADSET.workflows()], [True, False, True, True, False])
+        # The check leaves the install's record: it changes nothing.
+        self.assertFalse(next(w for w in HEADSET.workflows() if w.key == "check").changes)
         self.assertEqual([s.id for s in self.plan.check_stages()], ["check"])
         # Nothing of the check writes to the headset.
         self.assertFalse(any(t.writes for s in self.plan.check_stages() for t in s.tasks))
@@ -1031,7 +1009,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual({k for k, t in build.items() if t.done is None}, {"kernel", "boot-image"})
         tasks = [t.id for t in stages["install"].tasks]
         # This version's maintenance system is written first: the headset's build and the write need its tools.
-        self.assertEqual(tasks, ["plug-in", "flash", "maintenance", "install", "installed", *END_CHECK, "ready"])
+        self.assertEqual(tasks, ["plug-in", "flash", "maintenance", "install", "installed", "ready"])
         self.assertNotIn("--format-data", " ".join(self.plan.steps["install"].argv))
 
     def test_the_upgrade_waits_for_fastboot_and_its_maintenance_system_here_where_a_wait_asks_for_a_replug(self):
@@ -1074,8 +1052,8 @@ class WorkflowTests(unittest.TestCase):
             self.plan.restore_maintenance(ctx)
         dev.assert_not_called()
         self.assertIn("only its bootloader", ctx.note.call_args.args[0])
-        ctx.remember.assert_called_once_with(plan.PICO_OS_RAN)
-        ctx.recall.return_value, ctx.completed.return_value = plan.PICO_OS_RAN, False
+        ctx.remember.assert_called_once_with(roles.STOCK_RAN)
+        ctx.recall.return_value, ctx.completed.return_value = roles.STOCK_RAN, False
         self.assertTrue(self.plan.restore_written("system")(ctx))
 
     def test_a_restore_after_an_install_that_stopped_early_writes_only_the_bootloader(self):
@@ -1099,7 +1077,7 @@ class WorkflowTests(unittest.TestCase):
                 restore.restore_maintenance(ctx)
             dev.return_value.start_from_fastboot.assert_called_once_with()
             dev.return_value.recovery.assert_not_called()
-            ctx.remember.assert_called_once_with(plan.PICO_OS_RAN)  # the system, data and recovery are skipped
+            ctx.remember.assert_called_once_with(roles.STOCK_RAN)  # the system, data and recovery are skipped
             self.assertIn("still on the headset", ctx.note.call_args.args[0])
 
             # Once the install wrote the maintenance system, or an install ever finished, the system was replaced.
@@ -1196,9 +1174,9 @@ class WorkflowTests(unittest.TestCase):
         with mock.patch.object(plan, "AskingDev") as dev:
             restore.restore_maintenance(ctx)
         dev.return_value.recovery.assert_not_called()
-        ctx.remember.assert_called_once_with(plan.EDL_ONLY)
+        ctx.remember.assert_called_once_with(roles.EDL_ONLY)
         self.assertEqual(ctx.note.call_args.args[0], plan.EDL_RESTORE)
-        ctx.recall.side_effect = lambda task: plan.EDL_ONLY if task == "maintenance" else ""
+        ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == "maintenance" else ""
         ctx.completed.return_value = False
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
         done = {key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None}
@@ -1226,10 +1204,10 @@ class WorkflowTests(unittest.TestCase):
                 mock.patch.object(restore, "back_in_fastboot", return_value=True),
             ):
                 restore.restore_maintenance(ctx)
-            ctx.remember.assert_called_once_with(plan.PICO_OS_STUCK)
+            ctx.remember.assert_called_once_with(roles.STOCK_STUCK)
             self.assertEqual(ctx.note.call_args.args[0], plan.STUCK)
             dev.return_value.recovery.assert_not_called()
-            ctx.recall.side_effect = lambda task: plan.PICO_OS_STUCK if task == "maintenance" else ""
+            ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == "maintenance" else ""
             ctx.completed.return_value = False
             tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
 
@@ -1249,9 +1227,9 @@ class WorkflowTests(unittest.TestCase):
             with mock.patch.object(restore, "run_step", side_effect=lambda _ctx, key: order.append(key)):
                 tasks["bootloader-first"].run(ctx)
             self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
-            self.assertEqual(order, ["restore-abl", f"remember {plan.BOOTLOADER_WRITTEN}"])
+            self.assertEqual(order, ["restore-abl", f"remember {roles.BOOTLOADER_WRITTEN}"])
             ctx.recall.side_effect = lambda task: {
-                "maintenance": plan.PICO_OS_STUCK,
+                "maintenance": roles.STOCK_STUCK,
                 "bootloader-first": "written",
             }.get(task, "")
             self.assertTrue(done("restore-abl"))
@@ -1263,7 +1241,7 @@ class WorkflowTests(unittest.TestCase):
             with mock.patch.object(plan, "AskingDev") as dev:
                 restore.restore_maintenance(ctx)
             dev.return_value.start_from_fastboot.assert_not_called()
-            ctx.remember.assert_called_once_with(plan.PICO_OS_STUCK)
+            ctx.remember.assert_called_once_with(roles.STOCK_STUCK)
 
     def test_a_headset_is_stuck_when_it_comes_back_to_fastboot_and_starts_when_pico_os_answers(self):
         ctx = mock.Mock()
@@ -1359,7 +1337,7 @@ class WorkflowTests(unittest.TestCase):
             work = Path(folder)
             with mock.patch.object(devloop, "WORK", work):
                 self.assertIn("install it first", HEADSET.workflow_problem("upgrade"))
-                (work / devloop.INSTALLED).write_text("{}", encoding="utf-8")
+                (work / maintenance.INSTALLED).write_text("{}", encoding="utf-8")
                 self.assertEqual(HEADSET.workflow_problem("upgrade"), "")
             backup = work / "backup"
             with mock.patch.object(HEADSET, "backup_set", return_value=mock.Mock(folder=backup)):

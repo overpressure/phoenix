@@ -232,10 +232,9 @@ passed.
 - **Venus.** A firmware exception can end the driver's recovery in an interrupt storm that starves storage or
   in a panic; both reboot the headset by themselves. Run decoder experiments that may crash it with the user near.
 - **Windows NCM.** Valve's kernel takes Windows 11's NCM driver as it is: neither the installed system nor
-  the maintenance stage 1 needs an initialization, and running it on a working link disturbs it. Only a stage 1
-  on the stock kernel (the acceptance runner's, or a dev image without `recovery_kernel: valve` in
-  `out/dev/dev-image.json`) needs `overpressure/windows_ncm.py` (UsbDk) after each boot; the dev loop and the
-  runner send it only there.
+  the maintenance stage 1 needs an initialization, and running it on a working link disturbs it. Only the
+  acceptance runner's stage 1 on the stock kernel needs `overpressure/windows_ncm.py` (UsbDk) after each boot; the
+  runner sends it only there.
 - Binary files from the device: use `ssh` directly; `dev ssh` decodes output as text.
 
 ## Environment quirks

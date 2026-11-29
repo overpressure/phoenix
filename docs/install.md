@@ -267,8 +267,8 @@ files the image shares; about 1 MB) goes over SSH, and
   the same schedule, fetching only what its cache still lacks; any other failure of pacman fails at once. What a
   stopped build downloaded stays, checked by its hash, so a new start fetches only the rest. Before
   anything is written, the PC checks that it reaches GitHub and Valve's package servers; a host it doesn't reach
-  is named with why (TLS, the name, a timeout, the connection). With an overpressure of interface 1.5 or later,
-  this check and the kernel's download verify TLS with the PC's own verifier, as overpressure's downloads do
+  is named with why (TLS, the name, a timeout, the connection). This check and the kernel's download verify TLS
+  with the PC's own verifier, as overpressure's downloads do
   ([tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#downloads)).
 - **Where it runs.** `dev install --on-headset` (the installer's install and upgrade) builds in the installed system
   when it runs and keeps its data (its fan service runs); otherwise, as at the first install, the maintenance
@@ -416,8 +416,8 @@ keeping the data; it is offered only when `out/dev/installed.json` exists. *Chec
 runner's stage-2 checks on the installed system, one task each, so the window's list ticks them off one by one; it
 changes nothing, needs `out/dev/installed.json` too, and the install's and the upgrade's finished pages offer it
 (`overpressure install --workflow check` on the command line). A failed check ends it there; the system
-stays installed. It needs overpressure's interface 1.3 (`Workflow.changes`: a run starts afresh and leaves the
-install's record); with an older overpressure the install and the upgrade check at their end instead. *Restore to stock* brings back PICO OS and its
+stays installed; a run starts afresh and leaves the install's record (`Workflow.changes`). *Restore to stock* brings
+back PICO OS and its
 bootloader; it needs a backup on this computer, made by the install or imported. A finished workflow forgets
 the others' recorded progress (the install starts afresh after a restore).
 

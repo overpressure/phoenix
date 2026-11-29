@@ -257,7 +257,7 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
     debug_words = (DEBUG if debug else ()) + (trace_words(trace) if trace else ())
     if direct:
         extra = keyed_words(DIRECT, () if boot else DIRECT_ONESHOT, debug_words, cmdline_words)
-        drop = ("overpressure.", "pico4.")  # pico4.: a dev image from before interface 1.8
+        drop = ("overpressure.",)
     else:
         extra = keyed_words(EXTRA, debug_words, cmdline_words)
         drop = ()

@@ -85,7 +85,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_python_edl_entrypoint_keeps_arguments_separate(self):
         script = self.root / "tool with spaces" / "edl.py"
-        args = device.parser().parse_args(
+        args = device.COMMANDS.parser().parse_args(
             [*self.args("backup"), "--edl-script", str(script), "--edl-python", "venv/python.exe"]
         )
         command = device.devicecli.edl_command(args, "rl", str(self.backup), "--genxml")
@@ -97,7 +97,7 @@ class WorkflowTests(unittest.TestCase):
         base = [*self.args("backup"), "--edl-backend", "edl-ng", "--edl", "native tool.exe"]
         self.assertEqual(self.call(base), 1)
         self.assertEqual(self.call([*base, "--edl-luns", "0", "0"]), 1)
-        args = device.parser().parse_args([*base, "--edl-luns", "4", "0"])
+        args = device.COMMANDS.parser().parse_args([*base, "--edl-luns", "4", "0"])
         commands = device.devicecli.backup_commands(args)
         self.assertEqual(len(commands), 2)
         for command, lun in zip(commands, (4, 0), strict=False):
@@ -135,20 +135,20 @@ class WorkflowTests(unittest.TestCase):
         script = "import sys; sys.stdout.write('Dumping aop: 50.0% (1 / 2 MiB)\\rDumping aop: 100.0%\\n')"
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            self.assertIn("Dumping aop: 100.0%", device.run_dump([sys.executable, "-c", script]))
+            self.assertIn("Dumping aop: 100.0%", device.devicecli.run_dump([sys.executable, "-c", script]))
         self.assertEqual(out.getvalue().splitlines(), ["progress: reading aop (50%)", "progress: reading aop (100%)"])
         with self.assertRaisesRegex(process.CommandFailed, "failed"), contextlib.redirect_stderr(io.StringIO()):
-            device.run_dump([sys.executable, "-c", "print('ERROR: no answer')"])
+            device.devicecli.run_dump([sys.executable, "-c", "print('ERROR: no answer')"])
         noise = "print('libusb: warning [darwin_transfer_status] transfer error: timed out'); print('Dump completed')"
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertIn("Dump completed", device.run_dump([sys.executable, "-c", noise]))
+            self.assertIn("Dump completed", device.devicecli.run_dump([sys.executable, "-c", noise]))
         stalled = "print('libusb: error [submit_bulk_transfer] bulk transfer failed (dir = In): pipe is stalled')"
         with self.assertRaises(process.CommandFailed), contextlib.redirect_stderr(io.StringIO()):
-            device.run_dump([sys.executable, "-c", stalled])
+            device.devicecli.run_dump([sys.executable, "-c", stalled])
         # The error keeps the output's end; the backup's edl.log takes all of it from the error.
         script = "print('first line'); print('x' * 2000); print('ERROR: QUD write to COM5 timed out')"
         with self.assertRaises(process.CommandFailed) as caught, contextlib.redirect_stderr(io.StringIO()):
-            device.run_dump([sys.executable, "-c", script])
+            device.devicecli.run_dump([sys.executable, "-c", script])
         self.assertIn("first line", caught.exception.output)
         self.assertNotIn("first line", str(caught.exception))
 
@@ -160,7 +160,7 @@ class WorkflowTests(unittest.TestCase):
         fresh = self.root / "fresh"
         args[args.index("--backup") + 1] = str(fresh)
 
-        def fake(command: list[str], timeout: float = 60) -> str:  # noqa: ARG001  # device.run_dump's signature
+        def fake(command: list[str], timeout: float = 60) -> str:  # noqa: ARG001  # device.devicecli.run_dump's signature
             for name in ("abl.bin", "boot.bin", "devinfo.bin", "gpt_main0.bin", "rawprogram0.xml"):
                 (fresh / name).write_bytes(b"test recovery data")
             return "OK"

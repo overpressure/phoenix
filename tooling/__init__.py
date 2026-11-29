@@ -12,11 +12,12 @@ shares with other headsets come from the overpressure package.
 
 from __future__ import annotations
 
-import dataclasses
 import subprocess
 from typing import TYPE_CHECKING
 
-from overpressure.api.v1 import backup, qualcomm, usblink
+from overpressure.api.v1 import backup, maintenance, qualcomm, ssh, usblink, wifi
+from overpressure.api.v1 import headset as headsets
+from overpressure.api.v1 import install as installer
 from overpressure.api.v1.headset import (
     INSTALL,
     Action,
@@ -55,10 +56,6 @@ EDL_RESTART = (
 )
 #: The installer's other workflows (overpressure/headset.py, Workflow).
 UPGRADE, RESTORE, CHECK, RESCUE = "upgrade", "restore", "check", "rescue"
-#: The check of the headset is a workflow of its own where the engine runs it afresh and leaves the install's
-#: record (interface 1.3, Workflow.changes); with an older overpressure the install and the upgrade check at
-#: their end, as before.
-CHECK_WORKFLOW = "changes" in {f.name for f in dataclasses.fields(Workflow)}
 #: The dev loop's subcommands that touch the headset: all but its two builds (image, boot-image).
 DEV_ON_HEADSET = (
     "stage-abl",
@@ -423,9 +420,6 @@ class Phoenix(Headset):
         for the upgrade and the restore the headset there in any state the look can read. A consent and the forms are
         always asked.
         """
-        from overpressure.api.v1 import headset as headsets  # noqa: PLC0415  # only an overpressure with 1.15 calls this
-        from overpressure.api.v1 import ssh, wifi  # noqa: PLC0415  # only an overpressure with 1.15 calls this
-
         from . import install  # noqa: PLC0415  # it imports this package's modules: circular otherwise
 
         state = found.state if found is not None else ""
@@ -443,7 +437,7 @@ class Phoenix(Headset):
         return asked.get(workflow, ())
 
     def workflows(self) -> Sequence[Workflow]:
-        """Return the installer's workflows: install, upgrade, back to PICO OS, and the check (CHECK_WORKFLOW)."""
+        """Return the installer's workflows: install, upgrade, back to PICO OS, and the check."""
         return (
             Workflow(
                 INSTALL,
@@ -473,18 +467,13 @@ class Phoenix(Headset):
                 "downloaded.",
                 erases=True,
             ),
-        ) + (
-            (
-                Workflow(
-                    CHECK,
-                    "Check the headset",
-                    "A few minutes of checks with the headset on a table: the system, the head IMU and SteamVR "
-                    "with the controllers, ticked off one by one. Nothing is changed.",
-                    changes=False,
-                ),
-            )
-            if CHECK_WORKFLOW
-            else ()
+            Workflow(
+                CHECK,
+                "Check the headset",
+                "A few minutes of checks with the headset on a table: the system, the head IMU and SteamVR "
+                "with the controllers, ticked off one by one. Nothing is changed.",
+                changes=False,
+            ),
         )
 
     def plan(self, workflow: str) -> Sequence[Stage]:
@@ -504,20 +493,18 @@ class Phoenix(Headset):
         """Return why WORKFLOW cannot run now: an upgrade needs a system this computer installed, a restore a backup."""
         from . import devloop  # noqa: PLC0415  # devloop imports this package's modules: a top-level import is circular
 
-        if workflow in (UPGRADE, CHECK) and not (devloop.WORK / devloop.INSTALLED).is_file():
+        if workflow in (UPGRADE, CHECK) and not (devloop.WORK / maintenance.INSTALLED).is_file():
             return "This computer has not installed the system on a headset: install it first."
         if workflow == RESTORE and not (self.backup_set().folder / "manifest.json").is_file():
             return f"This computer has no backup of your headset: {backup.HOW_TO_IMPORT}."
         return ""
 
     def assess(self) -> Found:
-        """Look at the headset on USB without changing it (interface 1.11; tooling/look.py): what runs, what fits."""
-        from overpressure.api.v1 import install  # noqa: PLC0415  # only an overpressure with 1.11 calls this
-
+        """Look at the headset on USB without changing it (tooling/look.py): what runs, what fits."""
         from . import devloop, localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
-        from .look import Look  # noqa: PLC0415  # it needs interface 1.11's Found
+        from .look import Look  # noqa: PLC0415  # look imports this package's modules: circular otherwise
 
-        look = Look(localconfig.load(), devloop.WORK, install.OUT, self.info.codename)
+        look = Look(localconfig.load(), devloop.WORK, installer.OUT, self.info.codename)
         look.backup_there = (self.backup_set().folder / "manifest.json").is_file
         return look.found(USB_MODES, qualcomm.EDL_MODE)
 
@@ -525,9 +512,9 @@ class Phoenix(Headset):
         """Return the finished page: sign in to Steam, after a check if the owner likes (the app adds Save logs)."""
         return AfterInstall(
             "Unplug it and put it on",
-            "Your headset is ready. Unplug the cable, put it on and sign in to Steam."
-            + (" To check it first, keep it on a table for a few minutes." if CHECK_WORKFLOW else ""),
-            (Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else (),
+            "Your headset is ready. Unplug the cable, put it on and sign in to Steam. To check it first, keep it on "
+            "a table for a few minutes.",
+            (Action("Check the headset", workflow=CHECK),),
         )
 
     def finished_page(self, workflow: str) -> AfterInstall:
@@ -540,7 +527,7 @@ class Phoenix(Headset):
                 "Upgraded",
                 "Unplug the cable and put the headset on: your account, games, settings and Wi-Fi are as you left "
                 "them.",
-                (Action("Check the headset", workflow=CHECK),) if CHECK_WORKFLOW else (),
+                (Action("Check the headset", workflow=CHECK),),
             )
         if workflow == CHECK:
             return AfterInstall(
@@ -571,7 +558,7 @@ class Phoenix(Headset):
             for name in ("adb_serial", "fastboot_serial", "edl_serial")
             if getattr(settings, name)
         }
-        names = ("id_ed25519", "id_ed25519.pub", devloop.INSTALLED)
+        names = ("id_ed25519", "id_ed25519.pub", maintenance.INSTALLED)
         files = {name: devloop.WORK / name for name in names if (devloop.WORK / name).is_file()}
         return BackupSet(settings.path("backup"), settings.path("identity"), files, serials)
 
@@ -632,7 +619,7 @@ class Phoenix(Headset):
             (folder / "headset-bundle.txt").write_text(f"The headset's own bundle failed: {exc}\n", encoding="utf-8")
 
     def support_masks(self) -> dict[str, str]:
-        """Return the unlock token and the SoC ID it comes from, as a bug report shows them instead (interface 1.4).
+        """Return the unlock token and the SoC ID it comes from, as a bug report shows them instead.
 
         The unlock writes its fastboot command lines into its log, the token in them; the token is derived from
         the SoC ID, so both identify the headset like its serials. Without an identity record there is neither.
