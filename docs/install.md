@@ -253,8 +253,9 @@ files the image shares; about 1 MB) goes over SSH, and
   that commit's `build/packages.sh`), unpacked once per snapshot with python added. `build-userspace.sh` and
   `build-system-image.sh` run in it; `build-userspace.sh` runs in the build container the same way, from the same
   commit and pin, and the image holds no file that a base root's history or a random key could change.
-- **The downloads.** The PC downloads everything first and sends it along ([downloads first](#downloads-first)); what
-  follows is the way for whatever it did not send.
+- **The downloads.** The headset downloads them itself, through the PC's connection, unless the owner chose
+  *Download on this computer first and keep it*: then the PC downloads everything first and sends it along
+  ([downloads first](#downloads-first)). What follows is the way for whatever the PC did not send.
 - **The network.** Everything comes through the PC's connection: `ssh -R` gives the headset a SOCKS proxy on
   `127.0.0.1:1080`, names resolved on the PC (`socks5h`), 18 to 29 MB/s. The build's chroots pass `ALL_PROXY`
   on. Every download goes through overpressure's [`build/fetch.sh`](https://github.com/overpressure/overpressure/blob/main/overpressure/build/fetch.sh), which rides out a short outage of
@@ -273,10 +274,10 @@ files the image shares; about 1 MB) goes over SSH, and
   data partition first when it holds no data (or with `--format-data`) and builds there through `pico4-install build
   --system-size`, which takes the PC's clock and renews its deadline while it runs, then makes the system's file
   system on `super` from the build's image root, sets `super` read-only again and checks it.
-- **Its parts.** The window shows the build and install as four parts, one bar across them by their
-  estimates: *Send the downloads*, *Build the system* (the headset's build tells no fraction: its piece moves to
-  and fro), *Write it to the headset* (`super` from the image root tells nothing until it is done; `boot` with a
-  meter) and *Start it*.
+- **Its parts.** The window shows the build and install as three parts, one bar across them by their
+  estimates: *Send the build* (with the PC's downloads when the owner chose them), *Build the system on the
+  headset* (the build and its end, the file system made on `super`, tell no fraction: its piece moves to and fro)
+  and *Start it* (`boot` with a meter, the keys, PICO OS's files, the start).
 - **A package change.** `dev install --packages DIR` sends a checkout of overpressure/packages along
   (without its `.git`), and the headset's build takes its recipes that differ from the pinned commit's
   (`build-userspace.sh --packages`), as in the build container: a package change is tried on the headset without
@@ -291,8 +292,9 @@ files the image shares; about 1 MB) goes over SSH, and
 - **Nothing left behind.** A build takes the build host (1.4 GB), the build root (7.6 GB), the compressed image
   (1.7 GB) and the downloads (3 GB) on the data partition. Once the installed system runs, the install removes the
   whole build folder (`rm -rf --one-file-system`, never while anything is mounted below it, which it then names): the
-  install and the upgrade leave nothing of the build on the headset. What a later upgrade needs is kept on the PC
-  ([downloads first](#downloads-first)), so it builds from an empty folder and downloads nothing again. A build that
+  install and the upgrade leave nothing of the build on the headset. With the downloads on the PC, what a later
+  upgrade needs is kept there ([downloads first](#downloads-first)), so it builds from an empty folder and downloads
+  only what changed; without, it downloads everything again. A build that
   stopped keeps its folder until the next install finishes, which goes on from it.
 
 | Run | Time | Hottest zone |
@@ -308,7 +310,10 @@ installed system built this way passes `dev check` (90.03 commits/s) with the tr
 
 ## Downloads first
 
-The headset's build downloads nothing the PC fetched before: `dev prefetch`
+A choice before the install and the upgrade, a checkbox left unticked by default: *Download on this computer first
+and keep it*. Unticked, `dev install --download-on-headset` sends none of the PC's downloads and the headset fetches
+everything through the PC's connection, as fast from an empty build folder (504 s, against 912 s with the PC's
+downloads sent over the cable, below). Ticked, the headset's build downloads nothing the PC fetched before: `dev prefetch`
 (overpressure's [prefetch](https://github.com/overpressure/overpressure/blob/main/overpressure/prefetch.py) with [tooling/prefetch.py](../tooling/prefetch.py)'s pins), the installer's last task in *Check this computer*, downloads all of
 it before the install writes the headset, so a connection that drops then changes nothing on it, and an install started
 again fetches only what is missing. It works on every host: Python reads Valve's package databases (tar with xz).
@@ -389,7 +394,7 @@ document and of [device-preparation.md](device-preparation.md):
 
 | Stage | Tasks | Headset |
 | --- | --- | --- |
-| Check this computer | `tools`, `device fetch-unlock-files`, then the doctor's checks: a failure stops it with the fixes, apart from what the installer finds out (serials, identity, backup); the build container's checks do not count (the headset builds the system). Then `dev prefetch`: every package the system is built from ([downloads first](#downloads-first)) | not needed |
+| Check this computer | `tools`, `device fetch-unlock-files`, then the doctor's checks: a failure stops it with the fixes, apart from what the installer finds out (serials, identity, backup); the build container's checks do not count (the headset builds the system). Then `dev prefetch`, when the owner chose the downloads on this computer (a checkbox before the start, unticked by default): every package the system is built from ([downloads first](#downloads-first)) | not needed |
 | Connect your headset | an action ask, answered before the start, or not asked at all when the look finds PICO OS answering adb (developer mode, USB debugging, the cable, the prompt in the headset); exactly one `adb devices` entry in state `device`, written to `PICO4_ADB_SERIAL`; `device probe` unless `PICO4_IDENTITY` already holds this headset on the build PICO OS runs now (another headset's record stops it: records are never overwritten; a build changed since, after a PICO OS update, gets a new record `backup/phoenix/device-TIME.json` in `PICO4_IDENTITY`, and with it a new backup, the old ones staying); the firmware (`check_firmware`) and panel (`check_panel` on `/proc/cmdline` over adb). An unverified one ends the run | PICO OS |
 | Prepare your headset | one consent (it erases the headset; the backup is the way back); `adb reboot edl`, `edl-ng printgpt` for the LUNs (LUN 0 last) and the serial (`PICO4_EDL_SERIAL`), `device backup --execute` without userdata, `cache` and the crash dumps ([device-preparation.md](device-preparation.md#2-backup)), `device verify-backup` (a new backup goes to `backup/phoenix/stock-TIME`, written to `PICO4_BACKUP`; this headset's unfinished one goes on from where it stopped, `--resume`, [device-preparation.md](device-preparation.md#a-stopped-backup), and any other stays); `dev stage-abl` (PICO OS on a headset unlocked before, fastboot on a locked one: [device-preparation.md](device-preparation.md#3-engineering-abl); the engineering ABL already in fastboot, locked, counts as staged, and a headset in fastboot with PICO's stock ABL goes into EDL by hand first, as the restore's stock bootloader does); `adb reboot bootloader` unless the headset is in fastboot already, exactly one fastboot device (`PICO4_FASTBOOT_SERIAL`), `device unlock --execute --accept-data-loss`; then, each skipped while its output is there and not older than its input, the images from the backup's own `boot` and `recovery`: stage-1 image, Valve's kernel, dev image (stage 1 on that kernel), boot image; `dev flash`, `dev connect` | EDL, fastboot, maintenance stage 1 |
 | Install | a form for Wi-Fi, answered before the start (both fields optional, filled in from the app's Settings; the engine keeps them in memory only; a skip is recorded, so a later run does not ask again); a form for the owner's own SSH public key, answered before the start too (optional, checked to be one public key, saved as `out/dev/owner-key.pub` and kept as the owner's `ssh_public_key`; not asked when Settings names one); `dev install` (stage 1 formats `userdata`, builds the system there and makes it on `super`, [above](#built-on-the-headset)), `dev installed`; the Wi-Fi profile as a NetworkManager keyfile (WPA-PSK, or open) through SSH's stdin: `install -D -m 600 /dev/stdin /etc/NetworkManager/system-connections/overpressure-wifi.nmconnection && nmcli connection reload`, so neither name nor password is in a command line, a log or `.env`; then "Unplug it and put it on", whose page offers *Check the headset* ([below](#the-upgrade-and-the-way-back)) | on the cable |
@@ -420,13 +425,13 @@ the others' recorded progress (the install starts afresh after a restore).
 
 | Workflow | Stage | Tasks | Headset |
 | --- | --- | --- | --- |
-| Upgrade | Check this computer | `tools`, the doctor's checks, `dev prefetch` (what changed) | not needed |
+| Upgrade | Check this computer | `tools`, the doctor's checks, `dev prefetch` (what changed) when the owner chose the downloads on this computer (the checkbox before the start) | not needed |
 | Upgrade | Prepare the upgrade | the install's images from the backup; Valve's kernel and the boot image are made every time | not needed |
 | Upgrade | Install the upgrade | an action ask, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` (this version's maintenance stage 1 into `recovery`, whose tools the build and the write need), `dev connect`, `dev install` (stage 1 builds on the data partition, from the PC's downloads; data kept, the build folder removed at the end), `dev installed`; its page offers *Check the headset* too | installed system, fastboot, maintenance stage 1 |
 | Check | Check the headset | an action ask, answered before the start: the headset on a stable table, its front cameras facing the room, the controllers on beside it if wanted, untouched until the last check; `dev installed`; `dev check --installer --part system`, `--part imu` and `--part session`, each its own task (controllers SteamVR does not see, missed performance limits, and a headset that moved during each of three IMU measurements 10 s apart are a warning in the window, not a failure; everything else counts as in `dev check`); then "Checked" | installed system, on the cable |
 | Restore | Check the backup | `tools`; `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
 | Restore | Restore PICO OS | one consent (it erases the system and its data), the choice *Keep USB debugging on in PICO OS* (a checkbox, off by default) and an action ask, all answered before the start (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into the maintenance stage 1 by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system --debug-start`, `data` and `recovery` ([back to stock](#back-to-stock), [the debug start](#the-debug-start)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader | maintenance stage 1, fastboot, EDL |
-| Restore | PICO OS's first start | an instruction the run waits out by itself: the debug start answers adb with nobody at the headset (after *Your backup over EDL*, the owner turns developer mode and USB debugging on); exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)); with the choice ticked, PICO OS's own switch for USB debugging over adb, and the wait until adb answers again | PICO OS |
+| Restore | PICO OS's first start | an instruction the run waits out by itself: the debug start answers adb with nobody at the headset (after *Your backup over EDL*, the owner turns developer mode and USB debugging on); exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)); with the choice ticked, PICO OS's own switch for USB debugging over adb, the wait until adb answers again and until both its properties hold it. Its words ask the owner to leave the headset be: the setup comes in *Back on PICO OS* | PICO OS |
 | Restore | Stock bootloader | `cycle --restore-only`: boot read back whole and the backup's written back where it differs (the debug start's), stock ABL written back, then PICO OS waited for with or without USB debugging; "Back on PICO OS" switches USB debugging off as its own switch does, or, with the choice ticked, checks that it stayed on. The bootloader stays unlocked | PICO OS |
 
 **After an install that stopped early.** When this computer's install record shows a stop before the maintenance
@@ -585,7 +590,10 @@ sent after that readback (it broke the ABL's session on the headset) before the 
 setting changes. So at the end the installer switches it off as PICO OS's own switch does
 (`settings put global adb_enabled 0`), or, when the owner ticked *Keep USB debugging on in PICO OS*, switches
 developer mode on and USB debugging off and on in the debug start, as the switches in Developer settings do, which
-stores `mtp,adb` for every later start, and checks at the end that adb still answers. With USB debugging on,
+stores `mtp,adb` for every later start, waits until both properties PICO OS reads at each start hold it
+(`persist.sys.usb.config` and `persist.vendor.usb.config`: its USB manager writes both, and its init copies the
+vendor's over the other one whenever it is set) and syncs, writing what they hold to the task's log, and checks at
+the end that adb still answers. With USB debugging on,
 PICO OS asks no computer to allow it: `ro.pvr.adb_noauth` lets `adbd` skip the authorization although
 `ro.adb.secure` is 1. PICO OS without USB debugging
 shows as its own USB functions (`2d40:00b6`), which the final wait takes once they stayed 60 s without adb.
@@ -714,7 +722,8 @@ each session, and frees a loader its first session finds used (drain, restart, E
    `key-mgmt=sae`).
 5. **The boot indication in the lenses.** Tested on the host (the drawing also on aarch64 under QEMU); still to
    see: the picture in both lenses and the bar carrying on when `pico4-splash.service` takes over.
-6. **The restore's debug start.** Still to run on the headset: the restore without *Keep USB debugging on*
-   (USB debugging switched off at the end), the boot image and the ABL written back in one bootloader step (the
-   drain between them), and why a fresh PICO OS kept USB debugging off although its own code turns it on for this
-   headset's country.
+6. **The restore's debug start.** *Keep USB debugging on* held through the restore from the command line, but
+   not from the window, where PICO OS came back with it off: why is open (a vendor property without adb that its
+   init copies over the other at the start is the lead), and the wait for both properties is still to run. Also to
+   run: the restore without the option (USB debugging switched off at the end), and why a fresh PICO OS kept USB
+   debugging off although its own code turns it on for this headset's country.
