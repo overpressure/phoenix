@@ -8,5 +8,10 @@
   "sm8250-pico4-phoenix.dtb": "6a4e49102c7e3604cffb80ee1f786d876fce6fca402c292375a1598a277b6009",
   "config": "1a11b02cfcce1f6b937b1b2958fd9e9a9c0b5c0b26cc0da6f2bb6323b0f981e3",
   "version": "09c671222d5f2fced0b46bdcd76e4c98c55b06ab74f1847a95ceb88a61ac1049"
+ },
+ "build": {
+  "dtb": "sm8250-pico4-phoenix",
+  "fragment": "pico4.config",
+  "host": "pico4"
  }
 }

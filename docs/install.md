@@ -542,7 +542,7 @@ ends); the write is lost, and `dev install` again (or the installer's Upgrade) w
 while `userdata` keeps its data. This follows from the order and `misc`; it was not tried with a pulled cable.
 
 **The boot image.** `dev install` writes `out/kernel/valve-boot.img` to `boot`: Valve's kernel and tree
-([kernel.md](kernel.md)). `dev boot-image` makes it with `kernel/recovery_image.py --direct --boot KERNEL_OUT
+([kernel.md](kernel.md)). `dev boot-image` makes it with `tooling/development/recovery_image.py --direct --boot KERNEL_OUT
 STOCK_RECOVERY DEV_RECOVERY OUT`, the header from the dev recovery image: no ramdisk, the command line of
 [how it starts](#how-it-starts), no AVB footer (the bootloader applies the `dtbo` partition's overlay, as on every
 normal boot), no keys and no firmware. A new boot image alone goes through `dev recovery`, then

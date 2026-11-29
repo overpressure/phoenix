@@ -49,8 +49,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from devices.phoenix.kernel import imx471_mode
 from devices.phoenix.tooling.controllers import aimgrip, controllermodel, ledmodel, leverarm
+from devices.phoenix.tooling.stock import imx471_mode
 from overpressure.api.v1 import REPO
 from overpressure.api.v1.assets import (
     AssetError,

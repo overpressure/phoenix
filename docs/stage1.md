@@ -22,7 +22,7 @@ The installed system (stage 2, [userspace.md](userspace.md)) starts without it: 
 ## In recovery: Valve's kernel
 
 `dev image` builds the recovery image from this image with
-[kernel/recovery_image.py](../kernel/recovery_image.py): the same ramdisk and command line with Valve's kernel and
+[tooling/development/recovery_image.py](../tooling/development/recovery_image.py): the same ramdisk and command line with Valve's kernel and
 device tree from `out/kernel` (so `kernel fetch` comes first), the stock `recovery_dtbo`, as a whole recovery
 partition with the stock vbmeta behind it; `dev-image.json` records `recovery_kernel: valve`. The kernel is the
 installed system's, so the headset builds its system on the same kernel wherever it builds it

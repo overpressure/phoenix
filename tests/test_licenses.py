@@ -105,7 +105,7 @@ class RepositoryTests(unittest.TestCase):
 
 #: What THIRD-PARTY.md pins, read from where the build pins it: (file, pattern of the pin).
 PINS = (
-    ("kernel/release.json", r'^ "tag": "([^"]+)"'),
+    ("kernel.json", r'^ "tag": "([^"]+)"'),
     ("userspace/packages.json", r'^ "tag": "([^"]+)"'),
 )
 

@@ -44,8 +44,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
-from devices.phoenix.kernel import recovery_image
 from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, HOST, USB_MODES, VALUES, localconfig, prefetch
+from devices.phoenix.tooling.development import recovery_image
 from devices.phoenix.tooling.stock import stockfiles
 from overpressure.api.v1 import (
     REPO,
@@ -98,7 +98,7 @@ BUILD_TREE = (
     "devices/phoenix/initramfs/etc/overpressure",  # the values the runtime sources, also in the image
     "devices/phoenix/prebuilt",
     "devices/phoenix/headset.json",
-    "devices/phoenix/kernel/release.json",  # the kernel's tag, which the image's version file names
+    "devices/phoenix/kernel.json",  # the kernel's tag, which the image's version file names
 )
 
 
@@ -296,7 +296,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         return ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
 
     def with_kernel(self, recovery: bytes, stock_path: Path) -> bytes:
-        """Return the maintenance image on Valve's kernel, as the installed system runs (kernel/recovery_image.py).
+        """Return the maintenance image on Valve's kernel, as the installed system runs (recovery_image.py).
 
         The same kernel for the headset's build wherever it runs, the fan's MCU driver, Windows 11's own NCM driver.
         The stock kernel stays in dev-boot.img for the acceptance runner.

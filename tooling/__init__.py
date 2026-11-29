@@ -4,7 +4,7 @@
 Its host tooling: the stage-1 boot image (from the headset's own boot partition in its backup; the
 maintenance stage 1 in recovery runs it on Valve's kernel), PICO OS's files from that backup, EDL,
 fastboot and ADB, the acceptance runner, the development loop and the acceptance cycle; the system
-runs on Valve's kernel, overpressure/linux's release that kernel/release.json pins, and the headset
+runs on Valve's kernel, overpressure/linux's release that kernel.json pins, and the headset
 builds it itself. Python 3.12+ (the app's)
 with the standard library and overpressure's pinned packages (pyproject.toml); the formats it
 shares with other headsets come from the overpressure package.
@@ -234,7 +234,7 @@ class Phoenix(Headset):
                 "Valve's kernel",
                 "Image",
                 ("kernel", "fetch"),
-                "The release of overpressure/linux that kernel/release.json pins (about 30 MB), checked by "
+                "The release of overpressure/linux that kernel.json pins (about 30 MB), checked by "
                 "hash, into out/kernel.",
             ),
             Step(
