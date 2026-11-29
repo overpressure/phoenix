@@ -54,7 +54,7 @@ class WorkflowTests(unittest.TestCase):
         self.manifest = {
             "schema": 1,
             "identity": self.record,
-            "files": {"abl.bin": device.digest(self.backup / "abl.bin")},
+            "files": {"abl.bin": device.devicecli.digest(self.backup / "abl.bin")},
         }
         (self.backup / "manifest.json").write_text(json.dumps(self.manifest))
         self.loader = self.root / "loader.elf"
@@ -70,7 +70,7 @@ class WorkflowTests(unittest.TestCase):
         if command in ("stage", "restore-abl"):
             args += ["--partition", "abl", "--readback", str(self.readback)]
         if command == "stage":
-            args += ["--image", str(self.image), "--sha256", device.digest(self.image)["sha256"]]
+            args += ["--image", str(self.image), "--sha256", device.devicecli.digest(self.image)["sha256"]]
         return args
 
     def call(self, args: list[str]) -> int:
@@ -78,7 +78,7 @@ class WorkflowTests(unittest.TestCase):
             return device.main(args)
 
     def test_previews_never_contact_tools(self):
-        with patch.object(device, "run") as run:
+        with patch.object(device.devicecli, "run") as run:
             for command in ("backup", "stage", "unlock", "restore-abl"):
                 self.assertEqual(self.call(self.args(command)), 0)
             run.assert_not_called()
@@ -88,7 +88,7 @@ class WorkflowTests(unittest.TestCase):
         args = device.parser().parse_args(
             [*self.args("backup"), "--edl-script", str(script), "--edl-python", "venv/python.exe"]
         )
-        command = device.edl_command(args, "rl", str(self.backup), "--genxml")
+        command = device.devicecli.edl_command(args, "rl", str(self.backup), "--genxml")
         # Relative tool paths become absolute: CreateProcess rejects "venv/python.exe".
         self.assertEqual(command[:3], [str(Path("venv/python.exe").resolve()), str(script.resolve()), "rl"])
         self.assertIn("--memory=ufs", command)
@@ -98,7 +98,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.call(base), 1)
         self.assertEqual(self.call([*base, "--edl-luns", "0", "0"]), 1)
         args = device.parser().parse_args([*base, "--edl-luns", "4", "0"])
-        commands = device.backup_commands(args)
+        commands = device.devicecli.backup_commands(args)
         self.assertEqual(len(commands), 2)
         for command, lun in zip(commands, (4, 0), strict=False):
             self.assertEqual(command[:3], ["native tool.exe", "--memory", "Ufs"])
@@ -107,9 +107,13 @@ class WorkflowTests(unittest.TestCase):
             # Android's cache and the crash dumps are never kept (no install or restore needs them).
             self.assertEqual(command[7:], ["--lun", str(lun), "--skip", "cache,rawdump,logdump,userdata"])
         args.include_userdata = True
-        self.assertEqual(device.backup_commands(args)[0][-2:], ["--skip", "cache,rawdump,logdump"])
-        self.assertEqual(device.edl_command(args, "r", "abl", "read.bin")[5:], ["read-part", "abl", "read.bin"])
-        self.assertEqual(device.edl_command(args, "w", "abl", "write.bin")[5:], ["write-part", "abl", "write.bin"])
+        self.assertEqual(device.devicecli.backup_commands(args)[0][-2:], ["--skip", "cache,rawdump,logdump"])
+        self.assertEqual(
+            device.devicecli.edl_command(args, "r", "abl", "read.bin")[5:], ["read-part", "abl", "read.bin"]
+        )
+        self.assertEqual(
+            device.devicecli.edl_command(args, "w", "abl", "write.bin")[5:], ["write-part", "abl", "write.bin"]
+        )
 
     def test_a_resumed_backup_skips_what_the_stopped_dump_read_whole(self):
         lun = self.backup / "lun4"
@@ -150,7 +154,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_backup_requires_recovery_files_and_does_not_overwrite(self):
         args = [*self.args("backup"), "--execute", "--confirm-device", "ABC"]
-        with patch.object(device, "run_dump") as run:
+        with patch.object(device.devicecli, "run_dump") as run:
             self.assertEqual(self.call(args), 1)
             run.assert_not_called()
         fresh = self.root / "fresh"
@@ -161,18 +165,18 @@ class WorkflowTests(unittest.TestCase):
                 (fresh / name).write_bytes(b"test recovery data")
             return "OK"
 
-        with patch.object(device, "run_dump", side_effect=fake):
+        with patch.object(device.devicecli, "run_dump", side_effect=fake):
             self.assertEqual(self.call(args), 0)
-        self.assertEqual(len(device.verified_backup(fresh)["files"]), 5)
+        self.assertEqual(len(device.devicecli.verified_backup(fresh)["files"]), 5)
         incomplete = self.root / "incomplete"
         args[args.index("--backup") + 1] = str(incomplete)
-        with patch.object(device, "run_dump", return_value="OK"):
+        with patch.object(device.devicecli, "run_dump", return_value="OK"):
             self.assertEqual(self.call(args), 1)
         self.assertFalse((incomplete / "manifest.json").exists())
 
     def test_stage_validates_image_partition_and_readback_before_write(self):
         base = [*self.args("stage"), "--execute", "--confirm-device", "ABC"]
-        with patch.object(device, "run") as run:
+        with patch.object(device.devicecli, "run") as run:
             for flag, value in (
                 ("--sha256", "0" * 64),
                 ("--partition", "boot"),
@@ -188,19 +192,19 @@ class WorkflowTests(unittest.TestCase):
 
     def test_tampered_backup_blocks_every_write(self):
         (self.backup / "abl.bin").write_bytes(b"tampered")
-        with patch.object(device, "run") as run:
+        with patch.object(device.devicecli, "run") as run:
             for command in ("stage", "unlock", "restore-abl"):
                 self.assertEqual(self.call([*self.args(command), "--execute", "--confirm-device", "ABC"]), 1)
             run.assert_not_called()
 
     def test_manifest_cannot_escape_backup(self):
-        self.manifest["files"] = {"../loader.elf": device.digest(self.loader)}
+        self.manifest["files"] = {"../loader.elf": device.devicecli.digest(self.loader)}
         (self.backup / "manifest.json").write_text(json.dumps(self.manifest))
         with self.assertRaises(ValueError):
-            device.verified_backup(self.backup)
+            device.devicecli.verified_backup(self.backup)
 
     def test_wrong_device_and_missing_wipe_ack(self):
-        with patch.object(device, "run") as run:
+        with patch.object(device.devicecli, "run") as run:
             self.assertEqual(self.call([*self.args("unlock"), "--execute", "--confirm-device", "OTHER"]), 1)
             self.assertEqual(self.call([*self.args("unlock"), "--execute", "--confirm-device", "ABC"]), 1)
             run.assert_not_called()
@@ -208,7 +212,7 @@ class WorkflowTests(unittest.TestCase):
     def test_unknown_firmware_blocks_execution(self):
         self.record["fingerprint"] = self.record["fingerprint"].replace("5.13.7", "5.14.0")
         self.identity.write_text(json.dumps(self.record))
-        with patch.object(device, "run") as run:
+        with patch.object(device.devicecli, "run") as run:
             self.assertEqual(self.call(self.args("unlock")), 1)
             run.assert_not_called()
 
@@ -297,7 +301,7 @@ class WorkflowTests(unittest.TestCase):
 
         output = self.identity.with_name("probed.json")
         with (
-            patch.object(device, "run", side_effect=run),
+            patch.object(device.devicecli, "run", side_effect=run),
             patch.object(device.android, "select_device", return_value="ABC"),
         ):
             self.call(["probe", "--adb", "adb", "--output", str(output)])
@@ -316,7 +320,7 @@ class WorkflowTests(unittest.TestCase):
 
         output = self.identity.with_name("probed.json")
         with (
-            patch.object(device, "run", side_effect=run),
+            patch.object(device.devicecli, "run", side_effect=run),
             patch.object(device.android, "select_device", return_value="ABC") as select,
             patch.object(device.localconfig, "load", return_value=settings),
             patch.object(tools, "program", return_value=fetched),
@@ -341,7 +345,7 @@ class WorkflowTests(unittest.TestCase):
 
         preflight = ["preflight", "--rootfs", "x.tar"]
         flash = ["flash-run", "--serial", "A", "--image", "i", "--backup", "b", "--confirm-device", "A"]
-        with patch.object(device, "default_tools", side_effect=stop):
+        with patch.object(device.COMMANDS, "default_tools", side_effect=stop):
             for argv in (preflight, flash, [*flash, "--adb", "/opt/adb"]):
                 with self.assertRaises(ParsedError):
                     hardware_test.main(argv)
@@ -405,7 +409,7 @@ class WorkflowTests(unittest.TestCase):
                 Path(command[3]).write_bytes(self.image.read_bytes() + b"padding")
             return "OK"
 
-        with patch.object(device, "run", side_effect=fake):
+        with patch.object(device.devicecli, "run", side_effect=fake):
             self.assertEqual(self.call([*self.args("stage"), "--execute", "--confirm-device", "ABC"]), 0)
         self.assertEqual([c[1] for c in commands], ["w", "r"])
         self.assertEqual((self.backup / "abl.bin").read_bytes(), b"original stock ABL")
@@ -416,7 +420,7 @@ class WorkflowTests(unittest.TestCase):
                 Path(command[3]).write_bytes(b"bad")
             return "OK"
 
-        with patch.object(device, "run", side_effect=fake):
+        with patch.object(device.devicecli, "run", side_effect=fake):
             self.assertEqual(self.call([*self.args("stage"), "--execute", "--confirm-device", "ABC"]), 1)
 
     def test_restore_uses_original(self):
@@ -428,7 +432,7 @@ class WorkflowTests(unittest.TestCase):
                 Path(command[3]).write_bytes((self.backup / "abl.bin").read_bytes())
             return "OK"
 
-        with patch.object(device, "run", side_effect=fake):
+        with patch.object(device.devicecli, "run", side_effect=fake):
             self.assertEqual(self.call([*self.args("restore-abl"), "--execute", "--confirm-device", "ABC"]), 0)
         self.assertEqual(Path(commands[0][3]), (self.backup / "abl.bin").resolve())
 
@@ -455,7 +459,10 @@ class WorkflowTests(unittest.TestCase):
         commands = []
         fake = self.restarting_headset(commands)
         args = [*self.args("unlock"), "--execute", "--confirm-device", "ABC", "--accept-data-loss"]
-        with patch.object(device, "run", side_effect=fake), patch.object(device, "CLOCK", FakeClock()):
+        with (
+            patch.object(device.devicecli, "run", side_effect=fake),
+            patch.object(device.devicecli, "CLOCK", FakeClock()),
+        ):
             self.assertEqual(self.call(args), 0)
         sent = [command[3:] for command in commands if command[-1] != "devices"]
         # A fresh bootloader session first: a locked headset is in the fastboot its failed boot left,
@@ -475,7 +482,7 @@ class WorkflowTests(unittest.TestCase):
         )
         self.assertEqual(sent[-2], ["reboot", "bootloader"])
         self.assertEqual(sent[-1], ["oem", "device-info"])
-        with patch.object(device, "run", side_effect=["ABC fastboot", ValueError("failure")]) as run:
+        with patch.object(device.devicecli, "run", side_effect=["ABC fastboot", ValueError("failure")]) as run:
             self.assertEqual(self.call(args), 1)
             self.assertEqual(run.call_count, 2)
 
@@ -488,12 +495,15 @@ class WorkflowTests(unittest.TestCase):
             return fake(command)
 
         commands.clear()
-        with patch.object(device, "run", side_effect=unlocked_before), patch.object(device, "CLOCK", FakeClock()):
+        with (
+            patch.object(device.devicecli, "run", side_effect=unlocked_before),
+            patch.object(device.devicecli, "CLOCK", FakeClock()),
+        ):
             self.assertEqual(self.call(args), 0)
         self.assertEqual(commands[-1][-2:], ["oem", "device-info"])
         # Any other refusal still stops it.
         with patch.object(
-            device,
+            device.devicecli,
             "run",
             side_effect=lambda c, **_: (
                 "ABC fastboot" if c[-1] == "devices" else (_ for _ in ()).throw(ValueError("FAILED (remote: 'locked')"))
@@ -506,12 +516,15 @@ class WorkflowTests(unittest.TestCase):
         def still_locked(command: list[str], timeout: float = 60) -> str:
             return "Device unlocked: false" if command[-1] == "device-info" else locked(command, timeout)
 
-        with patch.object(device, "run", side_effect=still_locked), patch.object(device, "CLOCK", FakeClock()):
+        with (
+            patch.object(device.devicecli, "run", side_effect=still_locked),
+            patch.object(device.devicecli, "CLOCK", FakeClock()),
+        ):
             self.assertEqual(self.call(args), 1)
 
     def unlock(self, fake: Any, clock: FakeClock) -> int:  # noqa: ANN401  # device.run's fake
         args = [*self.args("unlock"), "--execute", "--confirm-device", "ABC", "--accept-data-loss"]
-        with patch.object(device, "run", side_effect=fake), patch.object(device, "CLOCK", clock):
+        with patch.object(device.devicecli, "run", side_effect=fake), patch.object(device.devicecli, "CLOCK", clock):
             return self.call(args)
 
     def test_unlock_sends_nothing_after_a_restart_until_the_headset_is_back(self):
@@ -531,8 +544,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.unlock(self.restarting_headset(commands, gone=0), clock), 0)
         self.assertEqual(commands[-1][-2:], ["oem", "device-info"])
         # Each of the two restarts waited out its bound once, and no longer.
-        self.assertGreaterEqual(clock.now, 2 * device.LEAVE_FASTBOOT_SECONDS)
-        self.assertLess(clock.now, 2 * device.LEAVE_FASTBOOT_SECONDS + 2)
+        self.assertGreaterEqual(clock.now, 2 * device.devicecli.LEAVE_FASTBOOT_SECONDS)
+        self.assertLess(clock.now, 2 * device.devicecli.LEAVE_FASTBOOT_SECONDS + 2)
 
     def test_unlock_stops_when_the_headset_does_not_come_back(self):
         commands, clock = [], FakeClock()
@@ -540,7 +553,7 @@ class WorkflowTests(unittest.TestCase):
         # Nothing after the first restart but listings: no OEM command to a headset that is not there.
         first = next(i for i, command in enumerate(commands) if command[-2:] == ["reboot", "bootloader"])
         self.assertTrue(all(command[-1] == "devices" for command in commands[first + 1 :]))
-        self.assertGreaterEqual(clock.now, device.BACK_IN_FASTBOOT_SECONDS)
+        self.assertGreaterEqual(clock.now, device.devicecli.BACK_IN_FASTBOOT_SECONDS)
 
 
 SECTOR = 4096
@@ -590,7 +603,7 @@ class RestoreAllTests(unittest.TestCase):
             "schema": 1,
             "identity": record,
             "luns": [0],
-            "files": {f"lun0/{name}": device.digest(folder / name) for name in files},
+            "files": {f"lun0/{name}": device.devicecli.digest(folder / name) for name in files},
         }
         (self.backup / "manifest.json").write_text(json.dumps(manifest))
         self.loader = self.root / "loader.elf"
@@ -622,7 +635,7 @@ class RestoreAllTests(unittest.TestCase):
         ]
         out = io.StringIO()
         with (
-            patch.object(device, "run", side_effect=self.edl),
+            patch.object(device.devicecli, "run", side_effect=self.edl),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(out),
         ):

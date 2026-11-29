@@ -10,31 +10,21 @@ workflow.
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
 import subprocess
-import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from overpressure.api.v1 import android, process, qualcomm
-from overpressure.api.v1.android import run
-from overpressure.api.v1.backup import digest, partition_names, save_new, verified_backup, verified_backup_shown
-from overpressure.api.v1.fastboot import Fastboot
+from overpressure.api.v1 import android, devicecli, process
 from overpressure.api.v1.qualcomm import (
-    DumpProgress,
-    backup_commands,
-    capture_backup,
     chip_id,
-    edl_command,
-    write_verified,
 )
 
 from . import localconfig, unlockfiles
 
 if TYPE_CHECKING:
+    import argparse
     from collections.abc import Callable
 
 #: The SoC ID is a 32-bit number.
@@ -263,119 +253,44 @@ def read_identity(path: Path) -> dict:
     return identity
 
 
-def confirm(args: argparse.Namespace, identity: dict) -> None:
-    """Refuse to execute unless --confirm-device names the identity's serial."""
-    if args.execute and args.confirm_device != identity["serial"]:
-        msg = "Execution requires --confirm-device matching the saved ADB serial"
-        raise ValueError(msg)
+class Commands(devicecli.DeviceCommands):
+    """The PICO 4's device commands: overpressure's, its identity's checks, and its unlock with its token."""
 
+    MODEL_PROPERTIES = MODEL_PROPERTIES
+    IDENTITY = Path("backup/phoenix/device.json")
+    WITH_IDENTITY = (*devicecli.DeviceCommands.WITH_IDENTITY, "unlock")
 
-def default_tools(args: argparse.Namespace) -> None:
-    """Fill an --adb or --fastboot not given with the settings' tool, as the installer runs it.
+    def settings(self) -> localconfig.Settings:
+        """Return the PICO 4's settings (.env)."""
+        return localconfig.load()
 
-    That is .env's platform-tools, else the fetched ones (overpressure tools), else PATH.
-    """
-    for tool in ("adb", "fastboot"):
-        if hasattr(args, tool) and getattr(args, tool) is None:
-            setattr(args, tool, localconfig.load().tool(tool))
+    def read_identity(self, path: Path) -> dict:
+        """Read the saved identity: the original PICO 4 on a verified firmware only."""
+        return read_identity(path)
 
-
-def dispatch(args: argparse.Namespace) -> None:  # noqa: C901, PLR0911, PLR0912, PLR0915  # the unlock workflow's commands, kept as verified on hardware
-    """Run one device command; previews unless --execute."""
-    default_tools(args)
-    if args.command == "token":
-        print("fastboot oem " + unlock_token(chip_id(args.chip_id)) + " unlock")
-        return
-    if args.command == "fetch-unlock-files":
-        unlockfiles.fetch(localconfig.load())
-        return
-    if args.command == "probe":
-        serial = android.select_device(args.adb, args.serial, run)
-        base = [args.adb, "-s", serial, "shell"]
-        identity = {
-            "schema": 1,
-            "serial": serial,
-            "fingerprint": run([*base, "getprop", "ro.build.fingerprint"]),
-            "oem_state": run([*base, "getprop", "ro.oem.state"]),
-            "chip_id": chip_id(run([*base, "cat", "/sys/devices/soc0/serial_number"])),
-            **{key: run([*base, "getprop", prop]) for key, prop in MODEL_PROPERTIES.items()},
-        }
-        save_new(args.output, identity)
-        print(f"Saved {args.output}; use 'overpressure match' with fingerprint and oem_state")
-        return
-    if args.command == "check-unlocked":
-        serial = android.select_device(args.fastboot, args.serial, run)
-        android.check_unlock(args.fastboot, serial, critical=args.critical, runner=run)
-        return
-    if args.command == "verify-backup":
-        manifest = verified_backup_shown(args.backup)
-        print(f"Verified {len(manifest['files'])} files for {manifest['identity']['serial']}")
-        return
-
-    identity = read_identity(args.identity)
-    confirm(args, identity)
-    if args.command == "backup":
-        # What a stopped edl-ng backup of this headset already read whole: skipped, so it goes on from there.
-        done = {lun: qualcomm.dumped(args.backup, lun) for lun in args.edl_luns or []} if args.resume else {}
-        commands = backup_commands(args, done)
-        if not args.execute:
-            for command in commands:
-                print(subprocess.list2cmdline(command))
-            return
-        capture_backup(
-            args.backup,
-            commands,
-            identity,
-            backend=args.edl_backend,
-            luns=args.edl_luns,
-            include_userdata=args.include_userdata,
-            runner=run_dump,
-            resume=args.resume,
+    def add_own(self, sub: argparse._SubParsersAction) -> None:
+        """Add the token, the unlock files and the unlock."""
+        token = sub.add_parser("token", help="derive an OEM command offline; execute nothing")
+        token.add_argument("chip_id")
+        sub.add_parser(
+            "fetch-unlock-files", help="the engineering ABL and Firehose loader from PICO's public downloads"
         )
-        print("Backup captured. Run verify-backup and retain an independent copy before modifying the device.")
-        return
+        p = sub.add_parser("unlock", help="preview by default; --execute operates on the headset")
+        self.add_identity(p)
+        p.add_argument("--fastboot", help="fastboot to run (default: the settings' tool)")
+        p.add_argument("--serial", help="fastboot serial, if different from ADB")
+        p.add_argument("--accept-data-loss", action="store_true")
 
-    manifest = verified_backup(args.backup)
-    if manifest["identity"] != identity:
-        msg = "Backup belongs to a different identity record"
-        raise ValueError(msg)
-    if args.command in ("stage", "restore-abl"):
-        allowed = r"abl(?:_[ab])?" if args.command == "restore-abl" else r"(?:abl|devinfo)(?:_[ab])?"
-        if not re.fullmatch(allowed, args.partition):
-            msg = "Only explicit ABL/devinfo partition names are accepted"
-            raise ValueError(msg)
-        matches = partition_names(manifest, args.partition)
-        if len(matches) != 1:
-            msg = "Partition must have exactly one matching verified backup image"
-            raise ValueError(msg)
-        original = args.backup / matches[0]
-        image = args.image if args.command == "stage" else original
-        image = image.resolve()
-        info = digest(image)
-        if info["size"] > original.stat().st_size:
-            msg = "Image exceeds backed-up partition size"
-            raise ValueError(msg)
-        if args.command == "stage" and info["sha256"] != args.sha256.lower():
-            msg = "Engineering image SHA-256 does not match supplied value"
-            raise ValueError(msg)
-        command = edl_command(args, "w", args.partition, str(image))
-        if not args.execute:
-            print(subprocess.list2cmdline(command))
-            return
-        write_verified(
-            command,
-            lambda path: edl_command(args, "r", args.partition, path),
-            image,
-            readback=args.readback,
-            backup=args.backup,
-            runner=run,
-        )
-        print("Image bytes verified by EDL readback; no reboot performed.")
-        return
-    if args.command == "restore-all":
-        restore_all(args, manifest)
-        return
-    if args.command == "unlock":
+    def run_own(self, args: argparse.Namespace, identity: dict | None) -> bool:
+        """Run the token, the unlock files, or (with the identity and its backup checked) the unlock."""
+        if args.command == "token":
+            print("fastboot oem " + unlock_token(chip_id(args.chip_id)) + " unlock")
+            return True
+        if args.command == "fetch-unlock-files":
+            unlockfiles.fetch(localconfig.load())
+            return True
+        if args.command != "unlock" or identity is None:
+            return False
         # A fresh bootloader session first: on a locked headset the engineering ABL lands in fastboot
         # after refusing to boot PICO OS, and in that session the unlock flags cannot be saved (00000050).
         # Engineering ABL needs permissive mode before writing the unlock flags.
@@ -391,200 +306,32 @@ def dispatch(args: argparse.Namespace) -> None:  # noqa: C901, PLR0911, PLR0912,
         if not args.execute:
             for command in commands:
                 print(subprocess.list2cmdline([args.fastboot, "-s", args.serial or identity["serial"], *command]))
-            return
+            return True
         if not args.accept_data_loss:
             msg = "Unlock wipes user data; execution requires --accept-data-loss"
             raise ValueError(msg)
-        serial = android.select_device(args.fastboot, args.serial or identity["serial"], run)
+        serial = android.select_device(args.fastboot, args.serial or identity["serial"], devicecli.run)
         for command in commands:
             if command == ["reboot", "bootloader"]:
-                restart_bootloader(args.fastboot, serial)
+                devicecli.restart_bootloader(args.fastboot, serial)
             else:
-                unlock_step(args.fastboot, serial, command)
-        android.check_unlock(args.fastboot, serial, critical=True, runner=run)
+                devicecli.unlock_step(args.fastboot, serial, command)
+        android.check_unlock(args.fastboot, serial, critical=True, runner=devicecli.run)
         print(
             "Normal and critical unlock confirmed after bootloader reboot. "
             "See docs/device-preparation.md for reset, RAM testing and stock ABL restoration."
         )
+        return True
 
 
-def restart_bootloader(fastboot: str, serial: str) -> None:
-    """Restart the headset into its bootloader and wait for its new session (macOS: Fastboot.restart_bootloader).
-
-    A restart too quick to be seen leaving goes on after the bound: the unlock's check at the end still decides.
-    One that does not come back ends the unlock with nothing more sent.
-    """
-    headset = Fastboot(fastboot, serial, lambda argv, timeout: run(argv, timeout=int(timeout)))
-    try:
-        seen = headset.restart_bootloader(CLOCK, LEAVE_FASTBOOT_SECONDS, BACK_IN_FASTBOOT_SECONDS)
-    except RuntimeError as exc:
-        msg = (
-            f"The headset did not come back to its bootloader within {BACK_IN_FASTBOOT_SECONDS} s of the restart; "
-            f"nothing more was sent to it ({exc})"
-        )
-        raise ValueError(msg) from exc
-    if not seen:
-        print(f"the headset was not seen leaving fastboot within {LEAVE_FASTBOOT_SECONDS} s", file=sys.stderr)
-
-
-def restore_all(args: argparse.Namespace, manifest: dict) -> None:
-    """Write the whole verified backup back over EDL, each write read back (qualcomm.write_back); preview by default.
-
-    Before any write, one read-only session at edl-ng's debug level names the serial, which must be
-    @p args.edl_serial (.env's), and each LUN's own size, which must be the backup's: a broken partition
-    table does not change them. userdata and metadata get zeros at their start, the other partitions a
-    backup leaves out stay as they are. The headset stays in EDL mode afterwards.
-    """
-    plan = qualcomm.write_back_plan(args.backup, manifest)
-    size = sum(write.size for write in plan) / (1 << 30)
-    program = android.executable(args.edl)
-    if not args.execute:
-        for write in plan:
-            image = write.image or f"zeros:{write.size}"
-            words = ["write-sector", str(write.start), str(image), "--lun", str(write.lun)]
-            print(subprocess.list2cmdline([str(a) for a in qualcomm.edl_ng(program, args.loader, *words)]))
-        print(f"{len(plan)} writes, {size:.2f} GiB, each read back and compared (preview: nothing was written)")
-        return
-    if args.edl_backend != "edl-ng":
-        msg = "restore-all writes through edl-ng: pass --edl-backend edl-ng"
-        raise ValueError(msg)
-    if not args.edl_serial:
-        msg = "restore-all needs --edl-serial (PICO4_EDL_SERIAL): only that headset may be written"
-        raise ValueError(msg)
-    work, backup_folder = args.work.resolve(), args.backup.resolve()
-    if work == backup_folder or backup_folder in work.parents:
-        msg = "--work must lie outside the backup, which stays as it is"
-        raise ValueError(msg)
-    output = run([str(a) for a in qualcomm.edl_ng(program, args.loader, "--loglevel", "Debug", "printgpt")], 300)
-    if not qualcomm.serial_shown(output):
-        msg = (
-            "the EDL device runs an earlier session's loader and names no serial: nothing was written; power the "
-            "headset off (power key held 10 s), then hold both volume buttons while plugging in USB, and run this first"
-        )
-        raise RuntimeError(msg)
-    qualcomm.check_edl_serial(output, args.edl_serial)
-    backup = {lun: qualcomm.backup_lun_sectors(args.backup, lun) for lun in manifest["luns"]}
-    qualcomm.check_storage(backup, qualcomm.storage_sectors(output))
-    qualcomm.write_back(
-        plan, program, args.loader, args.work, lambda argv, timeout: run([str(a) for a in argv], int(timeout))
-    )
-    print(f"Wrote {len(plan)} partitions ({size:.2f} GiB), each read back; the headset is in EDL mode, not reset.")
-
-
-def unlock_step(fastboot: str, serial: str, command: list[str]) -> None:
-    """Run one fastboot command of the unlock; a flashing command refused as done already counts.
-
-    A headset unlocked before (back from PICO OS for a new install) refuses the unlock with "Device
-    already : unlocked!". The check after the bootloader's reboot still decides.
-    """
-    try:
-        run([fastboot, "-s", serial, *command], timeout=120)
-    except ValueError as exc:
-        if command[0] != "flashing" or not re.search(r"already\s*:?\s*unlocked", str(exc), re.IGNORECASE):
-            raise
-        print(f"{' '.join(command)}: the headset is unlocked already", file=sys.stderr)
-
-
-def parser() -> argparse.ArgumentParser:
-    """Return the device command line's parser."""
-    ap = argparse.ArgumentParser(prog="overpressure device", description=__doc__)
-    sub = ap.add_subparsers(dest="command", required=True)
-    token = sub.add_parser("token", help="derive an OEM command offline; execute nothing")
-    token.add_argument("chip_id")
-    sub.add_parser("fetch-unlock-files", help="the engineering ABL and Firehose loader from PICO's public downloads")
-    probe = sub.add_parser("probe", help="read stock headset identity via ADB")
-    probe.add_argument("--adb", help="adb to run (default: the settings' tool)")
-    probe.add_argument("--serial")
-    probe.add_argument("--output", type=Path, default=Path("backup/phoenix/device.json"))
-    check = sub.add_parser("check-unlocked", help="read fastboot unlock state; fail closed")
-    check.add_argument("--fastboot", help="fastboot to run (default: the settings' tool)")
-    check.add_argument("--serial")
-    check.add_argument("--critical", action="store_true")
-    verify = sub.add_parser("verify-backup")
-    verify.add_argument("--backup", type=Path, required=True)
-    for name in ("backup", "stage", "unlock", "restore-abl", "restore-all"):
-        p = sub.add_parser(name, help="preview by default; --execute operates on the headset")
-        p.add_argument("--identity", type=Path, required=True)
-        p.add_argument("--backup", type=Path, required=True)
-        p.add_argument("--execute", action="store_true")
-        p.add_argument("--confirm-device", help="saved ADB serial; EDL physical identity must be checked manually")
-        if name == "unlock":
-            p.add_argument("--fastboot", help="fastboot to run (default: the settings' tool)")
-            p.add_argument("--serial", help="fastboot serial, if different from ADB")
-            p.add_argument("--accept-data-loss", action="store_true")
-        else:
-            p.add_argument("--edl", default="edl", help="path to the separately installed EDL executable")
-            p.add_argument("--edl-backend", choices=("bkerler", "edl-ng"), default="bkerler")
-            p.add_argument("--edl-script", help="alternative: path to bkerler/edl's top-level edl.py")
-            p.add_argument("--edl-python", default=sys.executable, help="Python environment for --edl-script")
-            p.add_argument("--loader", required=True, help="user-supplied compatible signed Firehose ELF")
-        if name == "backup":
-            p.add_argument(
-                "--include-userdata", action="store_true", help="full userdata partition, potentially hundreds of GB"
-            )
-            p.add_argument(
-                "--resume",
-                action="store_true",
-                help="go on with this headset's unfinished backup in --backup: what it read whole is not read again",
-            )
-            p.add_argument(
-                "--edl-luns",
-                nargs="+",
-                type=int,
-                choices=range(8),
-                help="edl-ng only: all LUNs found by the device's printgpt scan",
-            )
-        if name in ("stage", "restore-abl"):
-            p.add_argument("--partition", required=True, help="exact partition name from the captured GPT")
-            p.add_argument("--readback", type=Path, required=True)
-        if name == "restore-all":
-            p.add_argument("--edl-serial", help="the headset's EDL serial (PICO4_EDL_SERIAL); needed with --execute")
-            p.add_argument(
-                "--work",
-                type=Path,
-                default=Path("out/restore-all"),
-                help="where each write is read back, not the backup",
-            )
-        if name == "stage":
-            p.add_argument("--image", type=Path, required=True)
-            p.add_argument("--sha256", required=True, help="expected engineering image hash from your trusted source")
-    return ap
-
-
-def run_dump(command: list[str], timeout: int = 60) -> str:
-    """Run an EDL dump as android.run does, the partition it reads shown as it goes (qualcomm.DumpProgress).
-
-    A failed one raises process.CommandFailed, whose whole output the backup's edl.log takes (capture_backup).
-    """
-    print(">> " + subprocess.list2cmdline(command), file=sys.stderr)
-    try:
-        output = process.run_streamed(command, timeout, DumpProgress())
-    except process.CommandFailed:
-        raise
-    except RuntimeError as exc:
-        raise process.CommandFailed(str(exc), "") from exc
-    # macOS' libusb warns about transfers its caller retries and completes ("transfer error: timed out")
-    if re.search(r"\b(?:FAILED|ERROR)\b", re.sub(r"(?m)^libusb: warning .*$", "", output), re.IGNORECASE):
-        msg = f"Command failed: {output[-800:]}"
-        raise process.CommandFailed(msg, output)
-    return output
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Run the device command line; errors end in a message and exit code 1."""
-    args = parser().parse_args(argv)
-    try:
-        dispatch(args)
-    except (
-        ValueError,
-        OSError,
-        KeyError,
-        TypeError,
-        RuntimeError,  # restore-all: another headset, a stale session, a readback that differs
-        ET.ParseError,
-        subprocess.TimeoutExpired,
-        process.CommandFailed,
-    ) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    return 0
+COMMANDS = Commands()
+#: overpressure's device commands under the names the PICO 4's tooling knows.
+confirm = devicecli.confirm
+restart_bootloader = devicecli.restart_bootloader
+restore_all = devicecli.restore_all
+unlock_step = devicecli.unlock_step
+run_dump = devicecli.run_dump
+default_tools = COMMANDS.default_tools
+parser = COMMANDS.parser
+dispatch = COMMANDS.dispatch
+main = COMMANDS.main
