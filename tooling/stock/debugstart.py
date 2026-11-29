@@ -77,5 +77,8 @@ SWITCH_ON = (
     "settings put global development_settings_enabled 1; "
     "settings put global adb_enabled 0; settings put global adb_enabled 1"
 )
+#: Where PICO OS keeps USB debugging for later starts: its USB manager writes both, and its init copies the
+#: vendor's over the other one whenever it is set, at each start too.
+STORED = "getprop persist.sys.usb.config; getprop persist.vendor.usb.config"
 #: USB debugging off, as its switch in Developer settings turns it off.
 SWITCH_OFF = "settings put global adb_enabled 0"

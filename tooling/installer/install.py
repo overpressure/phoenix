@@ -98,6 +98,8 @@ EDL_SECONDS = 180
 PICO_OS_SECONDS = 180
 #: How long the owner has for PICO OS's setup or its factory reset before the run gives up waiting.
 SETUP_SECONDS = 1800
+#: The record of the owner's choice to download on this computer first (texts.DOWNLOADS).
+DOWNLOAD_HERE = "here"
 #: The restore's record of the owner's choice to keep USB debugging on in PICO OS (texts.USB_DEBUGGING).
 KEEP_DEBUGGING = "keep-usb-debugging"
 #: How long the headset's build and install take: the first one downloads about 2.2 GB and builds for about
@@ -106,16 +108,14 @@ INSTALL_ESTIMATE = "about 15 min"
 UPGRADE_ESTIMATE = "about 8 min"
 #: The install's parts (dev install names them, maintenance.SEND to START): the build is most of it.
 INSTALL_PARTS = (
-    Part("Send the downloads", "about 3 min"),
-    Part("Build the system", "about 8 min"),
-    Part("Write it to the headset", "about 3 min"),
+    Part("Send the build", "about 1 min"),
+    Part("Build the system on the headset", "about 13 min"),
     Part("Start it", "about 1 min"),
 )
 #: The upgrade's: fewer downloads, and the build is incremental.
 UPGRADE_PARTS = (
-    Part("Send the downloads", "about 1 min"),
-    Part("Build the system", "about 4 min"),
-    Part("Write it to the headset", "about 2 min"),
+    Part("Send the build", "about 1 min"),
+    Part("Build the system on the headset", "about 6 min"),
     Part("Start it", "about 1 min"),
 )
 
@@ -195,9 +195,21 @@ class Plan(roles.Roles[Settings]):
         return devloop.Dev(ctx.settings(Settings), self.work)
 
     def step_values(self, ctx: Context, key: str) -> dict[str, str]:
-        """Return the step's values: the firmware of .env."""
+        """Return the step's values: the firmware of .env; where the install's downloads come from."""
         step = self.steps[key]
-        return {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
+        values = {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
+        if key == "install":
+            values["download_on_headset"] = "0" if ctx.recall("prefetch") == DOWNLOAD_HERE else "1"
+        return values
+
+    def prefetch(self, ctx: Context) -> None:
+        """Download everything the headset's build needs on this computer, when the owner chose so (recorded)."""
+        here = ctx.ask(texts.DOWNLOADS).get("here") == "1"
+        ctx.remember(DOWNLOAD_HERE if here else "")
+        if not here:
+            ctx.note(texts.DOWNLOADS_ON_HEADSET)
+            return
+        self.run_step(ctx, "prefetch")
 
     @staticmethod
     def put_down(ctx: Context) -> None:
@@ -788,12 +800,35 @@ class Plan(roles.Roles[Settings]):
             ctx.instruct_until(
                 texts.PICO_OS_FIRST_START, "PICO OS over adb", 120, lambda: self.adb_state(ctx, settings)
             )
+            self.debugging_stored(ctx, settings)
 
     def consent_restore(self, ctx: Context) -> None:
         """Ask for the restore's one consent, then whether USB debugging stays on in PICO OS (recorded)."""
         ctx.ask(texts.RESTORE_CONSENT)
         keep = ctx.ask(texts.USB_DEBUGGING).get("keep") == "1"
         ctx.remember(KEEP_DEBUGGING if keep else "")
+
+    def debugging_stored(self, ctx: Context, settings: Settings) -> None:
+        """Wait until PICO OS stored USB debugging in both its properties, and its storage holds them (logged).
+
+        PICO OS's USB manager writes both, and its init copies the vendor's over the other one at each start: one
+        without adb there would switch it off again.
+        """
+
+        def stored() -> str:
+            values = ctx.output(
+                [settings.tool("adb"), "-s", settings.adb_serial, "shell", debugstart.STORED], 15, check=False
+            ).split()
+            if len(values) < 2 or not all("adb" in v.split(",") for v in values[:2]):  # noqa: PLR2004  # the two
+                msg = "PICO OS has not stored USB debugging in both its properties"
+                raise RuntimeError(msg)
+            return " ".join(values)
+
+        try:
+            ctx.instruct_until(texts.PICO_OS_FIRST_START, "USB debugging stored", 60, stored)
+        except RuntimeError:
+            ctx.note(texts.DEBUGGING_UNSTORED, "warning")
+        ctx.output([settings.tool("adb"), "-s", settings.adb_serial, "shell", "sync"], 30, check=False)
 
     @staticmethod
     def adb_state(ctx: Context, settings: Settings) -> str:
@@ -824,9 +859,10 @@ class Plan(roles.Roles[Settings]):
         ctx.note(texts.RESTORED)
 
     # -- the upgrade ----------------------------------------------------------------------------
-    @staticmethod
-    def plug_in_upgrade(ctx: Context) -> None:
-        """Ask the owner to plug in the headset with its installed system."""
+    def plug_in_upgrade(self, ctx: Context) -> None:
+        """Ask the owner to plug in the headset with its installed system, unless its own system answers already."""
+        if self.link(ctx).answers():
+            return
         ctx.ask(texts.UPGRADE_PLUG_IN)
 
     def upgrade_stages(self) -> tuple[Stage, ...]:
@@ -1001,7 +1037,13 @@ class Plan(roles.Roles[Settings]):
                         where=texts.UNCHANGED,
                     ),
                     # Before anything is written: a connection that drops now changes nothing on the headset.
-                    self.step_task("prefetch", "Download the system's packages", "about 10 min", where=texts.UNCHANGED),
+                    Task(
+                        "prefetch",
+                        "Download the system's packages",
+                        self.prefetch,
+                        "about 10 min",
+                        where=texts.UNCHANGED,
+                    ),
                 ),
             ),
             Stage(
