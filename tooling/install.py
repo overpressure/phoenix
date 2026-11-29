@@ -39,17 +39,24 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
-import sys
-import uuid
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
-from overpressure.api.v1 import REPO, android, doctor, install, qualcomm, runner, ssh, tools, usbaccess, usblink, wifi
+from overpressure.api.v1 import (
+    REPO,
+    android,
+    doctor,
+    install,
+    maintenance,
+    qualcomm,
+    roles,
+    usbaccess,
+    usblink,
+)
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import stage1 as stage1_build
 from overpressure.api.v1.install import Ask, Context, Failed, NoBackup, Part, Stage, Task
-from overpressure.api.v1.process import Final, until
+from overpressure.api.v1.process import Final
 
 from . import (
     ADB_MODE,
@@ -67,10 +74,10 @@ from . import doctor as checks
 from . import kernel as pinned_kernel
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable
 
     from overpressure.api.v1.doctor import Check
-    from overpressure.api.v1.headset import Headset, Step
+    from overpressure.api.v1.headset import Headset
 
 T = TypeVar("T")
 ROOT = REPO
@@ -302,55 +309,39 @@ def replug_until[T](ctx: Context, what: str, seconds: float, operation: Callable
     return install.replug_until(ctx, what, seconds, operation, modes=USB_MODES, link=link_problem)
 
 
-class AskingDev(devloop.Dev):
-    """The dev loop for the installer's own steps: a stop ends its waits, and one that runs out asks for a replug."""
+edl_serial = qualcomm.edl_serial
+edl_luns = qualcomm.edl_luns
+
+
+class AskingDev(maintenance.InRun[Settings], devloop.Dev):
+    """The dev loop for the installer's own steps (overpressure's InRun): replug asks, serials recorded."""
 
     def __init__(self, ctx: Context, work: Path) -> None:
         """Work on the headset .env names, in @p work, for a task's @p ctx."""
         super().__init__(ctx.settings(Settings), work, clock=ctx.clock)
         self.ctx = ctx
 
-    #: The dev loop's waits in the owner's words.
-    WAITS: ClassVar[dict[str, str]] = {
-        "fastboot": "fastboot mode",
-        "NCM gadget": "the maintenance system",
-        "stage-1 SSH": "the maintenance system",
-    }
-
-    def until(self, name: str, seconds: float, operation: Callable[[], T]) -> T:
-        """Wait as replug_until() does."""
-        return replug_until(self.ctx, self.WAITS.get(name, name), seconds, operation)
-
-    def learn_fastboot_serial(self, serial: str) -> None:
-        """Take the one device in fastboot as the headset, and write its serial to .env as the unlock does."""
-        super().learn_fastboot_serial(serial)
-        self.ctx.set_setting(KEY("fastboot_serial"), serial)
+    def link_problem(self) -> str:
+        """Return why the PICO 4's USB link is up without its address (link_problem)."""
+        return link_problem()
 
 
-def edl_serial(output: str) -> str:
-    """Return the serial number edl-ng reports when it connects, or empty."""
-    found = re.search(getattr(qualcomm, "HANDSHAKE_SERIAL", r"Serial Number:\s*") + r"(\S+)", output)
-    return found.group(1) if found else ""
+computer_problems = roles.computer_problems
 
 
-def edl_luns(output: str) -> list[int]:
-    """Return the LUNs edl-ng's printgpt shows, the firmware LUNs first and LUN 0 (userdata's) last."""
-    luns = sorted({int(n) for n in re.findall(r"---\s*(?:GPT Header|Partitions)\s+LUN\s+(\d+)\s*---", output)})
-    return [n for n in luns if n] + [n for n in luns if not n]
+class Plan(roles.Roles[Settings]):
+    """The PICO 4's installer plan on overpressure's roles; tests pass the folders and the host's hooks."""
 
-
-def computer_problems(found: Sequence[Check]) -> str:
-    """Return the doctor's failed checks as one message with their fixes."""
-    lines = ["This computer needs a few things first:"]
-    for check in found:
-        lines.append(f"- {check.name} ({check.needed_for}): {check.detail}")
-        if check.fix:
-            lines.append(f"  How: {check.fix}")
-    return "\n".join(lines)
-
-
-class Plan:
-    """The PICO 4's installer plan; tests pass the folders and the host's hooks."""
+    settings_class = Settings
+    usb_modes = USB_MODES
+    adb_mode = ADB_MODE
+    PROVIDED = PROVIDED
+    NOT_INSTALLED = NOT_INSTALLED
+    PLUG_IN = PLUG_IN
+    STOCK = "PICO OS"
+    EDL_WHERE = EDL_WHERE
+    STALE_EDL_WHERE = STALE_EDL_WHERE
+    LINK_LOST_WHERE = LINK_LOST_WHERE
 
     def __init__(  # noqa: PLR0913  # the headset; where things live and the host's hooks keyword-only for tests
         self,
@@ -367,75 +358,27 @@ class Plan:
 
         @p edl_denied tells whether this user may not open the EDL device (tests; Linux's device files otherwise).
         """
-        self.headset = headset
-        self.root = root
-        self.work = work
-        self.computer = computer or (lambda: doctor.run(headset))
-        self.edl_count = edl_count
+        super().__init__(headset, root=root, work=work, computer=computer, edl_count=edl_count, edl_denied=edl_denied)
         self.factory_reset = factory_reset
-        self.edl_denied = edl_denied
-        self.usb_reader: Callable[[], bool] | None = None  #: tests: what reads the EDL device's pipe
-        self.stale_reader: Callable[[], int] | None = None  #: tests: what reads a broken session's leftovers
         #: What the maintenance system image is built from: overpressure's runtime, the overlay and the recipe.
         self.stage1_sources: tuple[Path, ...] = (stage1_build.RUNTIME, image.OVERLAY, Path(image.__file__))
-        self.steps: dict[str, Step] = {step.key: step for step in headset.steps()}
-        self._prepared: bool | None = None  #: this run's answer of prepared(), asked once
-        self._flashed: bool | None = None  #: this run's answer of flashed(), asked once
 
-    # -- helpers ------------------------------------------------------------------------------
-    def prepared(self, ctx: Context) -> bool:
-        """Tell whether the headset was prepared before this run: this computer's maintenance system answers on it.
+    # -- the PICO 4's answers to overpressure's roles ----------------------------------------------
+    def client(self, ctx: Context) -> AskingDev:
+        """Return the dev loop for a task's @p ctx: its waits ask for a replug."""
+        return AskingDev(ctx, self.work)
 
-        It was found, checked, backed up, unlocked and given that maintenance system then, by this computer: a run
-        whose progress is gone (a new release of this tooling starts over) goes on with the install instead of
-        waiting for PICO OS, which may be gone. Asked once per run: without the maintenance system it takes up to
-        10 s, and what this run flashes is checked by its own tasks.
-        """
-        if self._prepared is None:
-            self._prepared = AskingDev(ctx, self.work).maintenance_running() is True
-            if self._prepared:
-                ctx.log("this computer's maintenance system answers: the headset is prepared already")
-        return self._prepared
+    def link(self, ctx: Context) -> devloop.Dev:
+        """Return the dev loop for one command over the USB link."""
+        return devloop.Dev(ctx.settings(Settings), self.work)
 
-    def flashed(self, ctx: Context) -> bool:
-        """Tell whether the flash is done: the headset was prepared and recovery holds this run's dev image.
-
-        The image tasks make the images anew when the install starts over, so an earlier maintenance system is
-        flashed again (dev install refuses to go on from it). Asked once, when the flash comes up, after them.
-        """
-        if self._flashed is None:
-            self._flashed = self.prepared(ctx) and AskingDev(ctx, self.work).holds_dev_image() is True
-            if self.prepared(ctx) and not self._flashed:
-                ctx.log("recovery holds an earlier maintenance system: this one is flashed")
-        return self._flashed
-
-    def argv(self, ctx: Context, key: str) -> list[str]:
-        """Return the window's step @p key as this host runs it: the firmware of .env, built on the headset."""
+    def step_values(self, ctx: Context, key: str) -> dict[str, str]:
+        """Return the step's values: the firmware of .env; the install built on the headset."""
         step = self.steps[key]
         values = {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
         if key == "install":
             values["on_headset"] = "1"
-        return runner.process(self.headset, step, values)
-
-    def command(self, *words: str | Path) -> list[str]:
-        """Return a command of the headset's command line (one that is no step of the window)."""
-        return [sys.executable, "-m", "overpressure", "--device", self.headset.info.codename, *map(str, words)]
-
-    def check_part_task(self, part: str, title: str, estimate: str) -> Task:
-        """Return one row of the check workflow's checklist: dev check's @p part (DevChecks.PARTS).
-
-        Three things only warn here: controllers SteamVR does not see (they may be off), missed performance
-        limits (the system works) and a headset that moved during the IMU check. The window shows each
-        warning under its row; a failed check stops the checklist there and changes nothing.
-        """
-        return Task(f"check-{part}", title, lambda ctx: self.check_part(ctx, part), estimate, where=CHECK_WHERE)
-
-    def check_part(self, ctx: Context, part: str) -> None:
-        """Run dev check's @p part as the installer's check; show the warnings its result records."""
-        ctx.run([*self.argv(ctx, "check"), "--installer", "--part", part])
-        runs = sorted(p for p in self.work.glob(f"check-*-{part}") if (p / "result.json").is_file())
-        for warning in self.warnings(runs[-1]) if runs else ():
-            ctx.note(warning, "warning")
+        return values
 
     def end_checks(self, where: str) -> tuple[Task, ...]:
         """Return the checks at the end of an install or upgrade: none, or with an older overpressure all of them.
@@ -446,22 +389,6 @@ class Plan:
         if CHECK_WORKFLOW:
             return ()
         return (Task("check", "Acceptance checks", self.acceptance_checks, "about 3 min", where=where),)
-
-    def acceptance_checks(self, ctx: Context) -> None:
-        """Run dev check as the installer's check; show the warnings its result records."""
-        ctx.run([*self.argv(ctx, "check"), "--installer"])
-        runs = sorted(p for p in self.work.glob("check-*") if (p / "result.json").is_file())
-        for warning in self.warnings(runs[-1]) if runs else ():
-            ctx.note(warning, "warning")
-
-    @staticmethod
-    def warnings(run: Path) -> list[str]:
-        """Return the warnings a dev check run's result.json records."""
-        try:
-            result = json.loads((run / "result.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return []
-        return [str(w) for w in result.get("warnings") or []]
 
     @staticmethod
     def put_down(ctx: Context) -> None:
@@ -568,62 +495,17 @@ class Plan:
             ),
         )
 
-    def step_task(  # noqa: PLR0913  # the step, its words, and what the task adds keyword-only
-        self,
-        key: str,
-        title: str,
-        estimate: str,
-        *,
-        done: Callable[[Context], bool] | None = None,
-        where: str = "",
-        parts: tuple[Part, ...] = (),
-    ) -> Task:
-        """Return a task that runs the window's step @p key (it writes to the headset when the step does)."""
-        run = lambda ctx: self.run_step(ctx, key)  # noqa: E731  # one line, as the task's run
-        return Task(key, title, run, estimate, self.steps[key].writes, done, where, parts)
-
-    def run_step(self, ctx: Context, key: str) -> None:
-        """Run the window's step @p key."""
-        ctx.run(self.argv(ctx, key))
-
-    def out(self, *parts: str) -> Path:
-        """Return a path under the repository's out/."""
-        return self.root.joinpath("out", *parts)
-
     def stage1(self, ctx: Context) -> Path:
         """Return the stage-1 image of the firmware in .env."""
         return self.out(f"pico4-stage1-{ctx.settings(Settings).firmware}.img")
 
-    @staticmethod
-    def newer(output: Path, *inputs: Path) -> bool:
-        """Tell whether @p output is there and not older than any of @p inputs that are there (folders: their files)."""
-        if not output.is_file():
-            return False
-        files = [f for p in inputs for f in ([p] if p.is_file() else p.rglob("*") if p.is_dir() else []) if f.is_file()]
-        return all(output.stat().st_mtime >= f.stat().st_mtime for f in files)
-
     # -- 1. this computer -------------------------------------------------------------------
-    @staticmethod
-    def tools_there(_ctx: Context) -> bool:
-        """Tell whether this host's pinned tools are fetched."""
-        return all(tools.installed(tool) for tool in tools.ARCHIVE_TOOLS.values())
 
     @staticmethod
     def unlock_files_there(ctx: Context) -> bool:
         """Tell whether the unlock files are where .env names them, with their known hashes."""
         settings = ctx.settings(Settings)
         return all(file_sha256(settings.path(f.setting)) == f.sha256 for f in unlockfiles.FILES)
-
-    def check_computer(self, ctx: Context) -> None:
-        """Run the doctor's checks; what the installer does not provide itself and fails stops the run."""
-        found = [c for c in self.computer() if c.name not in PROVIDED and c.needed_for not in NOT_INSTALLED]
-        for check in found:
-            ctx.log(f"{check.status}: {check.name} ({check.needed_for}): {check.detail}")
-            if check.status == doctor.WARNING:
-                ctx.note(f"{check.name}: {check.detail}" + (f" ({check.fix})" if check.fix else ""), "warning")
-        problems = doctor.failed(found)
-        if problems:
-            raise Failed(computer_problems(problems), NOTHING_CHANGED + " " + AGAIN)
 
     # -- 2. the build ---------------------------------------------------------------------------
     def build_done(self, key: str) -> Callable[[Context], bool]:
@@ -646,50 +528,6 @@ class Plan:
         return outputs[key]
 
     # -- 3. the headset over USB ------------------------------------------------------------------
-    def find(self, ctx: Context, ask: Ask = PLUG_IN, *, instruct: bool = False) -> None:  # noqa: C901  # one wait, what it tells
-        """Ask the owner to plug in (@p ask); wait for exactly one adb device and record its serial.
-
-        With @p instruct the ask is an instruction the run waits out by itself (a reset, PICO OS's setup): the
-        headset answering adb is its end, within SETUP_SECONDS.
-        """
-        if not instruct:
-            ctx.ask(ask)
-        adb = ctx.settings(Settings).tool("adb")
-        told: set[str] = set()
-        denial = usbaccess.Denial(ctx.clock)
-
-        def one() -> str:
-            output = ctx.output([adb, "devices"], 30, check=False)
-            blocked = usbaccess.unusable(output, ADB_MODE)
-            denial.see(blocked, lambda: usbaccess.message(ADB_MODE, USB_MODES))
-            if blocked:
-                msg = "the headset is there, but not usable yet"  # udev grants it a moment late
-                raise RuntimeError(msg)
-            rows = android.device_rows(output)
-            ready = [serial for serial, state in rows.items() if state == "device"]
-            if len(rows) > 1:
-                problem = "More than one Android device is connected: unplug the others."
-            elif rows and not ready:
-                problem = "Put the headset on and accept the USB debugging prompt."
-            elif not ready:
-                problem = "No headset on USB yet: check the cable and USB debugging."
-            else:
-                return ready[0]
-            if problem not in told:
-                told.add(problem)
-                ctx.note(problem, "warning")
-            raise RuntimeError(problem)
-
-        try:
-            if instruct:
-                serial = ctx.instruct_until(ask, "the headset on USB", SETUP_SECONDS, one)
-            else:
-                serial = until("the headset on USB", PLUG_IN_SECONDS, one, ctx.clock)
-        except usbaccess.NoAccessError as exc:
-            raise Failed(str(exc), NOTHING_CHANGED + " " + AGAIN) from exc
-        except RuntimeError as exc:
-            raise Failed(str(exc).split(": ", 1)[-1], NOTHING_CHANGED + " " + AGAIN) from exc
-        ctx.set_setting(KEY("adb_serial"), serial)
 
     @staticmethod
     def running_build(ctx: Context) -> str | None:
@@ -793,9 +631,18 @@ class Plan:
         ctx.log(f"panel {name}, verified")
 
     # -- 4. preparing the headset ---------------------------------------------------------------
-    def consented(self, ctx: Context, later: Sequence[str]) -> bool:
-        """Tell whether the consent is needed no more: every write it covers is done."""
-        return all(ctx.completed(task) for task in later)
+
+    def before_edl(self, ctx: Context, settings: localconfig.Settings) -> None:
+        """Wait until PICO OS is through with its MCU before it leaves for EDL mode (mcu_settled)."""
+        self.mcu_settled(ctx, settings)
+
+    def saved_identity(self, ctx: Context) -> dict:
+        """Return the saved identity record (device probe's)."""
+        return device.read_identity(ctx.settings(Settings).path("identity"))
+
+    def verify_backup(self, ctx: Context, folder: Path) -> None:
+        """Check every file of the backup in @p folder (device verify-backup)."""
+        ctx.run(self.command("device", "verify-backup", "--backup", folder))
 
     def mcu_settled(self, ctx: Context, settings: localconfig.Settings) -> None:
         """Wait until PICO OS is through with the lens and fan MCU, before the headset leaves it (device.wait_mcu)."""
@@ -810,25 +657,7 @@ class Plan:
         except RuntimeError as exc:
             raise Failed(str(exc), STILL_PICO_OS) from exc
 
-    def enter_edl(self, ctx: Context, settings: localconfig.Settings) -> None:
-        """Bring the headset from PICO OS to EDL, unless it is the one EDL device already."""
-        if self.edl_count() != 1:
-            self.mcu_settled(ctx, settings)
-        try:
-            qualcomm.enter_edl(
-                settings.tool("adb"),
-                settings.adb_serial,
-                lambda argv, timeout=60: ctx.output(argv, timeout),
-                ctx.clock,
-                edl_count=self.edl_count,
-                modes=USB_MODES,
-                denied=self.edl_denied,
-            )
-        except usbaccess.NoAccessError as exc:
-            raise Failed(str(exc), EDL_WHERE) from exc
-
-    @staticmethod
-    def backup_there(ctx: Context) -> bool:
+    def backup_there(self, ctx: Context) -> bool:
         """Tell whether .env names a complete backup of this headset (by sizes: each write checks the hashes)."""
         settings = ctx.settings(Settings)
         folder = settings.path("backup")
@@ -839,124 +668,6 @@ class Plan:
             return manifest.get("identity") == device.read_identity(settings.path("identity"))
         except (OSError, ValueError, KeyError):
             return False
-
-    def free_edl(self, ctx: Context, settings: localconfig.Settings) -> None:
-        """Free the EDL device's loader, restart into PICO OS and enter EDL mode afresh; nothing is written.
-
-        What the loader still sends is read first, then it restarts normally (qualcomm.unstick, overpressure 1.12;
-        before, the restart alone): a restart into a fresh EDL session is left undone after a session. A device
-        that takes no restart (no loader runs: its greeting has passed) needs the power button.
-        """
-        program, loader = settings.edl_program(), settings.path("loader")
-        unstick = getattr(qualcomm, "unstick", None)
-        try:
-            if unstick is None:
-                ctx.output(qualcomm.reboot_argv(program, loader), 60)
-            else:
-                read = {"read": self.stale_reader} if self.stale_reader is not None else {}
-                unstick(program, loader, ctx.output, ctx.clock, **read)
-        except RuntimeError as exc:
-            raise Failed(qualcomm.NO_ANSWER, STALE_EDL_WHERE) from exc
-        qualcomm.drain_until_gone(ctx.clock, reader=self.usb_reader)  # Linux: read its last message
-
-        def gone() -> None:
-            if self.edl_count():
-                msg = "the headset is still in EDL mode"
-                raise RuntimeError(msg)
-
-        until("the headset to leave EDL mode", qualcomm.RESTART_SECONDS, gone, ctx.clock)
-        android.wait_booted(
-            settings.tool("adb"),
-            settings.adb_serial,
-            lambda argv, timeout=60: ctx.output(argv, timeout, check=False),
-            ctx.clock,
-            system="PICO OS",
-        )
-        self.enter_edl(ctx, settings)
-
-    def backup(self, ctx: Context) -> None:
-        """EDL, its partition table for the LUNs and the serial, then a full backup without userdata, verified."""
-        resume = self.backup_folder(ctx)
-        settings = ctx.settings(Settings)
-        ctx.progress(None, "Starting EDL mode")
-        self.enter_edl(ctx, settings)
-        ctx.progress(None, "Reading the partition table")
-        printgpt = qualcomm.edl_ng(settings.edl_program(), settings.path("loader"), "printgpt")
-        table = ctx.output(printgpt, 180, check=False)
-        if not qualcomm.serial_shown(table):
-            # An earlier session's loader still runs (a resumed backup), or one broke mid-transfer and still sends
-            # the rest (a lost link, or no mode found at all): it is freed, PICO OS starts, and EDL mode is entered
-            # afresh from there, where the first session names the serial.
-            ctx.progress(None, "Freeing EDL mode and entering it again through PICO OS")
-            self.free_edl(ctx, settings)
-            ctx.progress(None, "Reading the partition table")
-            table = ctx.output(printgpt, 180, check=False)
-        if qualcomm.unanswered(table):
-            raise Failed(qualcomm.NO_ANSWER, STALE_EDL_WHERE)
-        serial, luns = edl_serial(table), edl_luns(table)
-        if not serial or not luns:
-            last = next((line.strip() for line in reversed(table.splitlines()) if line.strip()), "")
-            msg = "EDL did not show the headset's serial number and partition table" + (f": {last}" if last else ".")
-            raise Failed(msg)
-        if settings.edl_serial and settings.edl_serial != serial:
-            msg = f"The headset in EDL mode is not the one {KEY('edl_serial')} in .env names."
-            raise Failed(msg)
-        ctx.set_setting(KEY("edl_serial"), serial)
-        folder = settings.path("backup")
-        try:
-            self.capture_backup(ctx, settings, folder, luns, resume=resume)
-        except Failed as exc:
-            if qualcomm.unanswered(str(exc)):
-                raise Failed(qualcomm.NO_ANSWER, STALE_EDL_WHERE) from exc
-            if qualcomm.link_lost(str(exc)):
-                raise Failed(qualcomm.LINK_LOST, LINK_LOST_WHERE) from exc
-            raise
-        ctx.progress(None, "Checking the backup")
-        ctx.run(self.command("device", "verify-backup", "--backup", folder))
-        # Back to PICO OS: the engineering bootloader's step enters EDL afresh from there (adb reboot edl). A
-        # restart into EDL from this session's loader is not carried out after a whole backup.
-        ctx.progress(None, "Restarting the headset into PICO OS")
-        ctx.output(qualcomm.reboot_argv(settings.edl_program(), settings.path("loader")), 60, check=False)
-        # Linux: the loader restarts only once its last message is read (Windows' driver reads it itself).
-        qualcomm.drain_until_gone(ctx.clock, reader=self.usb_reader)
-        android.wait_booted(
-            settings.tool("adb"),
-            settings.adb_serial,
-            lambda argv, timeout=60: ctx.output(argv, timeout, check=False),
-            ctx.clock,
-            system="PICO OS",
-        )
-        ctx.note(
-            f"Your backup is in {folder}: it is your way back to PICO OS. Keep a copy somewhere safe: "
-            f"{backups.HOW_TO_EXPORT}."
-        )
-
-    def backup_folder(self, ctx: Context) -> bool:
-        """Choose the backup's folder: this headset's unfinished one goes on (True), any other stays as it is."""
-        settings = ctx.settings(Settings)
-        if not settings.path("backup").exists() or self.backup_there(ctx):
-            return False
-        if self.unfinished_here(ctx):
-            ctx.note(f"{settings.path('backup')} holds this headset's unfinished backup: it goes on from there.")
-            return True
-        # Beside the backup there: a headset's backups share its own folder (backup/phoenix/).
-        new = settings.path("backup").with_name("stock-" + dt.datetime.now(dt.UTC).strftime("%Y%m%d-%H%M%S"))
-        folder = new.relative_to(REPO).as_posix() if new.is_relative_to(REPO) else str(new)
-        ctx.note(
-            f"{settings.path('backup')} holds another or an unfinished backup: it stays, this one goes to {folder}."
-        )
-        ctx.set_setting(KEY("backup"), folder)
-        return False
-
-    @staticmethod
-    def unfinished_here(ctx: Context) -> bool:
-        """Tell whether .env's backup folder holds this headset's unfinished backup, which can go on."""
-        settings = ctx.settings(Settings)
-        try:
-            identity = device.read_identity(settings.path("identity"))
-        except (OSError, ValueError, KeyError):
-            return False
-        return qualcomm.unfinished(settings.path("backup")) == identity
 
     def capture_backup(
         self, ctx: Context, settings: localconfig.Settings, folder: Path, luns: list[int], *, resume: bool = False
@@ -1054,38 +765,6 @@ class Plan:
         self.find(ctx, FACTORY_RESET, instruct=True)
 
     # -- 5. the install ------------------------------------------------------------------------
-    @staticmethod
-    def wifi(ctx: Context) -> None:
-        """Ask for Wi-Fi now, so the owner can leave during the install: the answer in memory, a skip in the state."""
-        wifi.remember(ctx)
-
-    def ssh_key(self, ctx: Context) -> None:
-        """Ask for the owner's own SSH public key: a file .env names, which the install writes to authorized_keys."""
-        settings = ctx.settings(Settings)
-        if settings.ssh_public_key:
-            ctx.note(f"Your SSH key comes from {settings.path('ssh_public_key')} (Settings).")
-            return
-        line = ssh.ask_public_key(ctx)
-        if not line:
-            ctx.note("No SSH key of yours: this computer's own key logs in to the headset.")
-            return
-        path = self.work / OWNER_KEY
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(line.encode() + b"\n")
-        shown = path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
-        ctx.set_setting(KEY("ssh_public_key"), shown)
-        ctx.note("The install adds your SSH key to the headset; upgrades keep it.")
-
-    def wifi_profile(self, ctx: Context) -> None:
-        """Write the Wi-Fi profile to the installed system over SSH: the keyfile on stdin, never in an argv."""
-        # Skipped in an earlier run: not asked twice; after a restart a network's password is gone: asked again.
-        ssid, password = wifi.held(ctx)
-        if not ssid:
-            ctx.note("No Wi-Fi set up: join a network in the headset's settings.")
-            return
-        dev = devloop.Dev(ctx.settings(Settings), self.work)
-        ctx.run(dev.ssh_argv(wifi.COMMAND), stdin=wifi.keyfile(ssid, password, str(uuid.uuid4())))
-        ctx.note("The headset joins your Wi-Fi network when it is in range.")
 
     # -- the way back -------------------------------------------------------------------------------
     def check_backup(self, ctx: Context) -> None:
@@ -1260,33 +939,6 @@ class Plan:
         if ctx.completed("recovery") or ctx.recall("maintenance") in (PICO_OS_RAN, PICO_OS_STUCK, EDL_ONLY):
             return True
         return devloop.Dev(ctx.settings(Settings), self.work).maintenance_running()
-
-    def flash_task(self, title: str, where: str) -> Task:
-        """Return the task that writes this version's maintenance system to recovery and starts it (dev flash).
-
-        The way into fastboot runs here, where a wait that runs out asks for a replug and waits again
-        (replug_until); dev flash then finds the headset there and only writes.
-        """
-
-        def run(ctx: Context) -> None:
-            AskingDev(ctx, self.work).to_fastboot()
-            self.run_step(ctx, "flash")
-
-        return Task("flash", title, run, "about 3 min", self.steps["flash"].writes, done=self.flashed, where=where)
-
-    def connect_task(self, where: str) -> Task:
-        """Return the task that logs in to the maintenance system the flash started (dev connect), here.
-
-        Its waits ask for a replug when they run out (AskingDev); it only reads: the flash is checked by readback.
-        """
-
-        def run(ctx: Context) -> None:
-            AskingDev(ctx, self.work).connect()
-
-        # Skipped only with the flash: a flash in this run restarts the headset, whose new system this logs in to.
-        return Task(
-            "maintenance", "Connect to the maintenance system", run, "about 1 min", done=self.flashed, where=where
-        )
 
     def restore_part(self, part: str) -> Callable[[Context], None]:
         """Return the task that writes the restore's @p part from the backup (dev restore --only PART)."""
