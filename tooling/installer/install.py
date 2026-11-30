@@ -19,12 +19,16 @@ the EDL backup's LUNs, the unlock's fastboot serial and the Wi-Fi profile.
    (device unlock), the images from the backup's boot and recovery (stage-1 image, Valve's
    kernel, dev image, boot image; each skips when its output is there), the maintenance stage 1
    (dev flash, dev connect).
-4. install: Wi-Fi (a form, optional), dev install (the headset builds the system),
-   dev installed, the Wi-Fi profile over SSH (the password on stdin only), dev check, then
-   "unplug it and put it on".
+4. install: Wi-Fi and the owner's SSH key (forms, optional), dev install in its two halves (the
+   headset builds the system; then boot, keys, PICO OS's files and the start), the Wi-Fi profile over
+   SSH (the password on stdin only), then "unplug it and put it on".
+
+What the window asks before the start (the consent, the forms, the plug-in) is a task without a row
+(Task.shown): it runs in its place and asks there only when nothing answered it early. Two levels
+only: stages and tasks, no task of parts.
 
 The upgrade (upgrade_stages) checks this computer, makes this version's images from the backup,
-then dev flash, dev connect, dev install, dev installed and dev check: the data partition stays.
+then dev flash, dev connect and dev install in its two halves: the data partition stays.
 The way back (restore_stages) checks the backup file by file, then with one consent brings back
 PICO OS's system, boot, recovery and fresh data, a task each (dev restore --installed --only PART,
 unless PICO OS runs already), waits for PICO OS's setup and USB debugging, and returns the stock
@@ -37,6 +41,7 @@ has no address, and waits once more (overpressure's install.replug_until), inste
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 from pathlib import Path
@@ -60,7 +65,7 @@ from overpressure.api.v1 import (
 )
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import stage1 as stage1_build
-from overpressure.api.v1.install import Context, Failed, NoBackup, Part, Stage, Task
+from overpressure.api.v1.install import Context, Failed, NoBackup, Stage, Task
 
 from . import texts
 
@@ -102,22 +107,10 @@ SETUP_SECONDS = 1800
 DOWNLOAD_HERE = "here"
 #: The restore's record of the owner's choice to keep USB debugging on in PICO OS (texts.USB_DEBUGGING).
 KEEP_DEBUGGING = "keep-usb-debugging"
-#: How long the headset's build and install take: the first one downloads about 2.2 GB and builds for about
+#: How long the headset's build takes, with sending it: the first one downloads about 2.2 GB and builds for about
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
-INSTALL_ESTIMATE = "about 15 min"
-UPGRADE_ESTIMATE = "about 8 min"
-#: The install's parts (dev install names them, maintenance.SEND to START): the build is most of it.
-INSTALL_PARTS = (
-    Part("Send the build", "about 1 min"),
-    Part("Build the system on the headset", "about 13 min"),
-    Part("Start it", "about 1 min"),
-)
-#: The upgrade's: fewer downloads, and the build is incremental.
-UPGRADE_PARTS = (
-    Part("Send the build", "about 1 min"),
-    Part("Build the system on the headset", "about 6 min"),
-    Part("Start it", "about 1 min"),
-)
+INSTALL_ESTIMATE = "about 14 min"
+UPGRADE_ESTIMATE = "about 7 min"
 
 
 def link_problem() -> str:
@@ -225,9 +218,13 @@ class Plan(roles.Roles[Settings]):
                 "Check this computer",
                 "The host tools and the EDL loader from PICO's public downloads. The headset is not needed yet.",
                 (
-                    self.step_task("tools", "Host tools", "about 1 min", done=self.tools_there, where=texts.UNCHANGED),
+                    self.tools_task(),
                     self.step_task(
-                        "unlock-files", "EDL loader", "about 2 min", done=self.unlock_files_there, where=texts.UNCHANGED
+                        "unlock-files",
+                        "Download the EDL loader",
+                        "about 2 min",
+                        done=self.unlock_files_there,
+                        where=texts.UNCHANGED,
                     ),
                 ),
             ),
@@ -238,8 +235,8 @@ class Plan(roles.Roles[Settings]):
                 "which names its PICO OS build. A PICO 4 Pro or Enterprise, or a build the installer does not know, "
                 "stops here.",
                 (
-                    Task("edl", "EDL mode", self.rescue_edl, "about 1 min", where=in_edl),
-                    self.step_task("rescue-look", "Which PICO 4 and which build", "a minute", where=in_edl),
+                    Task("edl", "Start EDL mode", self.rescue_edl, "about 1 min", where=in_edl),
+                    self.step_task("rescue-look", "Read which PICO 4 and build it is", "a minute", where=in_edl),
                 ),
             ),
             Stage(
@@ -249,11 +246,11 @@ class Plan(roles.Roles[Settings]):
                 "system, boot and recovery are written over EDL mode, each read back, and its data starts fresh. "
                 "Keep the cable in.",
                 (
-                    self.step_task("rescue-prepare", "PICO OS's package", "about 20 min", where=in_edl),
-                    Task("consent", "Your consent", self.consent_rescue, where=in_edl),
+                    self.step_task("rescue-prepare", "Download PICO OS's package", "about 20 min", where=in_edl),
+                    Task("consent", "Your consent", self.consent_rescue, where=in_edl, shown=False),
                     self.step_task(
                         "rescue-write",
-                        "PICO OS over EDL",
+                        "Write PICO OS over EDL",
                         "about 15 min",
                         where="The headset is in EDL mode with PICO OS written up to where it stopped; what was "
                         "written was read back. Keep the cable in and start the installer again: the rescue can be "
@@ -306,12 +303,23 @@ class Plan(roles.Roles[Settings]):
                 "A few minutes of checks with the headset lying still on a table: the system, the head IMU, and "
                 "SteamVR on the panels with the controllers. Nothing is changed on the headset.",
                 (
-                    Task("put-down", "Put the headset on a table", self.put_down, "", where=texts.CHECK_WHERE),
+                    Task(
+                        "put-down",
+                        "Put the headset on a table",
+                        self.put_down,
+                        "",
+                        where=texts.CHECK_WHERE,
+                        shown=False,
+                    ),
                     self.step_task("installed", "Connect to the system", "a few seconds", where=texts.CHECK_WHERE),
-                    self.check_part_task("system", "The system, its storage, fan and graphics", "about 1 min"),
-                    self.check_part_task("imu", "The head IMU", "about 20 s"),
-                    self.check_part_task("session", "SteamVR on the panels, with the controllers", "about 4 min"),
-                    Task("checked", "Pick it up", lambda ctx: ctx.note(texts.CHECKED), ""),
+                    self.check_part_task("system", "Check the system, its storage, fan and graphics", "about 1 min"),
+                    self.check_part_task("imu", "Check the head IMU", "about 20 s"),
+                    self.ended(
+                        self.check_part_task(
+                            "session", "Check SteamVR on the panels, with the controllers", "about 4 min"
+                        ),
+                        texts.CHECKED,
+                    ),
                 ),
             ),
         )
@@ -439,6 +447,11 @@ class Plan(roles.Roles[Settings]):
         )
         ctx.set_setting(KEY("identity"), path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path))
         return path
+
+    def check_headset(self, ctx: Context) -> None:
+        """Check the headset before anything is written: its identity and firmware, then its display panel."""
+        self.identity(ctx)
+        self.panel(ctx)
 
     def panel(self, ctx: Context) -> None:
         """Refuse a display panel Valve's kernel does not drive, from what PICO OS tells its adb shell."""
@@ -665,7 +678,7 @@ class Plan(roles.Roles[Settings]):
                 "The host tools, then every file of your headset's backup is checked against its manifest. The "
                 "headset is not needed yet.",
                 (
-                    self.step_task("tools", "Host tools", "about 1 min", done=self.tools_there, where=texts.UNCHANGED),
+                    self.tools_task(),
                     Task("verify-backup", "Check the backup", self.check_backup, "about 5 min", where=texts.UNCHANGED),
                 ),
             ),
@@ -681,6 +694,7 @@ class Plan(roles.Roles[Settings]):
                         self.consent_restore,
                         done=lambda ctx: ctx.completed("system"),
                         where=texts.UNCHANGED,
+                        shown=False,
                     ),
                     Task(
                         "maintenance",
@@ -693,7 +707,7 @@ class Plan(roles.Roles[Settings]):
                     ),
                     self.step_task(
                         "restore-all",
-                        "Your backup over EDL",
+                        "Write your backup over EDL",
                         "about 15 min",
                         done=lambda ctx: ctx.recall("maintenance") != roles.EDL_ONLY or ctx.completed("restore-all"),
                         where="The headset is in EDL mode, its partitions written back up to where it stopped; what "
@@ -701,7 +715,7 @@ class Plan(roles.Roles[Settings]):
                     ),
                     Task(
                         "system",
-                        "PICO OS's system",
+                        "Write PICO OS's system",
                         # Its first start a debug start: the restore goes on from it without the owner (debugstart).
                         self.restore_part("system", "--debug-start"),
                         "about 15 min",
@@ -712,7 +726,7 @@ class Plan(roles.Roles[Settings]):
                     ),
                     Task(
                         "data",
-                        "Fresh data",
+                        "Make fresh data",
                         self.restore_part("data"),
                         "about 1 min",
                         writes=True,
@@ -722,7 +736,7 @@ class Plan(roles.Roles[Settings]):
                     ),
                     Task(
                         "recovery",
-                        "PICO OS's recovery",
+                        "Write PICO OS's recovery",
                         self.restore_part("recovery"),
                         "about 2 min",
                         writes=True,
@@ -732,7 +746,7 @@ class Plan(roles.Roles[Settings]):
                     ),
                     Task(
                         "bootloader-first",
-                        "Stock bootloader first",
+                        "Write the stock bootloader first",
                         self.bootloader_first,
                         "about 10 min",
                         writes=True,
@@ -744,28 +758,21 @@ class Plan(roles.Roles[Settings]):
             ),
             Stage(
                 "pico-os",
-                "PICO OS's first start",
+                "Back to PICO OS",
                 "PICO OS starts with a fresh setup and USB debugging on for this start, so the installer goes on by "
-                "itself. Keep the cable in.",
+                "itself; then the boot image goes back from the backup where the first start had its own, and PICO "
+                "OS's own bootloader. Keep the cable in.",
                 (
                     Task(
                         "pico-os",
-                        "PICO OS's first start",
+                        "Wait for PICO OS's first start",
                         self.pico_os_setup,
                         "about 5 min",
                         where="PICO OS runs on the headset with its stock system. " + texts.AGAIN,
                     ),
-                ),
-            ),
-            Stage(
-                "bootloader",
-                "Stock bootloader",
-                "The boot image goes back from the backup where the first start had its own, then PICO OS's own "
-                "bootloader; PICO OS starts.",
-                (
                     self.step_task(
                         "restore-abl",
-                        "Stock bootloader",
+                        "Write the stock bootloader",
                         "about 10 min",
                         done=lambda ctx: (
                             ctx.recall("bootloader-first") == roles.BOOTLOADER_WRITTEN
@@ -773,7 +780,7 @@ class Plan(roles.Roles[Settings]):
                         ),
                         where="PICO OS runs; its bootloader may still be the engineering one. " + written,
                     ),
-                    Task("restored", "Back on PICO OS", self.restored, ""),
+                    Task("restored", "Finish the restore", self.restored, ""),
                 ),
             ),
         )
@@ -873,7 +880,11 @@ class Plan(roles.Roles[Settings]):
             Task(t.id, t.title, t.run, t.estimate, t.writes, None if t.id in rebuilt else t.done, t.where)
             for t in self.image_tasks(texts.NOTHING_CHANGED + " " + texts.AGAIN)
         )
-        installed_where = "The new system is installed. Keep the cable in and start the installer again."
+        system, start = self.install_tasks(
+            UPGRADE_ESTIMATE,
+            "The headset is in the maintenance system; the old system may be replaced already. "
+            "Keep the cable in and start the installer again: the install can be repeated.",
+        )
         return (
             Stage(
                 computer.id,
@@ -897,24 +908,21 @@ class Plan(roles.Roles[Settings]):
                 + texts.INSTALL_TIME
                 + " Keep the cable in.",
                 (
-                    Task("plug-in", "Connect the headset", self.plug_in_upgrade, "", where=texts.UNCHANGED),
+                    Task(
+                        "plug-in",
+                        "Connect the headset",
+                        self.plug_in_upgrade,
+                        "",
+                        where=texts.UNCHANGED,
+                        shown=False,
+                    ),
                     # This version's maintenance system goes to recovery first: the install runs in it.
-                    self.flash_task(
+                    self.start_maintenance_task(
                         "Update the maintenance system",
-                        "Your headset is in its bootloader (fastboot) or starting the maintenance system. "
-                        + texts.AGAIN,
+                        "Your headset is in its bootloader (fastboot) or its maintenance system. " + texts.AGAIN,
                     ),
-                    self.connect_task("The headset may be in its maintenance system. " + texts.AGAIN),
-                    self.step_task(
-                        "install",
-                        "Build and install the system",
-                        UPGRADE_ESTIMATE,
-                        where="The headset is in the maintenance system; the old system may be replaced already. "
-                        "Keep the cable in and start the installer again: the install can be repeated.",
-                        parts=UPGRADE_PARTS,
-                    ),
-                    self.step_task("installed", "Start the installed system", "about 2 min", where=installed_where),
-                    Task("ready", "Unplug it and put it on", lambda ctx: ctx.note(texts.UPGRADED), ""),
+                    system,
+                    self.ended(start, texts.UPGRADED),
                 ),
             ),
         )
@@ -927,18 +935,67 @@ class Plan(roles.Roles[Settings]):
         """
         return [
             self.step_task(
-                "stage1", "Maintenance system image", "about 2 min", where=where, done=self.build_done("stage1")
+                "stage1", "Make the maintenance system", "about 2 min", where=where, done=self.build_done("stage1")
             ),
-            self.step_task("kernel", "Valve's kernel", "about 1 min", where=where, done=self.build_done("kernel")),
-            self.step_task("dev-image", "Boot images", "about 2 min", where=where, done=self.build_done("dev-image")),
+            self.step_task(
+                "kernel", "Download Valve's kernel", "about 1 min", where=where, done=self.build_done("kernel")
+            ),
+            self.step_task(
+                "dev-image", "Make the recovery image", "about 2 min", where=where, done=self.build_done("dev-image")
+            ),
             self.step_task(
                 "boot-image",
-                "Boot image with Valve's kernel",
+                "Make the system's boot image",
                 "about 1 min",
                 where=where,
                 done=self.build_done("boot-image"),
             ),
         ]
+
+    def tools_task(self) -> Task:
+        """Return the task that downloads this computer's host tools (tools step)."""
+        return self.step_task(
+            "tools", "Download the host tools", "about 1 min", done=self.tools_there, where=texts.UNCHANGED
+        )
+
+    def install_tasks(self, estimate: str, where: str) -> tuple[Task, Task]:
+        """Return the install's two halves as tasks: the system built on the headset, then the rest and its start.
+
+        Each runs the install step's dev install with --only (overpressure.maintenance.BUILD_ONLY, START_ONLY);
+        sending the build stays in the first: its stream feeds the headset's build.
+        """
+
+        def half(only: str) -> Callable[[Context], None]:
+            def run(ctx: Context) -> None:
+                ctx.run([*self.argv(ctx, "install"), "--only", only])
+
+            return run
+
+        writes = self.steps["install"].writes
+        return (
+            Task(
+                "system", "Build the system on the headset", half(maintenance.BUILD_ONLY), estimate, writes, where=where
+            ),
+            Task(
+                "install",
+                "Install it and start it",
+                half(maintenance.START_ONLY),
+                "about 2 min",
+                writes,
+                where="The system is built on the headset, which is in its maintenance system or starting the "
+                "system. Keep the cable in and start the installer again: this can be repeated.",
+            ),
+        )
+
+    @staticmethod
+    def ended(task: Task, note: str) -> Task:
+        """Return @p task, which tells @p note once it has run: a run's last words, under its last row."""
+
+        def run(ctx: Context) -> None:
+            task.run(ctx)
+            ctx.note(note)
+
+        return dataclasses.replace(task, run=run)
 
     # -- the plan ---------------------------------------------------------------------------------
     def stages(self) -> tuple[Stage, ...]:
@@ -951,6 +1008,7 @@ class Plan(roles.Roles[Settings]):
                 self.consent,
                 done=lambda ctx: self.prepared(ctx) or self.consented(ctx, ("backup", *prepare_writes)),
                 where=texts.UNCHANGED,
+                shown=False,
             ),
             Task(
                 "backup",
@@ -964,7 +1022,7 @@ class Plan(roles.Roles[Settings]):
             ),
             Task(
                 "stage-abl",
-                "Engineering bootloader",
+                "Write the engineering bootloader",
                 self.stage_abl,
                 "about 5 min",
                 writes=True,
@@ -1004,10 +1062,7 @@ class Plan(roles.Roles[Settings]):
             "Your headset is unlocked and waits in its bootloader (fastboot) or in PICO OS. Keep the cable in and "
             "start the installer again: it goes on from there."
         )
-        prepare += [
-            self.flash_task("Maintenance system", maintenance_where),
-            self.connect_task(maintenance_where),
-        ]
+        prepare.append(self.start_maintenance_task("Start the maintenance system", maintenance_where))
         installed_where = "The system is installed. Keep the cable in and start the installer again."
         return (
             Stage(
@@ -1017,17 +1072,17 @@ class Plan(roles.Roles[Settings]):
                 "system is built from are downloaded (about 2.6 GB), anything else is explained. The headset is not "
                 "needed.",
                 (
-                    self.step_task("tools", "Host tools", "about 1 min", done=self.tools_there, where=texts.UNCHANGED),
+                    self.tools_task(),
                     self.step_task(
                         "unlock-files",
-                        "Unlock files",
+                        "Download the unlock files",
                         "about 2 min",
                         done=self.unlock_files_there,
                         where=texts.UNCHANGED,
                     ),
                     Task(
                         "doctor",
-                        "Everything else this computer needs",
+                        "Check the rest of this computer",
                         self.check_computer,
                         "under a minute",
                         where=texts.UNCHANGED,
@@ -1059,16 +1114,8 @@ class Plan(roles.Roles[Settings]):
                     ),
                     Task(
                         "identity",
-                        "Check the headset and its firmware",
-                        self.identity,
-                        "a few seconds",
-                        done=lambda ctx: self.prepared(ctx) or self.identity_known(ctx),
-                        where=texts.UNCHANGED,
-                    ),
-                    Task(
-                        "panel",
-                        "Check the display panel",
-                        self.panel,
+                        "Check the headset, its firmware and its panel",
+                        self.check_headset,
                         "a few seconds",
                         done=self.prepared,
                         where=texts.UNCHANGED,
@@ -1091,26 +1138,24 @@ class Plan(roles.Roles[Settings]):
                 + texts.INSTALL_TIME
                 + " Keep the cable in.",
                 (
-                    Task("wifi", "Wi-Fi (optional)", self.wifi, "a minute", where=texts.IN_MAINTENANCE),
-                    Task("ssh-key", "Your SSH key (optional)", self.ssh_key, "a minute", where=texts.IN_MAINTENANCE),
-                    self.step_task(
-                        "install",
-                        "Build and install the system",
+                    Task("wifi", "Wi-Fi", self.wifi, "", where=texts.IN_MAINTENANCE, shown=False),
+                    Task("ssh-key", "Your SSH key", self.ssh_key, "", where=texts.IN_MAINTENANCE, shown=False),
+                    *self.install_tasks(
                         INSTALL_ESTIMATE,
-                        where="The headset is in the maintenance system; PICO OS's system may be gone already. "
+                        "The headset is in the maintenance system; PICO OS's system may be gone already. "
                         "Keep the cable in and start the installer again: the install can be repeated.",
-                        parts=INSTALL_PARTS,
                     ),
-                    self.step_task("installed", "Start the installed system", "about 2 min", where=installed_where),
-                    Task(
-                        "wifi-profile",
-                        "Wi-Fi on the headset",
-                        self.wifi_profile,
-                        "a few seconds",
-                        writes=True,
-                        where=installed_where,
+                    self.ended(
+                        Task(
+                            "wifi-profile",
+                            "Set up Wi-Fi",
+                            self.wifi_profile,
+                            "a few seconds",
+                            writes=True,
+                            where=installed_where,
+                        ),
+                        texts.READY,
                     ),
-                    Task("ready", "Unplug it and put it on", lambda ctx: ctx.note(texts.READY), ""),
                 ),
             ),
         )

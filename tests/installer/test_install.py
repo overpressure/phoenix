@@ -19,7 +19,6 @@ from devices.phoenix.tooling.installer import texts
 from devices.phoenix.tooling.stock import debugstart
 from overpressure.api.v1 import backup as backups
 from overpressure.api.v1 import doctor, maintenance, roles, tools, usbaccess, wifi
-from overpressure.api.v1 import progress as progress_lines
 from overpressure.api.v1.doctor import Check
 from overpressure.api.v1.headset import BackupSet
 from overpressure.api.v1.install import Ask, Context, Engine, Stage, Task
@@ -233,24 +232,20 @@ class PlanTests(unittest.TestCase):
             [
                 # Everything the headset's build downloads, before the headset is needed (#133).
                 ["tools", "unlock-files", "doctor", "prefetch"],
-                ["find", "identity", "panel"],
+                ["find", "identity"],
                 # The images take the backup's boot and recovery: after the backup, before the flash.
-                ["consent", "backup", "stage-abl", "unlock", *images, "flash", "maintenance"],
-                # The checks are a workflow of their own, which the finished page offers.
-                ["wifi", "ssh-key", "install", "installed", "wifi-profile", "ready"],
+                ["consent", "backup", "stage-abl", "unlock", *images, "flash"],
+                # The install's two halves; the checks are a workflow of their own, which the finished page offers.
+                ["wifi", "ssh-key", "system", "install", "wifi-profile"],
             ],
         )
-        # The build and install shows its parts: their estimates make the task's.
-        build = next(t for t in stages[3].tasks if t.id == "install")
-        self.assertEqual([p.title for p in build.parts][1], "Build the system on the headset")
-        self.assertEqual(
-            sum(progress_lines.estimate_seconds(p.estimate) or 0 for p in build.parts),
-            progress_lines.estimate_seconds(build.estimate),
-        )
+        # Two levels only: no task of parts. What the window asks before the start has no row.
+        self.assertFalse([t.id for s in stages for t in s.tasks if t.parts])
+        self.assertEqual([t.id for s in stages for t in s.tasks if not t.shown], ["consent", "wifi", "ssh-key"])
         writes = [t.id for s in stages for t in s.tasks if t.writes]
-        self.assertEqual(writes, ["stage-abl", "unlock", "flash", "install", "wifi-profile"])
+        self.assertEqual(writes, ["stage-abl", "unlock", "flash", "system", "install", "wifi-profile"])
         self.assertTrue(all(t.done is not None for t in stages[2].tasks if t.id in images))
-        self.assertTrue(all(t.where for s in stages[1:] for t in s.tasks if t.id not in {"ready", "wifi", "ssh-key"}))
+        self.assertTrue(all(t.where for s in stages[1:] for t in s.tasks))
         reset = plan.Plan(HEADSET, factory_reset=True).stages()[2]
         self.assertEqual([t.id for t in reset.tasks][3:5], ["unlock", "reset"])
         self.assertTrue(HEADSET.install_plan())
@@ -267,9 +262,9 @@ class PlanTests(unittest.TestCase):
         # Only the images are made (here, on this computer): nothing reads the headset over EDL or writes to it.
         self.assertEqual(self.commands(), ["build --firmware", "kernel fetch", "dev image", "dev boot-image"])
         skipped = {e["task"] for e in ui.events if e["event"] == "task" and e.get("status") == "skipped"}
-        self.assertLessEqual(
-            {"find", "identity", "panel", "consent", "backup", "stage-abl", "unlock", "flash", "maintenance"}, skipped
-        )
+        self.assertLessEqual({"find", "identity", "backup", "stage-abl", "unlock", "flash"}, skipped)
+        # The consent has no row: no event of it reaches the window.
+        self.assertNotIn("consent", {e.get("task") for e in ui.events if e["event"] in ("task", "progress")})
 
     def test_a_prepared_headset_with_an_earlier_maintenance_system_gets_this_one(self):
         # The images were made anew: recovery's earlier one would be refused by the install, so the flash runs.
@@ -385,13 +380,13 @@ class PlanTests(unittest.TestCase):
     def test_an_unverified_panel_is_refused_before_any_write(self):
         self.cmdline = INNOLUX
         ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
-        self.assertEqual((ui.finished()["status"], ui.finished()["task"]), ("failed", "panel"))
+        self.assertEqual((ui.finished()["status"], ui.finished()["task"]), ("failed", "identity"))
         self.assertIn("nt57900", ui.finished()["error"])
         self.assertEqual(self.commands(), ["device probe"])
         self.cmdline = "cat: /proc/cmdline: Permission denied"
         self.spawned.clear()
         ui = self.run_stages(("connect",), self.yes("plug-in"))
-        self.assertEqual(ui.finished()["task"], "panel")  # a panel that cannot be read is refused too
+        self.assertEqual(ui.finished()["task"], "identity")  # a panel that cannot be read is refused too
 
     def test_the_panel_from_surfaceflinger_where_the_command_line_is_closed(self):
         # PICO OS's adb shell may not read /proc/cmdline; SurfaceFlinger names the panel.
@@ -423,9 +418,7 @@ class PlanTests(unittest.TestCase):
         )
         ui = self.run_stages(("connect",), self.yes("plug-in"))
         self.assertEqual(ui.finished()["status"], "done")
-        self.assertEqual(self.commands(), [])
-        statuses = [(e["task"], e["status"]) for e in ui.events if e["event"] == "task"]
-        self.assertIn(("identity", "skipped"), statuses)
+        self.assertEqual(self.commands(), [])  # no device probe: only the panel is read, over adb
 
     def test_the_check_workflow_runs_each_part(self):
         # #74: the headset on a table, then one row per part (each part's warnings: tests/test_roles.py).
@@ -577,7 +570,9 @@ class PlanTests(unittest.TestCase):
         ui = self.run_stages(("install",), answers)
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
         # The install enrolls the keys, then the profile goes over the dev loop's SSH (its secrets: test_roles.py).
-        self.assertEqual(self.commands(), ["dev install", "dev installed"])
+        self.assertEqual(self.commands(), ["dev install", "dev install"])
+        halves = [argv[-2:] for argv, _, _ in self.spawned if "install" in argv]
+        self.assertEqual(halves, [["--only", "build"], ["--only", "start"]])
         ssh = [(argv, data) for argv, data, _ in self.spawned if data is not None]
         self.assertEqual(len(ssh), 1)
         argv, data = ssh[0]
@@ -701,7 +696,12 @@ class WorkflowTests(unittest.TestCase):
         # Nothing of the check writes to the headset.
         self.assertFalse(any(t.writes for s in self.plan.check_stages() for t in s.tasks))
         self.assertEqual([s.id for s in self.plan.upgrade_stages()], ["computer", "build", "install"])
-        self.assertEqual([s.id for s in self.plan.restore_stages()], ["backup", "restore", "pico-os", "bootloader"])
+        self.assertEqual([s.id for s in self.plan.restore_stages()], ["backup", "restore", "pico-os"])
+        # Two levels only, and no row for what the window asks before the start.
+        plans = (self.plan.upgrade_stages(), self.plan.restore_stages(), self.plan.check_stages())
+        every = [t for p in (*plans, self.plan.rescue_stages()) for s in p for t in s.tasks]
+        self.assertFalse([t.id for t in every if t.parts])
+        self.assertEqual(sorted({t.id for t in every if not t.shown}), ["consent", "plug-in", "put-down"])
         self.assertEqual([s.id for s in self.plan.rescue_stages()], ["computer", "look", "rescue"])
         rescue = [t for s in self.plan.rescue_stages() for t in s.tasks]
         # Nothing writes before the consent, which comes after the download.
@@ -729,8 +729,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual({k for k, t in build.items() if t.done is None}, {"kernel", "boot-image"})
         tasks = [t.id for t in stages["install"].tasks]
         # This version's maintenance system is written first: the headset's build and the write need its tools.
-        self.assertEqual(tasks, ["plug-in", "flash", "maintenance", "install", "installed", "ready"])
-        self.assertEqual([t.id for t in stages["install"].tasks if t.writes], ["flash", "install"])
+        self.assertEqual(tasks, ["plug-in", "flash", "system", "install"])
+        self.assertEqual([t.id for t in stages["install"].tasks if t.writes], ["flash", "system", "install"])
         self.assertNotIn("--format-data", " ".join(self.plan.steps["install"].argv))
 
     def test_the_restore_asks_once_and_writes_only_after_the_backup_is_checked(self):
