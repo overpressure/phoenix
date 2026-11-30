@@ -69,6 +69,10 @@ class Headset(edl.QualcommHeadset[localconfig.Settings]):
         """Wait until PICO OS is through with the lens and fan MCU (device.wait_mcu)."""
         device.wait_mcu(self.s.tool("adb"), self.s.adb_serial, self.run, self.clock)
 
+    def fastboot_without_driver(self) -> int:
+        """Return how many devices in fastboot mode Windows holds without a driver (usbaccess.driverless)."""
+        return usbaccess.driverless(FASTBOOT_MODE)
+
     def device_args(self) -> list[str | Path]:
         """Return the device command's arguments for the ABL with this headset's backup and loader."""
         return [*self.backup_args(), "--partition", "abl"]
@@ -129,12 +133,15 @@ class Headset(edl.QualcommHeadset[localconfig.Settings]):
         A headset unlocked before starts PICO OS on it. A locked one cannot: the engineering ABL refuses
         PICO OS's signing key (vbmeta, boot state red) and falls back to fastboot, where the unlock goes
         on. Anything else within the deadline (nothing on USB, or fastboot on an unlocked headset) stops
-        as reset_to_stock does.
+        as reset_to_stock does. A headset in fastboot mode that Windows has no driver for stops at once, saying
+        which driver to install (fastboot_without_driver): it is where it should be, and no reset helps.
         """
         self.edl("reset", "--mode", "Reset", log=log)
         self.drain()  # Linux: the loader resets only once its last message is read
+        unseen: float | None = None  # since when fastboot mode is on the bus without a driver (Windows)
 
         def started() -> bool:
+            nonlocal unseen
             try:
                 print(f"   PICO OS with engineering ABL: {self.stock_booted()}", flush=True)
             except (RuntimeError, subprocess.TimeoutExpired):
@@ -152,6 +159,14 @@ class Headset(edl.QualcommHeadset[localconfig.Settings]):
             if lock is False:
                 msg = "the headset is in fastboot with its bootloader unlocked, but PICO OS did not start"
                 raise StoppedError(msg)
+            if self.fastboot_without_driver():
+                # Where it should be, but invisible to fastboot: a hard reset would not help, a driver does.
+                now = self.clock.monotonic()
+                unseen = now if unseen is None else unseen
+                if now - unseen >= usbaccess.GRACE:
+                    raise StoppedError(usbaccess.driver_message(FASTBOOT_MODE))
+            else:
+                unseen = None
             msg = "neither PICO OS nor the engineering ABL's fastboot answers yet"
             raise RuntimeError(msg)
 

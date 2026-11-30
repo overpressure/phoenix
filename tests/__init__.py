@@ -26,6 +26,14 @@ def _no_download(tool: _tools.Tool) -> object:
 
 _look.DEFAULT_FETCH = _no_download
 
+# Nor does any ask Windows which of the headset's devices lack a driver: the tests' computer lists none.
+from overpressure.api.v2 import usbaccess as _usbaccess  # noqa: E402  # beside what it stands in for
+
+_usbaccess.LISTING = lambda _argv, _timeout: ""
+# Nor has it any driver package installed: Windows' INF folder is an empty one.
+_usbaccess.INF_DIR = _Path(_tempfile.mkdtemp(prefix="overpressure-inf-"))
+_atexit.register(_shutil.rmtree, _usbaccess.INF_DIR, ignore_errors=True)
+
 # The tests read no terminal: stdin is the null device, for this process and every child a test starts. On
 # Windows a child that inherits a pipe another thread has a read pending on waits for good (overpressure#41).
 _null = _os.open(_os.devnull, _os.O_RDONLY)

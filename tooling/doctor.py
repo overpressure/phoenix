@@ -116,8 +116,8 @@ def ncm_checks(host: Host, settings: Settings | None = None) -> list[Check]:
 
 
 def usb_checks(host: Host) -> list[Check]:
-    """Linux only: udev rules that let this user use the headset in PICO OS, fastboot and EDL mode."""
-    return doctor.usb_check(host, USB_MODES)
+    """Check the USB access: udev rules for PICO OS, fastboot and EDL mode on Linux, their drivers on Windows."""
+    return [*doctor.usb_check(host, USB_MODES), *doctor.driver_check(host, USB_MODES)]
 
 
 def link_checks(host: Host) -> list[Check]:

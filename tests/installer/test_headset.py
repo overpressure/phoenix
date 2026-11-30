@@ -381,6 +381,21 @@ class CycleTests(HeadsetFixture):
         with self.assertRaisesRegex(RuntimeError, "neither PICO OS nor fastboot came up .*hold the power button"):
             self.make().reset_after_stage("reset-stage")
 
+    def test_fastboot_without_a_driver_names_the_driver_instead_of_a_hard_reset(self):
+        # Windows lists the engineering ABL's fastboot device with CM_PROB_FAILED_INSTALL: fastboot sees nothing.
+        self.booted = False
+        self.fastboot_listed = False
+        c = self.make()
+        c.fastboot_without_driver = lambda: 1
+        with self.assertRaises(RuntimeError) as caught:
+            c.reset_after_stage("reset-stage")
+        text = str(caught.exception)
+        self.assertIn("in fastboot mode, but Windows has no driver for it", text)
+        self.assertIn("android_winusb.inf", text)
+        self.assertNotIn("hard reset", text)
+        self.assertNotIn("power button", text)
+        self.assertLess(self.clock.now, 60)  # said at once, not after the wait's five minutes
+
     def test_the_stock_abl_in_fastboot_is_not_taken_for_the_engineering_one(self):
         self.booted = False
         self.stock_abl = True

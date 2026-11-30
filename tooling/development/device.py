@@ -195,8 +195,31 @@ MCU_UPDATE_FAILED = (
 )
 
 
+#: adb's own answer for a headset it does not reach, on the probe's first line: gone from USB, offline, or not
+#: allowed to use (USB debugging's prompt not answered) ("adb.exe: device 'SERIAL' not found", "error: device
+#: offline"). It is no answer of PICO OS, so it says nothing of the MCU.
+ADB_ERROR = re.compile(
+    r"^(?:adb(?:\.exe)?|error): device (?:'[^']*' )?(not found|offline|unauthorized)", re.MULTILINE | re.IGNORECASE
+)
+#: Seconds adb may not reach the headset before the wait for the MCU stops: a moment of USB's own is waited out.
+ADB_SECONDS = 30.0
+#: What the owner does when adb does not reach the headset, by adb's answer.
+ADB_FIX = {
+    "not found": "check that the cable is in and PICO OS runs (its home on the panels), then start again",
+    "offline": "unplug the headset, plug it in again, wait for PICO OS's home, then start again",
+    "unauthorized": (
+        "put the headset on, allow USB debugging for this computer (tick Always allow from this computer), then "
+        "start again"
+    ),
+}
+
+
 class McuUpdateFailedError(process.Final, RuntimeError):
     """PICO OS's update of the MCU failed in this start: waiting does not cure it, a restart of PICO OS does."""
+
+
+class AdbUnreachedError(process.Final, RuntimeError):
+    """adb does not reach the headset: no MCU check is waited for, the owner reconnects it."""
 
 
 def wait_mcu(  # noqa: PLR0913  # adb and the serial, the runner and the clock; the note and the bound
@@ -213,13 +236,38 @@ def wait_mcu(  # noqa: PLR0913  # adb and the serial, the runner and the clock; 
     Every way out of PICO OS (into EDL or the bootloader) waits here first: PICO OS's first start
     after a restore or a reset may update the MCU, and an update cut short leaves it answering
     only F1 (docs/cooling.md#an-mcu-that-answers-f1). The log may no longer hold the lines of a
-    long setup; the acceptance check on the installed system names such an MCU too.
+    long setup; the acceptance check on the installed system names such an MCU too. adb's own answer for a
+    headset it does not reach (ADB_ERROR) is no check in progress: it stops the wait once it stayed so for
+    ADB_SECONDS, saying what to do.
     """
     told = False
+    unreached: float | None = None
+
+    def probe() -> str:
+        try:
+            return runner([adb, "-s", serial, "shell", MCU_PROBE], 30)
+        except (RuntimeError, ValueError) as exc:  # a runner that checks the exit status: adb's error is its output
+            output = getattr(exc, "output", None)
+            text = output if isinstance(output, str) else str(exc)
+            if ADB_ERROR.search(text) is None:
+                raise
+            return text
 
     def over() -> None:
-        nonlocal told
-        lines = runner([adb, "-s", serial, "shell", MCU_PROBE], 30).splitlines()
+        nonlocal told, unreached
+        output = probe()
+        gone = ADB_ERROR.search(output)
+        if gone is not None:
+            kind = gone.group(1).lower()
+            now = clock.monotonic()
+            unreached = now if unreached is None else unreached
+            if now - unreached >= ADB_SECONDS:
+                msg = f"The headset does not answer over adb (adb: device {kind}): {ADB_FIX[kind]}."
+                raise AdbUnreachedError(msg)
+            msg = f"adb does not reach the headset (device {kind})"
+            raise RuntimeError(msg)
+        unreached = None
+        lines = output.splitlines()
         failed = next((line.strip() for line in lines[1:] if re.search(MCU_FAILED, line)), "")
         if failed:
             msg = f"{MCU_UPDATE_FAILED} (PICO OS's log: {failed})"

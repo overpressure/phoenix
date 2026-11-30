@@ -381,6 +381,26 @@ class PlanTests(unittest.TestCase):
         notes = [e["text"] for e in ui.events if e["event"] == "note"]
         self.assertEqual(sum("lens and fan controller" in n for n in notes), 1)  # said once
 
+    def test_a_headset_adb_does_not_reach_is_not_taken_for_an_mcu_check(self):
+        # After a failed EDL entry: adb's own answer, every time, is no MCU check in progress.
+        self.mcu = ["adb.exe: device 'SERIAL' not found\n"]
+        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
+        finished = ui.finished()
+        self.assertEqual((finished["status"], finished["task"]), ("failed", "backup"))
+        self.assertIn("does not answer over adb (adb: device not found)", finished["error"])
+        self.assertIn("check that the cable is in", finished["error"])
+        self.assertNotIn("SERIAL", finished["error"])
+        notes = [e["text"] for e in ui.events if e["event"] == "note"]
+        self.assertFalse(any("lens and fan controller" in n for n in notes))
+        self.assertFalse(any("reboot" in " ".join(c) for c in self.captured))
+
+    def test_a_moment_without_adb_is_waited_out_and_a_real_check_still_waited_for(self):
+        self.mcu = ["error: device offline\n", "adb: device unauthorized.\n", "0\n", "1\n"]
+        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
+        self.assertEqual(ui.finished()["status"], "done", ui.finished())
+        notes = [e["text"] for e in ui.events if e["event"] == "note"]
+        self.assertEqual(sum("lens and fan controller" in n for n in notes), 1)  # the real check, said once
+
     def test_a_failed_mcu_update_keeps_the_headset_in_pico_os(self):
         self.mcu = ["1\n11-13 10:00:00.000  901  944 E PxrInitService: FW/OTA FAILED BECAUSE OF SYSTEM SUSPEND!\n"]
         ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))

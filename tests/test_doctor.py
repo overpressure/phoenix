@@ -139,10 +139,19 @@ class PicoDoctorTests(unittest.TestCase):
         )
 
     def test_linux_checks_usb_access_to_its_three_modes(self):
-        self.assertEqual(checks.usb_checks(FakeHost("win32")), [])  # only Linux needs a rule
+        self.assertEqual(checks.usb_checks(FakeHost("darwin")), [])  # macOS needs neither rules nor drivers
         self.assertEqual(
             [m.name for m in HEADSET.usb_modes()], ["PICO OS with USB debugging", "fastboot mode", "EDL mode"]
         )
+
+    def test_windows_checks_the_drivers_of_fastboot_and_edl_mode(self):
+        (found,) = checks.usb_checks(FakeHost("win32"))  # the tests' computer has no driver package
+        self.assertEqual(found.status, doctor.MISSING)
+        self.assertIn("fastboot mode (USB\\VID_18D1&PID_D00D)", found.detail)
+        self.assertIn("EDL mode (USB\\VID_05C6&PID_9008)", found.detail)
+        self.assertNotIn("PICO OS", found.detail)  # adb's interface brings Windows' own driver
+        self.assertIn("android_winusb.inf", found.fix)
+        self.assertIn("qcser.inf", found.fix)
 
 
 if __name__ == "__main__":
