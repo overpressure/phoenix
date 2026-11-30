@@ -787,8 +787,8 @@ class Plan(roles.Roles[Settings]):
         """Wait for PICO OS over adb, then for its check of the MCU (its first start may update it).
 
         After the debug start adb answers by itself; after the whole backup over EDL the owner turns USB debugging
-        on. With the owner's choice (USB_DEBUGGING), USB debugging is then switched on as PICO OS's own switch
-        does it, which keeps it on after the restore (debugstart.SWITCH_ON).
+        on. With the owner's choice (USB_DEBUGGING), USB debugging is then stored for PICO OS's later starts, which
+        keeps it on after the restore (debugstart.SWITCH_ON).
         """
         debug = self.debug_started(ctx)
         ask = texts.PICO_OS_FIRST_START if debug else texts.PICO_OS_SETUP
@@ -817,31 +817,14 @@ class Plan(roles.Roles[Settings]):
             raise RuntimeError(msg)
         return done
 
-    def adbd(self, ctx: Context, settings: Settings) -> str:
-        """Return adbd's process ID once adb answers: the switch, when it takes, restarts adbd."""
-        self.adb_state(ctx, settings)
-        return ctx.output(
-            [settings.tool("adb"), "-s", settings.adb_serial, "shell", "pidof adbd"], 15, check=False
-        ).strip()
-
-    def keep_debugging(self, ctx: Context, settings: Settings, tries: int = 3) -> None:
-        """Switch USB debugging on as PICO OS's own switch does, until it takes: adbd restarts (logged), then sync.
-
-        Only a switch the framework takes stores USB debugging for later starts; the debug start's own properties
-        show adb either way. Told when it never takes.
-        """
-        for _ in range(tries):
-            before = self.adbd(ctx, settings)
-            self.switch_debugging(ctx, settings, debugstart.SWITCH_ON)
-            # The switch turns adb off and on again: the headset answers anew, with a new adbd.
-            after = ctx.instruct_until(
-                texts.PICO_OS_FIRST_START, "PICO OS over adb", 120, lambda: self.adbd(ctx, settings)
-            )
-            if after and after != before:
-                ctx.output([settings.tool("adb"), "-s", settings.adb_serial, "shell", "sync"], 30, check=False)
-                return
-            ctx.clock.sleep(10)
-        ctx.note(texts.DEBUGGING_UNSWITCHED, "warning")
+    @staticmethod
+    def keep_debugging(ctx: Context, settings: Settings) -> None:
+        """Store USB debugging for PICO OS's later starts (debugstart.SWITCH_ON); told when it was not stored."""
+        stored = ctx.output(
+            [settings.tool("adb"), "-s", settings.adb_serial, "shell", debugstart.SWITCH_ON], 60, check=False
+        )
+        if debugstart.STORED not in stored.split():
+            ctx.note(texts.DEBUGGING_UNSWITCHED, "warning")
 
     @staticmethod
     def adb_state(ctx: Context, settings: Settings) -> str:
