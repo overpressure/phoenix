@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest import mock
 
+from devices.phoenix.tests.stock.test_debugstart import stock_boot
 from devices.phoenix.tooling import HEADSET, localconfig
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling.development import devloop
@@ -961,10 +962,23 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_restore_s_first_start_is_its_debug_start_and_its_end_switches_usb_debugging_off(self):
         system = next(t for s in self.plan.restore_stages() for t in s.tasks if t.id == "system")
-        ctx = mock.Mock()
-        with mock.patch.object(self.plan, "argv", return_value=["overpressure", "dev", "restore"]):
-            system.run(ctx)
-        self.assertEqual(ctx.run.call_args.args[0][-2:], ["system", "--debug-start"])
+        for has_it, last in ((True, ["system", "--debug-start"]), (False, ["--only", "system"])):
+            ctx = mock.Mock()
+            boot = stock_boot(debug_ramdisk=has_it)
+            with (
+                mock.patch.object(self.plan, "argv", return_value=["overpressure", "dev", "restore"]),
+                mock.patch.object(plan.backups, "verified_partition", return_value=(Path("boot.img"), boot)),
+            ):
+                system.run(ctx)
+            self.assertEqual(ctx.run.call_args.args[0][-2:], last)
+            # A PICO OS build without a debug start (no debug_ramdisk): its stock first start, the owner told, and
+            # its first start then waits for the owner's USB debugging.
+            remembered = ctx.remember.call_args.args[0]
+            self.assertEqual(remembered, "" if has_it else plan.NO_DEBUG_START)
+            if not has_it:
+                self.assertEqual(ctx.note.call_args.args, (texts.NO_DEBUG_START, "warning"))
+            ctx.recall.side_effect = lambda task, remembered=remembered: remembered if task == "system" else ""
+            self.assertEqual(self.plan.debug_started(ctx), has_it)
         # The owner left USB debugging off: the end switches it off as PICO OS's own switch does.
         ctx, shell = self.restore_ctx({})
         self.plan.restored(ctx)
