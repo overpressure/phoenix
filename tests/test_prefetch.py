@@ -19,6 +19,13 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(fetcher.extra, (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),))
         script = (prefetch.HERE / "userspace" / "build-on-headset-hook.sh").read_text(encoding="utf-8")
         self.assertIn("downloads/pico4-fan-$commit", script)
+        # What it fetches itself it keeps there too: the system's write runs before_build again, and the headset
+        # may have downloaded everything itself (no PC downloads).
+        self.assertIn(
+            'fetch "https://raw.githubusercontent.com/$repository/$commit/phoenix/pico4-power/pico4-fan" \\\n'
+            '\t\t\t\t"$base/downloads/pico4-fan-$commit"',
+            script,
+        )
 
 
 if __name__ == "__main__":

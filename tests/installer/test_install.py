@@ -875,7 +875,11 @@ class WorkflowTests(unittest.TestCase):
         ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
         ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
         ctx.output.side_effect = lambda argv, *_a, **_k: (
-            "0\n" if "sys.pxr.init.status" in " ".join(argv) else "List of devices attached\nSERIAL\tdevice\n"
+            "0\n"
+            if "sys.pxr.init.status" in " ".join(argv)
+            else "1\n"
+            if "sys.boot_completed" in " ".join(argv)
+            else "List of devices attached\nSERIAL\tdevice\n"
         )
         with self.assertRaises(plan.Failed) as failed:
             self.plan.pico_os_setup(ctx)
@@ -885,15 +889,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("keep the headset on your head", ctx.note.call_args.args[0].lower())
 
     def restore_ctx(
-        self, choices: dict[str, str], adb: str = "device", stored: str = "mtp,adb\nmtp,adb\n"
+        self, choices: dict[str, str], adb: str = "device", *, takes: bool = True, booting: int = 0
     ) -> tuple[mock.Mock, list[str]]:
-        """Return a run's context for the restore's PICO OS tasks, and the adb shell commands it ran."""
+        """Return a run's context for the restore's PICO OS tasks, and the adb shell commands it ran.
+
+        @p takes: the switch restarts adbd (a new process ID), as once PICO OS has started; @p booting: how many
+        looks PICO OS has not finished starting yet.
+        """
         clock = FakeClock()
         ctx = mock.Mock(clock=clock)
         ctx.recall.side_effect = lambda task: choices.get(task, "")
         ctx.instruct_until.side_effect = lambda _ask, what, seconds, operation: until(what, seconds, operation, clock)
         ctx.settings.return_value = mock.Mock(adb_serial="SERIAL", tool=mock.Mock(return_value="adb"))
         shell: list[str] = []
+        state = {"pid": 1259, "booting": booting}
 
         def output(argv: list[str], *_a: object, **_k: object) -> str:
             text = " ".join(argv)
@@ -901,8 +910,13 @@ class WorkflowTests(unittest.TestCase):
                 return adb + "\n"
             if "shell" in argv:
                 shell.append(argv[-1])
-            if argv[-1] == debugstart.STORED:
-                return stored
+            if argv[-1] == "getprop sys.boot_completed":
+                state["booting"] -= 1
+                return "" if state["booting"] >= 0 else "1\n"
+            if argv[-1] == "pidof adbd":
+                return f"{state['pid']}\n"
+            if argv[-1] == debugstart.SWITCH_ON and takes:
+                state["pid"] += 1
             return "1\n" if "sys.pxr.init.status" in text else "List of devices attached\nSERIAL\tdevice\n"
 
         ctx.output.side_effect = output
@@ -956,16 +970,21 @@ class WorkflowTests(unittest.TestCase):
         ctx.ask.side_effect = lambda ask: {"keep": "1"} if ask.id == "usb-debugging" else {}
         self.plan.consent_restore(ctx)
         ctx.remember.assert_called_once_with(plan.KEEP_DEBUGGING)
-        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING})
+        # adb answers before PICO OS has finished starting: the switch waits for its end, then takes (adbd
+        # restarts), then the storage is synced.
+        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, booting=3)
         self.plan.pico_os_setup(ctx)
-        # The switch, then both properties read until they hold adb, then the storage synced.
-        self.assertEqual(shell[-3:], [debugstart.SWITCH_ON, debugstart.STORED, "sync"])
+        self.assertEqual(shell.count("getprop sys.boot_completed"), 4)
+        self.assertLess(shell.index("getprop sys.boot_completed"), shell.index(debugstart.SWITCH_ON))
+        self.assertEqual(shell[-4:], ["pidof adbd", debugstart.SWITCH_ON, "pidof adbd", "sync"])
         ctx.note.assert_not_called()
-        # One property without adb (the vendor's, which PICO OS's init copies over the other at each start): told.
-        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, stored="mtp,adb\n\n")
+        # A switch the framework does not take (adbd stays: on the headset, a switch before the start's end):
+        # tried again, then told.
+        ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, takes=False)
         self.plan.pico_os_setup(ctx)
-        self.assertEqual(ctx.note.call_args.args, (texts.DEBUGGING_UNSTORED, "warning"))
-        self.assertEqual(shell[-1], "sync")
+        self.assertEqual(shell.count(debugstart.SWITCH_ON), 3)
+        self.assertNotIn("sync", shell)
+        self.assertEqual(ctx.note.call_args.args, (texts.DEBUGGING_UNSWITCHED, "warning"))
         # Developer mode first, then the switch off and on: it stores the USB functions only when they change.
         self.assertLess(debugstart.SWITCH_ON.index("development_settings_enabled 1"), debugstart.SWITCH_ON.index("0"))
         self.assertTrue(debugstart.SWITCH_ON.endswith("adb_enabled 1"))

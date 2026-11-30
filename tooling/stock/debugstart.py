@@ -73,12 +73,10 @@ def build(backup: Path, stock: Path, out: Path) -> Path:
 
 #: PICO OS's switches in Developer settings, as the settings app writes them: developer mode, then USB debugging.
 #: Off first: the switch stores the USB functions only when it changes them, and the debug start has adb on already.
+#: Only once PICO OS has finished starting: before, its framework does not take it (adbd stays as it was).
 SWITCH_ON = (
     "settings put global development_settings_enabled 1; "
     "settings put global adb_enabled 0; settings put global adb_enabled 1"
 )
-#: Where PICO OS keeps USB debugging for later starts: its USB manager writes both, and its init copies the
-#: vendor's over the other one whenever it is set, at each start too.
-STORED = "getprop persist.sys.usb.config; getprop persist.vendor.usb.config"
 #: USB debugging off, as its switch in Developer settings turns it off.
 SWITCH_OFF = "settings put global adb_enabled 0"
