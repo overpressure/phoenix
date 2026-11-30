@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from devices.phoenix.tooling.installer import rescue
-from overpressure.api.v1 import lp, qualcomm
+from overpressure.api.v2 import lp, qualcomm
 
 #: One partition table as edl-ng's printgpt prints it: LUN 0 and LUN 4, with the parts the rescue needs.
 ROWS = {

@@ -7,7 +7,7 @@
 | Code | [userspace/packages.json](../userspace/packages.json), [overpressure's build/build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh), [overpressure's build/build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
 | State | Reaches `running` with no failed units on the headset; the XR stack ([xr.md](xr.md)) and Valve's VR session ([session.md](session.md)) run in it |
 
-The stage-1 initramfs ([stage1.md](stage1.md)) is the maintenance environment in `recovery`, where the system is
+The recovery initramfs ([recovery.md](recovery.md)) is overpressure's recovery in `recovery`, where the system is
 installed and rescued. Flash storage stays read-only, except the installed system's data partition.
 
 ## Where the packages come from
@@ -182,7 +182,7 @@ Apps the owner adds come from Flathub through Discover in Desktop mode, as on St
 What the system keeps:
 
 - **Storage.** preinit's devnode sweep, `overpressure-storage-ro.service` and the udev helper keep every physical disk and
-  partition read-only (`overpressure.rw=1` disables this, as in stage 1). The exception is the data partition (`userdata`,
+  partition read-only (`overpressure.rw=1` disables this, as in the recovery). The exception is the data partition (`userdata`,
   file system `pico4-data`, booted with `overpressure.root=installed`), which preinit makes writable: switched read-only
   under the mounted file system, its writeback fails and data is lost. `pico4-userspace-check` requires it writable.
   `steamos-readonly disable` leaves `super` writable too, until `enable` or the next upgrade
@@ -192,11 +192,11 @@ What the system keeps:
   isolation; with `overpressure.autoreboot=0` and no test run it sets no deadline. Emergency and rescue mode log the failed
   units and reboot to fastboot after 30 s (`overpressure.emergency_delay`). A crashed PID 1 reboots (`CrashAction=reboot`);
   stop timeouts are 15 s. systemd arms the SoC's watchdog (30 s; its bark panics, so a stopped PID 1 restarts the
-  headset after about 33 s). The third boot in a row that never reached the graphical target goes to the maintenance
-  stage 1 ([boot attempts](install.md#boot-attempts)).
+  headset after about 33 s). The third boot in a row that never reached the graphical target goes to overpressure's
+  recovery ([boot attempts](install.md#boot-attempts)).
 - **Kernel panics.** `panic=5`; the firmware refuses the warm reset, and the tree's PS_HOLD reset restarts the
   headset, about 40 s from a forced panic to SSH.
-- **Logs.** `systemd-pstore.service` is masked, so pstore logs stay for the maintenance stage 1 to export. preinit
+- **Logs.** `systemd-pstore.service` is masked, so pstore logs stay for overpressure's recovery to export. preinit
   and the system's scripts log to `/run/overpressure/boot.log`. journald keeps the journal as the Frame does,
   persistent on the data partition, up to 1 GiB (Valve's `persistent-store.conf` and `system-max-use.conf`,
   steamos-customizations-deckard), so earlier boots' journals stay for the support bundle; the image's
@@ -213,7 +213,7 @@ What the system keeps:
 - **`/home`.** SteamOS's `home.mount` mounts the Frame's `/dev/disk/by-partsets/shared/home` and without it fails
   `basic.target` after 90 s. The image replaces it with a self-bind of `/home` on the data partition, which keeps the
   offload bind mounts (`steamos-offload.target`) working; their source directories are created in the image.
-- **USB.** `overpressure-usb-link.service` sets up the same gadget as the maintenance stage 1
+- **USB.** `overpressure-usb-link.service` sets up the same gadget as overpressure's recovery
   ([install.md](install.md#how-it-starts)); `/tmp/usb_gadget_block` makes the Frame's Type-C plug handler leave it
   alone. systemd-networkd configures the USB link, NetworkManager every other interface.
 - **Masked units.** `systemd-firstboot` (would wait for console input), `systemd-pstore`, `systemd-boot-update`,
@@ -335,8 +335,8 @@ JSON, exit status 0 when it passed. It waits up to 180 s for the boot to settle,
 - the fan service ([cooling.md](cooling.md#checks)).
 
 `devices.phoenix.tooling.userspace.validate_check` validates the JSON on the host. After a failure the device-side
-deadlines return the maintenance stage 1 to fastboot, and `overpressure dev reboot` starts it again
-([hardware-testing.md](hardware-testing.md#development-mode)). `hwtest flash-run` and `cycle` verify stage 1 and the
+deadlines return overpressure's recovery to fastboot, and `overpressure dev reboot` starts it again
+([hardware-testing.md](hardware-testing.md#development-mode)). `hwtest flash-run` and `cycle` verify the recovery and the
 way back on the stock kernel ([hardware-testing.md](hardware-testing.md)).
 
 ## The headset's own data
@@ -379,7 +379,7 @@ pwsh -File overpressure/windows-share-internet.ps1 -Off       # sharing off, 192
 
 [`windows-share-internet.ps1`](https://github.com/overpressure/overpressure/blob/main/overpressure/windows-share-internet.ps1) turns off any existing sharing (ICS shares one
 connection per PC), sets `ScopeAddress` and shares the default route's adapter (or `-Internet NAME`). Sharing survives
-the headset's reboots and the NCM initialization of a stage 1 on the stock kernel. ICS's DNS proxy does not answer EDNS0, so
+the headset's reboots and the NCM initialization of a recovery on the stock kernel. ICS's DNS proxy does not answer EDNS0, so
 `systemd-resolved` falls back to plain UDP only about 30 s after boot; lookups are quick after that.
 
 ## Wi-Fi

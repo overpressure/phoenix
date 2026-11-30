@@ -6,14 +6,14 @@ USERSPACE ?= out/userspace
 USERSPACE_FLAGS ?=
 PHOENIX := devices/phoenix
 
-.PHONY: image userspace qemu-stage1
+.PHONY: image userspace qemu-recovery
 
-image: ## PICO 4: stage-1 boot image for FIRMWARE in out/
+image: ## PICO 4: recovery boot image for FIRMWARE in out/
 	$(PYTHON) -m overpressure --device phoenix build --firmware $(FIRMWARE)
 
 userspace: ## PICO 4: the userspace build in the build container, its manifest in USERSPACE/ (USERSPACE_FLAGS+=--refresh for new packages)
 	$(PYTHON) -m overpressure container run -- bash overpressure/build/build-userspace.sh $(PHOENIX) $(BUILD_ROOT) $(USERSPACE) $(USERSPACE_FLAGS)
 
-qemu-stage1: ## PICO 4, optional: stage 1 on the QEMU test kernel, about 3 min
-	tests/qemu/run-selftest.sh out/pico4-stage1-$(FIRMWARE)-initramfs.cpio.gz
+qemu-recovery: ## PICO 4, optional: the recovery on the QEMU test kernel, about 3 min
+	tests/qemu/run-selftest.sh out/pico4-recovery-$(FIRMWARE)-initramfs.cpio.gz
 

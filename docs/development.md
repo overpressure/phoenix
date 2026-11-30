@@ -35,7 +35,7 @@ tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
     look.py           the look at the headset on USB (PICO OS, its bootloader, EDL)
     rescue.py         PICO OS back without a backup, from PICO's own downloads over EDL
   development/      the development loop and the acceptance runs, on overpressure's executor
-    devloop.py        the dev loop on overpressure's maintenance client: its profile and hooks, dev check, the
+    devloop.py        the dev loop on overpressure's recovery client: its profile and hooks, dev check, the
                       release check, the support bundle
     device.py         the device commands' PICO 4 words: identity checks, engineering ABL, unlock token and unlock;
                       unlockfiles.py: their downloads
@@ -45,19 +45,19 @@ tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
     assets.py         every file, from the backup (overpressure/assets.py)
     stockfiles.py     PICO OS's files for the data partition, from the backup
     bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
-    image.py          the stage-1 boot image (build, inspect, match) on overpressure/stage1.py
-    firmware.json     PICO's OTA builds (the stage-1 image's firmware, bootchain)
+    image.py          the recovery boot image (build, inspect, match) on overpressure/recovery_ramdisk.py
+    firmware.json     PICO's OTA builds (the recovery ramdisk image's firmware, bootchain)
   controllers/      controller data from PICO OS's libraries: ledmodel.py, aimgrip.py, leverarm.py,
                     controllermodel.py
   checks/           validators of the on-headset checks: userspace.py, graphics.py
-initramfs/        stage 1: the PICO 4's values for overpressure's runtime (etc/overpressure/headset) and pico4-install
+initramfs/        the recovery: the PICO 4's values for overpressure's runtime (etc/overpressure/headset) and pico4-install
 userspace/        stage 2: the SteamOS-compatible userspace
   packages.json     the release of overpressure/packages the image is built from: its definition, the
                     project's packages and the adaptation layer (its pico4-* packages)
   stock-links.txt   the image's links to PICO OS's files on the data partition and its partitions
 kernel.json       the pinned release of overpressure/linux and the values its kernel is built with
 src/              C sources outside the packages: reboot/ (pico4-reboot), splash/ (pico4-splash)
-prebuilt/         static aarch64 pico4-reboot and pico4-splash, so stage 1 builds without a compiler
+prebuilt/         static aarch64 pico4-reboot and pico4-splash, so the recovery builds without a compiler
 scripts/          c-tests.sh (the C tests of src/), preflight-hook.sh (the PICO 4's part of overpressure's
                   preflight under PICO OS)
 userspace/build.sh  this headset's part of the userspace build: its prefix, masks and adaptation hooks;
@@ -70,12 +70,12 @@ docs/             documentation
 ```
 
 What every headset shares is overpressure's, and this repository reaches it only through its headset
-interface, `overpressure.api.v1` ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)): `.env` settings, the doctor, the stage-1
+interface, `overpressure.api.v2` ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)): `.env` settings, the doctor, the recovery
 builder, OTA handling, adb and fastboot, Qualcomm EDL, verified backups and their words in the window, the
 installer's stages and asks, processes and waits, SSH, recorded runs, the read-only storage policy, the
 formats (with the ext4 and FAT readers) and the Windows USB link. So is the executor this repository describes
-its steps for: the plans' building blocks (`roles`), the maintenance system's client (`maintenance`, the
-Qualcomm one `QualcommMaintenance`), the adb and EDL steps (`edl`), the device and dev command lines
+its steps for: the plans' building blocks (`roles`), the recovery's client (`recovery`, the
+Qualcomm one `QualcommRecovery`), the adb and EDL steps (`edl`), the device and dev command lines
 (`devicecli`, `devcli`), the acceptance runner (`acceptance`), the look (`look`) and the on-headset writer
 (`overpressure-install`, which `pico4-install` names). The window, the command line, the
 disclaimer, the power check and the build container are overpressure's own: this repository declares, they
@@ -96,9 +96,9 @@ records the serials, the identity and the backup and downloads the tools and the
 
 | Task | Needs |
 | --- | --- |
-| Stage-1 image, assets, host tests, headset commands | Python 3.12+ on Windows, Linux or macOS: the app's own, or a checkout's through `uv run` (`uv sync` adds the pinned pyusb and libusb-package); platform-tools and OpenSSH for the headset |
+| Recovery ramdisk image, assets, host tests, headset commands | Python 3.12+ on Windows, Linux or macOS: the app's own, or a checkout's through `uv run` (`uv sync` adds the pinned pyusb and libusb-package); platform-tools and OpenSSH for the headset |
 | The userspace build on the PC, Valve's kernel, the QEMU test kernel | the build container ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)): Docker or Podman on any host. Its image has every tool, LLVM 20 and qemu-user-static, and registers the aarch64 binfmt handler (F flag) on an x86-64 engine that has none |
-| Windows NCM initialization (a stage 1 on the stock kernel: the acceptance runner's) | UsbDk; pyusb and libusb-package |
+| Windows NCM initialization (a recovery on the stock kernel: the acceptance runner's) | UsbDk; pyusb and libusb-package |
 
 On an arm64 engine (Apple silicon, an arm64 Linux host) the build environment runs natively.
 
@@ -170,7 +170,7 @@ For 5.13.7 every asset file from a backup is byte-identical to the same file fro
 firmware.
 The headset's own factory data (sensor registry and calibration, camera, IMU and lens calibration, the serial
 the fan's table follows, the Wi-Fi MAC addresses) stays in its `persist` partition, mounted read-only at boot
-([userspace.md](userspace.md#the-headsets-own-data)). The stage-1 image takes its stock boot image and the dev
+([userspace.md](userspace.md#the-headsets-own-data)). The recovery ramdisk image takes its stock boot image and the dev
 image its stock recovery (device-tree overlay and AVB footer) from the headset's EDL backup too. The
 user's backup remains the way back to stock and the reference of the write checks ([install.md](install.md)).
 
@@ -196,7 +196,7 @@ and gives the same image root.
 
 Each step is skipped when its inputs did not change:
 
-1. **Snapshot.** The inputs (`overpressure/`, `src/`, `userspace/`, the shared stage-1 scripts, `prebuilt/`) and
+1. **Snapshot.** The inputs (`overpressure/`, `src/`, `userspace/`, the shared recovery scripts, `prebuilt/`) and
    overpressure/packages at the pinned commit (fetched once with git into `cache/packages/COMMIT`, or the
    `--packages` checkout) are copied into the build root first, so the trees can be edited during a build.
 2. **Build environment and project packages.** overpressure/packages' `build/packages.sh`: Valve's Holo Core
@@ -212,7 +212,7 @@ Each step is skipped when its inputs did not change:
    hotfix repository and the Holo Core preview; reinstalled when the package list or `pacman.conf` changes, and
    with `--refresh`.
 4. **Image root.** An overlay on the base root: the project packages that differ from the base root's, the
-   files stage 1 shares (overpressure's runtime library and recovery policy, the PICO 4's values in
+   files the recovery shares (overpressure's runtime library and recovery policy, the PICO 4's values in
    `/etc/overpressure/headset`, `pico4-reboot`, `pico4-splash`), the session user and the SteamVR files from
    `pico4-session` in the user's home. The adaptation layer is the project's packages (`overpressure-base`,
    `sm8250-base`, `pico4-base`, `-power`, `-audio`, `-xr`, `-session`, `-checks`); their units are enabled as their
@@ -269,7 +269,7 @@ builds fails nothing: whether the session runs on it is the headset's check befo
 | Shellcheck over every tracked shell script, down to warnings (CI runs it) | `overpressure container run -- python3 scripts/run-shellcheck.py --repo devices/phoenix` | seconds |
 | Links, private data (CI runs them) | `python scripts/check-docs.py --repo devices/phoenix`, `python scripts/check-private.py --repo devices/phoenix --history` | seconds |
 | On the headset: the integration test | `overpressure dev install` and `dev check`, on the installed system | minutes; [hardware-testing.md](hardware-testing.md) |
-| Optional: stage 1 on a QEMU test kernel (from overpressure's `tests/qemu/build-test-kernel.sh`) | `tests/qemu/run-selftest.sh` (`make qemu-stage1`) | about 3 min |
+| Optional: the recovery on a QEMU test kernel (from overpressure's `tests/qemu/build-test-kernel.sh`) | `tests/qemu/run-selftest.sh` (`make qemu-recovery`) | about 3 min |
 
 CI ([ci.yml](../.github/workflows/ci.yml)) runs overpressure's checks of a headset repository
 ([headset-ci.yml](https://github.com/overpressure/overpressure/blob/main/.github/workflows/headset-ci.yml)), with the
@@ -279,7 +279,7 @@ pinned actionlint. Its job `ci` is the one required check: it passes when every 
 skipped because the same tree passed before against the same tree of overpressure's `main`.
 
 New behaviour gets host tests with fakes for hardware and golden data for protocols, in the repository whose code it
-is: a test of overpressure's code (its roles, maintenance client, adb and EDL steps, command lines, runner, look)
+is: a test of overpressure's code (its roles, recovery client, adb and EDL steps, command lines, runner, look)
 goes to overpressure's tests, on generic fakes; this repository's check the PICO 4's own. The packages' tests (the
 driver's C protocol tests, the controller tracker's C++ tests) run inside their builds in overpressure/packages.
 
@@ -297,8 +297,8 @@ both on Valve's kernel ([hardware-testing.md](hardware-testing.md#development-mo
    builds the system into `super` ([install.md](install.md#install-and-update)) and starts it.
 3. `overpressure dev check`; `dev installed` reconnects after a reboot.
 
-A changed stage-1 image is built with `overpressure build` and written with `dev image` and
-`dev flash`; the installed system's boot image holds no stage 1. A new kernel goes through `dev boot-image`,
+A changed recovery ramdisk image is built with `overpressure build` and written with `dev image` and
+`dev flash`; the installed system's boot image holds no recovery. A new kernel goes through `dev boot-image`,
 `dev recovery` and `dev install --boot PATH` ([install.md](install.md#install-and-update)). A task ends in
 development mode; returning to stock is a separate step, for when PICO OS is needed
 ([hardware-testing.md](hardware-testing.md#back-to-stock)).

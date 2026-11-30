@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| What | The Steam Frame's kernel, `linux-valve` 7.2.0, close to mainline, with the PICO 4's changes, drivers and device tree; `boot` carries it and it runs the installed system and the maintenance stage 1 in `recovery` ([stage1.md](stage1.md#in-recovery-valves-kernel)) |
+| What | The Steam Frame's kernel, `linux-valve` 7.2.0, close to mainline, with the PICO 4's changes, drivers and device tree; `boot` carries it and it runs the installed system and overpressure's recovery in `recovery` ([recovery.md](recovery.md#in-recovery-valves-kernel)) |
 | How | Its source is [overpressure/linux](https://github.com/overpressure/linux): Valve's commit and the project's commits on it, in layers (`common/7.2`, `sm8250/7.2`, `phoenix/7.2`). [kernel.json](../kernel.json) pins one of its releases; the installer downloads it, checked by hash, or builds the same commit, with the same result |
-| Code | [kernel.json](../kernel.json); [tooling/kernel.py](../tooling/kernel.py), [tooling/stock/imx471_mode.py](../tooling/stock/imx471_mode.py), [tooling/development/recovery_image.py](../tooling/development/recovery_image.py) |
+| Code | [kernel.json](../kernel.json); [tooling/kernel.py](../tooling/kernel.py), [tooling/stock/imx471_mode.py](../tooling/stock/imx471_mode.py), [tooling/development/boot_images.py](../tooling/development/boot_images.py) |
 | State | [Results](#results): boot, display, GPU, DSPs, sensors, cameras, audio, Wi-Fi, Bluetooth, video codec, battery and Valve's VR session verified on the headset |
 
 ## The two kernels
@@ -33,14 +33,14 @@ As shipped:
 | [tooling/kernel.py](../tooling/kernel.py) | `kernel fetch` (the installer's step: the release's files into `out/kernel`), `kernel build` (the pinned commit built here in the release's build image, [below](#building-it-yourself)), `kernel check DIR`, `kernel contracts` ([below](#contracts)) |
 | overpressure's [build-kernel.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-kernel.sh) | a checkout of overpressure/linux's `phoenix/7.2` to `Image.gz`, the device tree, `config`, `version` and `build.json` (release, commit, banner, the tooling's commit, the build image, hashes), by `kernel.json`'s build values; `uname -v` names the commit. That repository's CI builds each change with it once, through ccache when `CCACHE_DIR` is set (its check builds), and each tag twice on two machines without it, and releases a tag whose builds agree |
 | [imx471_mode.py](../tooling/stock/imx471_mode.py) | the RGB camera's register table, from the camera module in the stock vendor image: the file the driver loads |
-| [recovery_image.py](../tooling/development/recovery_image.py) | boot images with Valve's kernel ([A one-shot test boot](#a-one-shot-test-boot)) |
+| [boot_images.py](../tooling/development/boot_images.py) | boot images with Valve's kernel ([A one-shot test boot](#a-one-shot-test-boot)) |
 
-`recovery_image.py KERNEL_OUT STOCK_RECOVERY [DEV_RECOVERY] OUT` builds on the dev image's recovery image:
+`boot_images.py KERNEL_OUT STOCK_RECOVERY [DEV_RECOVERY] OUT` builds on the dev image's recovery image:
 
 | Option | Effect |
 | --- | --- |
-| (none) | a test image of the maintenance stage 1 on Valve's kernel, as a whole recovery partition |
-| `--stage1 DIR`, `--gpu-firmware DIR`, `--wlan-firmware DIR` | this tree's stage-1 files, the GPU's and the QCA6390's firmware |
+| (none) | a test image of overpressure's recovery on Valve's kernel, as a whole recovery partition |
+| `--overlay DIR`, `--gpu-firmware DIR`, `--wlan-firmware DIR` | this tree's recovery files, the GPU's and the QCA6390's firmware |
 | `--direct` | no ramdisk: the kernel starts the installed system from `super` ([install.md](install.md#how-it-starts)); in `recovery` a one-shot test whose failed start reboots plainly (`overpressure.failover=reboot`) |
 | `--direct --boot` | the boot partition's image (what `dev boot-image` makes, `out/kernel/valve-boot.img`) |
 | `--cmdline WORD` | an extra kernel word, replacing one with its key (repeatable) |
@@ -53,7 +53,7 @@ check` takes the record whose kernel release runs.
 
 | Boot and SoC | Result on the headset |
 | --- | --- |
-| Boot | Valve's kernel boots stage 1, SSH over USB NCM 13 s after the reboot. Without a ramdisk, `root=PARTLABEL=super` mounts the system image read-only 1.43 s after the kernel starts |
+| Boot | Valve's kernel boots the recovery, SSH over USB NCM 13 s after the reboot. Without a ramdisk, `root=PARTLABEL=super` mounts the system image read-only 1.43 s after the kernel starts |
 | Storage | UFS with all six LUNs and their partitions; every block device read-only |
 | USB NCM | Windows 11's in-box driver works without the NCM initialization the stock kernel needs |
 | SoC | 8 CPUs, 7.4 GB RAM; `cpufreq-hw` (three policies, up to 2.84 GHz); TSENS zones; RPMh regulators at the stock voltages; SPMI, PMIC RTC, watchdog, `socinfo` |
@@ -76,7 +76,7 @@ check` takes the record whose kernel release runs.
 
 | Installed system | Result on the headset |
 | --- | --- |
-| Boot | the installed system on Valve's kernel from `boot` (`dev install`, `recovery_image.py --direct --boot`); display and GPU bind without a ramdisk; `graphical.target` 9.7 to 11.0 s after the kernel starts ([install.md](install.md#verified-results)) |
+| Boot | the installed system on Valve's kernel from `boot` (`dev install`, `boot_images.py --direct --boot`); display and GPU bind without a ramdisk; `graphical.target` 9.7 to 11.0 s after the kernel starts ([install.md](install.md#verified-results)) |
 | `dev check`, installed | passes: Valve's session with the headset and both controllers, 90.03 commits/s over 30 s, 0.0 % late, no stalls, hottest zone 65.5 °C |
 | SteamVR | `gamescope-session.target` with `driver_monado`; `vrcompositor` in direct mode through Turnip's display WSI, 4320×2160 at 90 Hz, compressed scanout; 89.7 fps over 10 s with the CPUs' own governor (894 of 896 frames in one refresh), 5.9 ms compositor GPU time per frame, hottest zone 42 °C |
 | Worn | fluid; Wi-Fi, Steam Store, game launches and Beat Saber work. From a boot, nothing pressed, the picture is there when the headset is picked up. Tracking, floor height, controllers and the colour room view work. Steam Link: picture, sound, tracking and controllers, and its end returns to the local session. Microphone at PICO OS's gain of 12: normal voice peaks at -12.4 dBFS, no clipping. Quitting games keeps the session |
@@ -153,7 +153,7 @@ Mainline's `qcom_q6v5_pas` loads PICO's signed images (`slpi.mdt`, `cdsp.mdt`, `
 through TrustZone, as the stock PIL does: the same PAS IDs, the stock carve-outs (the ADSP and SPSS regions moved to
 the stock layout), the CX vote and the AOP signal. The CDSP also needs the stock loader's bus vote while it starts
 (`qnm_npu` to `qns_cdsp_mem_noc`), or TrustZone refuses ("failed to authenticate image and release reset"). The images
-are in the userspace's `/usr/lib/firmware`; stage 1 has none.
+are in the userspace's `/usr/lib/firmware`; the recovery has none.
 
 The MCU (fan, lens motor, backlight) is on QUP0 SE1, which mainline describes only as I2C and SPI; the tree adds the
 UART (GPIOs 6 and 7, as in the stock tree) as `ttyHS1`. Its reset (GPIO 12), boot (13) and sync (14) lines stay
@@ -327,22 +327,22 @@ tree and ramdisk just below 0xB0000000, which leaves about 245 MB. Valve's confi
 
 The test image goes to `recovery` (the whole partition with the stock vbmeta, as `dev image` builds it), never to
 `boot`. With an empty bootloader message the ABL starts `boot`, the installed system; a reboot with reason `recovery`
-starts the test kernel once. After a panic (`panic=5`), a stage-1 deadline or a hard reset, the next boot is the
+starts the test kernel once. After a panic (`panic=5`), a recovery deadline or a hard reset, the next boot is the
 installed system again. Afterwards `dev image`'s recovery image goes back to `recovery`. The default test image is
-stage 1 on Valve's kernel; `--direct` makes one without a ramdisk that starts the installed system with the test
+the recovery on Valve's kernel; `--direct` makes one without a ramdisk that starts the installed system with the test
 kernel, and its preinit reboots plainly after a failed start (`overpressure.failover=reboot`), since a reboot into `recovery`
 would start the test image again.
 
 The ABL passes only the boot image header's first command line field (512 bytes with its terminator).
-`recovery_image.py` leaves out the base image's words for Android and the downstream kernel, which stage 1 does not
+`boot_images.py` leaves out the base image's words for Android and the downstream kernel, which the recovery does not
 read, and refuses a longer line.
 
 The new kernel prints nowhere on its first boots (no serial port; USB only once the gadget runs). Its RAM console has
 the stock layout (ramoops at 0xB0000000: 2 MiB, 1 MiB console, 1 MiB pmsg, no dump records, no ECC), so after the
-reboot the installed system or stage 1 reads the failed boot's log from `/sys/fs/pstore/console-ramoops-0`. Only a
-panic's reset keeps it: stage 1's return to fastboot corrupts it (stage 1's own log in `pmsg-ramoops-0` survives with
+reboot the installed system or the recovery reads the failed boot's log from `/sys/fs/pstore/console-ramoops-0`. Only a
+panic's reset keeps it: the recovery's return to fastboot corrupts it (the recovery's own log in `pmsg-ramoops-0` survives with
 bit errors). For a boot that stalls, `--debug` logs every driver probe, prints every task's stack and every CPU's
-backtrace on the panic, and makes stage 1 panic where it would return to fastboot; `--trace FUNCTION` records a
+backtrace on the panic, and makes the recovery panic where it would return to fastboot; `--trace FUNCTION` records a
 function's call graph and prints it on the panic. The hung-task detector skips killable and idle waits, and this
 preemptible kernel reports no soft lockup for a busy loop, so a stalled probe shows only as `deferred_probe_initcall`
 waiting.

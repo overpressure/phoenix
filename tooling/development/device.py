@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from devices.phoenix.tooling import localconfig
-from overpressure.api.v1 import android, devicecli, process
-from overpressure.api.v1.qualcomm import (
+from overpressure.api.v2 import android, devicecli, process
+from overpressure.api.v2.qualcomm import (
     chip_id,
 )
 
@@ -150,7 +150,7 @@ def check_panel_in_pico_os(output: str) -> str:
 
     The kernel's command line where the shell may read it (check_panel), else the display service's full
     name while the log still holds the boot, else SurfaceFlinger's short one, which tells the PICO 4's two
-    panels apart. The maintenance stage 1 checks the command line again before the system is written.
+    panels apart. overpressure's recovery checks the command line again before the system is written.
     """
     if "msm_drm.dsi_display0=" in output:
         return check_panel(output)

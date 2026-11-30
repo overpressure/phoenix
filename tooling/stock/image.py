@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Unlicense
-"""Build the PICO 4's stage-1 image: the maintenance environment, and the base of its test images.
+"""Build the PICO 4's recovery ramdisk image: overpressure's recovery, and the base of its test images.
 
     overpressure inspect --firmware 5.13.7-global-seko  # analyse the backup's stock boot image
-    overpressure build   --firmware 5.13.7-global-seko  # -> out/pico4-stage1-5.13.7-global-seko.img
+    overpressure build   --firmware 5.13.7-global-seko  # -> out/pico4-recovery-5.13.7-global-seko.img
     overpressure build   --stock-boot my-boot.img        # from another boot.img, an OTA zip or its URL
 
 The stock boot image is the headset's own: the boot partition in its EDL backup (PICO4_BACKUP in .env,
 or --backup DIR), checked against the backup's manifest; --firmware names that build (firmware.json's
 verified list). Nothing of PICO OS's is downloaded unless --stock-boot names a URL.
 
-overpressure's stage 1 (overpressure/stage1.py) with the PICO 4's spec: its packages, its
+overpressure's the recovery (overpressure/recovery_ramdisk.py) with the PICO 4's spec: its packages, its
 overlay (initramfs/), the prebuilt pico4-reboot, its kernel arguments, and its
 own files in the root (hostname, build record). The stock kernel, device tree, load addresses
 and OS version/patch level stay byte for byte. Pure Python 3.12+, no dependencies.
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from devices.phoenix.tooling import FIRMWARE, localconfig
-from overpressure.api.v1 import REPO, backup, compress, cpio, ota, stage1
+from overpressure.api.v2 import REPO, backup, compress, cpio, ota, recovery_ramdisk
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -121,7 +121,7 @@ INTERESTING_CONFIG = [
 ]
 
 
-SPEC = stage1.Spec(
+SPEC = recovery_ramdisk.Spec(
     overlay=OVERLAY,
     packages=PACKAGES,
     files={"usr/sbin/pico4-reboot": PREBUILT / "pico4-reboot"},
@@ -148,7 +148,7 @@ def load_stock(args: argparse.Namespace) -> tuple[str, bytes]:
         raise SystemExit(msg)
     folder = args.backup or localconfig.load().path("backup")
     if not (folder / "manifest.json").is_file():
-        msg = backup.missing(folder, "the maintenance system is made from it") + " Or name it in .env (PICO4_BACKUP)."
+        msg = backup.missing(folder, "overpressure's recovery is made from it") + " Or name it in .env (PICO4_BACKUP)."
         raise SystemExit(msg)
     try:
         path, data = backup.verified_partition(folder, "boot")
@@ -162,8 +162,8 @@ def load_stock(args: argparse.Namespace) -> tuple[str, bytes]:
 
 
 def build_rootfs(stock_entries: Iterable[tuple[str, cpio.Node]], build_info: dict) -> cpio.Tree:
-    """Build overpressure's stage-1 root with the PICO 4's own files."""
-    tree = stage1.build_rootfs(SPEC, CACHE, stock_entries, build_info, log=log)
+    """Build overpressure's recovery root with the PICO 4's own files."""
+    tree = recovery_ramdisk.build_rootfs(SPEC, CACHE, stock_entries, build_info, log=log)
     tree.add_file("etc/hostname", b"pico4\n")
     tree.add_file("etc/hosts", b"127.0.0.1\tlocalhost pico4\n::1\tlocalhost\n")
     tree.add_file("etc/overpressure/build-info", json.dumps(build_info, indent=2).encode() + b"\n")
@@ -174,10 +174,10 @@ def build_rootfs(stock_entries: Iterable[tuple[str, cpio.Node]], build_info: dic
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
-    """Analyse a stock boot image: its report, its kernel configuration and what stage 1 lacks."""
+    """Analyse a stock boot image: its report, its kernel configuration and what the recovery lacks."""
     label, data = load_stock(args)
-    rep, _img, kinfo, _entries = stage1.analyse(label, data, INTERESTING_CONFIG)
-    stage1.print_report(rep, log)
+    rep, _img, kinfo, _entries = recovery_ramdisk.analyse(label, data, INTERESTING_CONFIG)
+    recovery_ramdisk.print_report(rep, log)
     out_dir = args.out / "inspect" / label
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / "analysis.json").open("w", encoding="utf-8") as f:
@@ -186,17 +186,17 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         with (out_dir / "kernel.config").open("w", encoding="utf-8", newline="\n") as f:
             f.write(kinfo.config_text)
     log(f">> wrote {out_dir}")
-    for p in stage1.check_requirements(kinfo, SPEC.required_config):
+    for p in recovery_ramdisk.check_requirements(kinfo, SPEC.required_config):
         log(f"!! {p}")
     return 0
 
 
 def cmd_build(args: argparse.Namespace) -> int:
-    """Build the stage-1 boot image from the stock one, with its ramdisk, rootfs tar and record."""
+    """Build the recovery boot image from the stock one, with its ramdisk, rootfs tar and record."""
     label, data = load_stock(args)
-    rep, stock, kinfo, entries = stage1.analyse(label, data, INTERESTING_CONFIG)
-    stage1.print_report(rep, log)
-    problems = stage1.check_requirements(kinfo, SPEC.required_config)
+    rep, stock, kinfo, entries = recovery_ramdisk.analyse(label, data, INTERESTING_CONFIG)
+    recovery_ramdisk.print_report(rep, log)
+    problems = recovery_ramdisk.check_requirements(kinfo, SPEC.required_config)
     for p in problems:
         log(f"!! {p}")
     if problems and kinfo.config and not args.force:
@@ -221,8 +221,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     ramdisk = compress.gzip_compress(raw)
     log(f">> ramdisk: {len(tree.nodes)} entries, {len(raw) / 1e6:.1f} MB cpio, {len(ramdisk) / 1e6:.1f} MB gzip")
 
-    cmdline = stage1.kernel_cmdline(stock, list(CMDLINE_APPEND) + args.cmdline_append)
-    image = stage1.assemble(stock, ramdisk, list(CMDLINE_APPEND) + args.cmdline_append)
+    cmdline = recovery_ramdisk.kernel_cmdline(stock, list(CMDLINE_APPEND) + args.cmdline_append)
+    image = recovery_ramdisk.assemble(stock, ramdisk, list(CMDLINE_APPEND) + args.cmdline_append)
     if rep["image_size"] and len(image) > rep["image_size"]:
         log(
             f"!! image ({len(image)} bytes) is larger than the stock partition image ({rep['image_size']} bytes): "
@@ -230,7 +230,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         )
 
     args.out.mkdir(parents=True, exist_ok=True)
-    name = f"pico4-stage1-{label}"
+    name = f"pico4-recovery-{label}"
     paths = {"image": args.out / f"{name}.img", "ramdisk": args.out / f"{name}-initramfs.cpio.gz"}
     paths["image"].write_bytes(image)
     paths["ramdisk"].write_bytes(ramdisk)

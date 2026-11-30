@@ -5,7 +5,7 @@ import struct
 import unittest
 from pathlib import Path
 
-from overpressure.api.v1 import stage1
+from overpressure.api.v2 import recovery_ramdisk
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "prebuilt/aarch64/pico4-splash"
@@ -20,7 +20,7 @@ class SplashTests(unittest.TestCase):
         self.assertEqual(data[4], 2)  # 64-bit
         machine = struct.unpack_from("<H", data, 18)[0]
         self.assertEqual(machine, 183)  # EM_AARCH64
-        # No interpreter: stage 1 runs it without a C library.
+        # No interpreter: the recovery runs it without a C library.
         phoff, phentsize, phnum = struct.unpack_from("<Q", data, 32)[0], *struct.unpack_from("<HH", data, 54)
         types = [struct.unpack_from("<I", data, phoff + i * phentsize)[0] for i in range(phnum)]
         self.assertNotIn(3, types)  # PT_INTERP
@@ -53,9 +53,12 @@ class SplashTests(unittest.TestCase):
         self.assertIn("find_primary();", source)
         self.assertIn("DRM_PLANE_TYPE_PRIMARY", source)
 
-    def test_stage_one_does_not_show_it(self):
-        # The installed system's preinit starts it; stage 1 is the maintenance environment.
-        for init in (stage1.RUNTIME / "init", stage1.RUNTIME / "usr/libexec/overpressure/overpressure-init"):
+    def test_the_recovery_does_not_show_it(self):
+        # The installed system's preinit starts it; overpressure's recovery has no splash.
+        for init in (
+            recovery_ramdisk.RUNTIME / "init",
+            recovery_ramdisk.RUNTIME / "usr/libexec/overpressure/overpressure-init",
+        ):
             self.assertNotIn("splash", init.read_text(encoding="utf-8"))
         image = (ROOT / "tooling/stock/image.py").read_text(encoding="utf-8")
         self.assertNotIn("pico4-splash", image)

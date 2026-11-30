@@ -20,9 +20,9 @@ from typing import TYPE_CHECKING, cast
 from devices.phoenix.tooling import NO_DEBUGGING
 from devices.phoenix.tooling.development import device
 from devices.phoenix.tooling.development.cycle import Headset as CycleHeadset
-from overpressure.api.v1 import headset as headsets
-from overpressure.api.v1 import look as base
-from overpressure.api.v1.headset import Found
+from overpressure.api.v2 import headset as headsets
+from overpressure.api.v2 import look as base
+from overpressure.api.v2.headset import Found
 
 if TYPE_CHECKING:
     from devices.phoenix.tooling.localconfig import Settings
@@ -70,7 +70,7 @@ class Look(base.Look):
             return None
         states = set(rows.values())
         if "recovery" in states or "sideload" in states:
-            return Found(headsets.RECOVERY, "PICO OS recovery", note=REBOOT_FROM_RECOVERY)
+            return Found(headsets.MAKER_RECOVERY, "PICO OS's recovery", note=REBOOT_FROM_RECOVERY)
         ready = [serial for serial, state in rows.items() if state == "device"]
         if not ready:
             if "unauthorized" in states:

@@ -9,7 +9,7 @@ is the way back to stock, not a step of every task.
 | --- | --- | --- | --- |
 | `dev ...` | [tooling/development/devloop.py](../tooling/development/devloop.py) | `abl` (`stage-abl`), `recovery` (`flash`), `boot`, `super`, `userdata` (`install`), until `dev restore` | development mode, kept between tasks; PICO OS after `dev restore` |
 | `hwtest preflight` | [tooling/development/hardware_test.py](../tooling/development/hardware_test.py) | temporary files under `/data/local/tmp`, removed again | PICO OS, never left |
-| `hwtest flash-run` | the same | `boot` (stage 1 on the stock kernel), restored afterwards | the original PICO OS |
+| `hwtest flash-run` | the same | `boot` (the recovery on the stock kernel), restored afterwards | the original PICO OS |
 | `cycle` | [tooling/development/cycle.py](../tooling/development/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
 
 Every command that touches the headset first shows the disclaimer and asks y or n; `--accept-disclaimer`
@@ -30,10 +30,10 @@ so every acceptance boot writes `boot` and restores it.
   `dev` commands from development mode. `adb reboot edl` works from PICO OS, `dev edl` from our systems, and EDL needs no buttons.
 - **Host**: Python 3.12+ (the app's, or `uv run` in a checkout), `adb`, `fastboot` and edl-ng (`overpressure tools` fetches them), OpenSSH
   (`ssh`, `ssh-keygen`), a USB network driver for the NCM link and a route to 172.16.42.1; on Windows, for a
-  stage 1 on the stock kernel (`hwtest flash-run`, `cycle`), the
+  the recovery on the stock kernel (`hwtest flash-run`, `cycle`), the
   [NCM initialization](#windows-ncm-initialization). The tools install no drivers and change no host network
   settings.
-- **Images** ([development.md](development.md)): `out/pico4-stage1-<firmware>.img` from
+- **Images** ([development.md](development.md)): `out/pico4-recovery-<firmware>.img` from
   `overpressure build --firmware <firmware>` (the entry `overpressure match` finds); for
   the installed system, the images in [install.md](install.md#install-and-update).
 - **One run at a time** against one headset.
@@ -49,7 +49,7 @@ command-line options instead; the cycle passes these settings to it.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `PICO4_ADB_SERIAL` | required | serial in `adb devices` |
-| `PICO4_FASTBOOT_SERIAL` | required | serial in `fastboot devices`; also the USB gadget's serial in stage 1 and the installed system |
+| `PICO4_FASTBOOT_SERIAL` | required | serial in `fastboot devices`; also the USB gadget's serial in the recovery and the installed system |
 | `PICO4_EDL_SERIAL` | required for EDL writes | `Serial Number` in edl-ng's output; no ABL is written to another device |
 | `PICO4_IDENTITY` | `backup/phoenix/device.json` | identity record (`device probe`); its SoC ID derives the OEM authorization and is checked at login |
 | `PICO4_BACKUP` | `backup/phoenix/stock` | verified EDL backup with the stock `boot` and `abl` |
@@ -57,7 +57,7 @@ command-line options instead; the cycle passes these settings to it.
 | `PICO4_ENGINEERING_ABL` | `assets/phoenix/engineering-abl.elf` | engineering ABL image |
 | `PICO4_ENGINEERING_ABL_SHA256` | the hash of the file `device fetch-unlock-files` fetches | its expected SHA-256; the cycle refuses an empty one |
 | `PICO4_EDL` | the fetched edl-ng, else `PATH` | edl-ng executable |
-| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/stock/firmware.json](../tooling/stock/firmware.json); selects `out/pico4-stage1-<firmware>.img` |
+| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/stock/firmware.json](../tooling/stock/firmware.json); selects `out/pico4-recovery-<firmware>.img` |
 | `PICO4_SSH_PUBLIC_KEY` | empty | the owner's own public key file, enrolled on the installed system besides this PC's key |
 | `PICO4_NCM_PYTHON` | on Windows the Python that runs overpressure when it has pyusb and libusb-package | Python for the NCM initialization |
 | `PICO4_PLATFORM_TOOLS` | the fetched platform-tools, else `PATH` | folder with `adb` and `fastboot` |
@@ -66,29 +66,29 @@ command-line options instead; the cycle passes these settings to it.
 ## Development mode
 
 Between tasks the headset stays in development mode: the engineering ABL in `abl`, the dev image as the
-maintenance stage 1 (Valve's kernel) in `recovery`, and the installed system on Valve's kernel in `boot`,
-`super` and `userdata` ([install.md](install.md)). `dev recovery` keeps every boot in the maintenance stage 1
+overpressure's recovery (Valve's kernel) in `recovery`, and the installed system on Valve's kernel in `boot`,
+`super` and `userdata` ([install.md](install.md)). `dev recovery` keeps every boot in overpressure's recovery
 until `dev normal`. Nothing is restored when a task ends. Enter it once, from PICO OS, with the images of
 [install.md](install.md#install-and-update) built:
 
 ```sh
 overpressure dev stage-abl        # engineering ABL through EDL
 overpressure dev image
-overpressure dev flash            # dev image into recovery; the maintenance stage 1 starts
+overpressure dev flash            # dev image into recovery; overpressure's recovery starts
 overpressure dev install          # boot, super, userdata; the installed system starts
 ```
 
 Then iterate:
 
 ```sh
-overpressure dev recovery         # into the maintenance stage 1
+overpressure dev recovery         # into overpressure's recovery
 overpressure dev install          # the headset builds the system again; the installed system starts
 overpressure dev check            # the runner's stage-2 checks
 overpressure dev installed        # after a later reboot: connect again
 ```
 
 - The session runs only on Valve's kernel, so `dev check` runs on the installed system.
-- A changed stage-1 image needs `dev image` and `dev flash`; the installed system's boot image holds no stage 1.
+- A changed recovery ramdisk image needs `dev image` and `dev flash`; the installed system's boot image holds no recovery.
 - A new kernel: `dev boot-image`, `dev recovery`, `dev install --boot PATH`.
 - After a device deadline left the headset in fastboot, `dev reboot` starts what `misc` and `boot` select,
   without a write.
@@ -105,7 +105,7 @@ overpressure dev restore          # PICO OS's system, boot and recovery from the
 overpressure cycle --restore-only # EDL readback of boot, stock ABL, PICO OS
 ```
 
-`overpressure cycle --skip-stage` after `dev restore` also verifies stage 1 and ends on stock.
+`overpressure cycle --skip-stage` after `dev restore` also verifies the recovery and ends on stock.
 
 ## Acceptance runner
 
@@ -117,7 +117,7 @@ data or modifies the source image.
 ```sh
 overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SERIAL \
     --confirm-device ADB_SERIAL --backup backup/phoenix/stock \
-    --image out/pico4-stage1-5.13.7-global-seko.img \
+    --image out/pico4-recovery-5.13.7-global-seko.img \
     --windows-ncm-python python   # Windows: a Python with pyusb and libusb-package
 ```
 
@@ -128,10 +128,10 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
 | `--serial` | required; `preflight` takes the only authorized ADB device | ADB serial |
 | `--out` | `out/hardware-<random>` | new [result directory](#result-directory) |
 | `--adb`, `--fastboot` | the settings' tool: `.env`'s platform-tools, the fetched ones, then `PATH` | executables, checked before anything runs |
-| `--rootfs` | `preflight` only: the newest `out/pico4-stage1-*-rootfs.tar` | the image's userspace |
-| `--image`, `--backup` | required for `flash-run` | stage-1 image; verified EDL backup |
+| `--rootfs` | `preflight` only: the newest `out/pico4-recovery-*-rootfs.tar` | the image's userspace |
+| `--image`, `--backup` | required for `flash-run` | recovery ramdisk image; verified EDL backup |
 | `--confirm-device` | required for `flash-run` | repeats `--serial` to authorize the boot write |
-| `--fastboot-serial` | `--serial` | fastboot serial if it differs; also the stage-1 gadget's USB serial |
+| `--fastboot-serial` | `--serial` | fastboot serial if it differs; also the recovery's USB gadget's USB serial |
 | `--host` | `172.16.42.1` | the headset's USB IPv4 address |
 | `--ssh`, `--ssh-keygen` | the names on `PATH` | executables, checked before anything runs |
 | `--windows-ncm-python` | off | Windows only: [NCM initialization](#windows-ncm-initialization) |
@@ -142,7 +142,7 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
 `result.json` records each phase under `checks`:
 
 1. **prepare test boot image.** With `--windows-ncm-python`, the NCM helper's `--check`. A fresh ed25519 key.
-   The source image must pass its header checksum, be a stage-1 build, keep read-only mode and the QEMU
+   The source image must pass its header checksum, be a recovery build, keep read-only mode and the QEMU
    self-test off (`overpressure.rw`, `overpressure.selftest`) and start `recovery-watch`. The runner derives
    `test-boot.img`: root's `authorized_keys` with the run's key, a random run identifier (in
    `/etc/overpressure/test-run` and `overpressure.test_run=`), the [device deadlines](#device-deadlines), no boot
@@ -151,7 +151,7 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
    `Pico/Phoenix.../PICOA8110:10/...`), OEM state and SoC ID, the baseline for every later identity check.
 3. **verify and pin stock boot restoration image** (`flash-run`, [below](#explicit-boot-partition-test)).
 4. **userspace preflight.** Pushes `rootfs.tar` and overpressure's [preflight-device.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/preflight-device.sh) with [scripts/preflight-hook.sh](../scripts/preflight-hook.sh)
-   to `/data/local/tmp/pico4-stage1-<run>`, runs the image's Alpine binaries on the stock kernel as the ADB
+   to `/data/local/tmp/pico4-recovery-<run>`, runs the image's Alpine binaries on the stock kernel as the ADB
    shell user. It must exit 0 and print exactly one `PREFLIGHT: N passed, 0 failed` with N > 0
    (`preflight.txt`). The files are removed after a failure too.
 5. **enter unlocked fastboot.** `adb reboot bootloader`; within `--boot-timeout` the fastboot serial appears
@@ -164,7 +164,7 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
    `aarch64`, UID 0. `/sys/class/block/*/ro` is 1 for every disk and partition (device-mapper included;
    loop, ram, zram, nbd excluded); root is RAM-backed; no `/dev/*` file system is mounted writable. These
    checks only observe. For `flash-run`, `boot` read back over the test image's length hashes to its SHA-256.
-9. **HTTP and diagnostic report.** `cgi-bin/status` is stage 1's, `cgi-bin/log?boot` names this run. The
+9. **HTTP and diagnostic report.** `cgi-bin/status` is the recovery's, `cgi-bin/log?boot` names this run. The
    runner waits up to `--report-timeout` for init's report; `cgi-bin/report` must hold `summary.txt`,
    `system.txt` (naming this run) and `dmesg.txt`, each 1 B to 16 MiB, inspected without extracting
    device-controlled paths. HTTP bypasses proxies, rejects redirects, limits each response to 32 MiB and 15 s.
@@ -183,7 +183,7 @@ rejects Windows' NCM packets with `Wrong NDP SIGN` in its kernel log: no DHCP, S
 request `SET_CRC_MODE(0)` through UsbDk, then releasing the device to Windows 11's in-box UsbNcm driver, fixes
 all three without a kernel change: the 4.19 `f_ncm` recomputes the NDP signature on every CDC class request
 to its control interface, and Windows' driver sends none. The stock kernel has no RNDIS, ECM or EEM function
-to use instead. Valve's kernel (the installed system and the maintenance stage 1) takes Windows 11's driver
+to use instead. Valve's kernel (the installed system and overpressure's recovery) takes Windows 11's driver
 as it is.
 
 [overpressure/windows_ncm.py](https://github.com/overpressure/overpressure/blob/main/overpressure/windows_ncm.py) does it; `--windows-ncm-python` (runner) or
@@ -192,14 +192,14 @@ as it is.
 `%ProgramFiles%\UsbDk Runtime Library`) and run overpressure on a Python with pyusb and libusb-package (the
 app's and `uv sync`'s have them). `overpressure doctor` checks both ("NCM Python and
 UsbDk"). The helper's `--check` tests them without a device; `--serial FASTBOOT_SERIAL` initializes a running
-stage 1 by hand.
+the recovery by hand.
 
-- It requires exactly one stage-1 gadget (`1d6b:0104`) with the fastboot serial, one configuration and one
+- It requires exactly one recovery's USB gadget (`1d6b:0104`) with the fastboot serial, one configuration and one
   CDC NCM control interface; anything else gets no request and cannot pass. It always releases the handle.
 - The runner retries it within `--boot-timeout` until it succeeds once (`windows_ncm` in `result.json`).
   Every call is bounded: a Windows driver open or close can stall.
-- It runs once per boot of a stage 1 on the stock kernel (the runner's) and **never on Valve's kernel**: on
-  a working link it stalls UsbDk and leaves the host's NCM driver in an error state. The dev loop's stage 1 and
+- It runs once per boot of a recovery on the stock kernel (the runner's) and **never on Valve's kernel**: on
+  a working link it stalls UsbDk and leaves the host's NCM driver in an error state. The dev loop's the recovery and
   installed system run on Valve's kernel, so it never sends it.
 - The Windows adapter stays on DHCP; the helper changes no IP, DNS, route or firewall settings. UsbDk briefly
   disconnects the composite gadget.
@@ -225,13 +225,13 @@ engineering ABL's per-session authorization `fastboot oem <token> unlock` (token
 `overpressure device token`; not `flashing unlock`, resets nothing).
 
 `result.json` records `boot_restore_required: true` and `manual_restore_commands` before the write, so a
-failed or interrupted write is restored too. A running stage 1 is asked to reboot to the bootloader; a
+failed or interrupted write is restored too. A running recovery is asked to reboot to the bootloader; a
 headset that comes up in Android with the original identity is sent there through ADB. The pinned image is
 checked and flashed (`boot_restore: flash_acknowledged`), then the original Android must complete boot
 (`android_boot_verified`). This is no byte readback; the [cycle](#acceptance-cycle) adds a full EDL readback.
 A failed restore leaves the headset in fastboot when possible and keeps `boot_restore_required: true`.
 
-Killing the host process or losing power can leave stage 1 in `boot`: every normal boot then starts stage 1.
+Killing the host process or losing power can leave the recovery in `boot`: every normal boot then starts the recovery.
 Once the deadlines bring the headset to fastboot, the saved `manual_restore_commands` flash `stock-boot.img`;
 the EDL backup is the other way back.
 
@@ -280,8 +280,8 @@ fastboot when a deadline passes:
 | Maximum runtime, from Linux start | `--boot-timeout` + `--report-timeout` + 300 s (660 s) | 3600 s from the last `dev` command | nothing in the runner image (covers a runner that died after login); each `dev` command writes `/run/overpressure/host-contact` |
 
 They apply even when the image turns off the interactive auto-reboot (`overpressure.autoreboot`,
-[stage1.md](stage1.md)). A kernel panic reboots instead of entering Qualcomm crash-dump mode (unless
-`overpressure.ramdump=1`), so a flashed stage 1 starts again and its deadlines apply.
+[recovery.md](recovery.md)). A kernel panic reboots instead of entering Qualcomm crash-dump mode (unless
+`overpressure.ramdump=1`), so a flashed the recovery starts again and its deadlines apply.
 
 ### Failure and timeout behavior
 
@@ -300,9 +300,9 @@ Preflight's push, run and cleanup are bounded to 180, 300 and 30 s; the userspac
 session to 400 s.
 
 Once the headset left PICO OS, a failure enters recovery (a `finally` path): with this run's SSH identity
-verified, the runner saves `recovery-boot.log` and asks stage 1 to reboot (to the bootloader when `boot` must
+verified, the runner saves `recovery-boot.log` and asks the recovery to reboot (to the bootloader when `boot` must
 be restored); `flash-run` restores stock boot as [above](#explicit-boot-partition-test); when the fastboot
-serial appears (also after stage 1's own fallback), it requests a normal boot and waits for the original
+serial appears (also after the recovery's own fallback), it requests a normal boot and waits for the original
 Android; if neither ADB nor fastboot returns in time, recovery fails and the logs stay.
 
 A wrong SSH endpoint is never sent a reboot. No EDL recovery, no power cycling. Ctrl+C starts the recovery, a
@@ -329,7 +329,7 @@ image.
 ### Preflight only
 
 ```sh
-overpressure hwtest preflight --serial ADB_SERIAL --rootfs out/pico4-stage1-5.13.7-global-seko-rootfs.tar
+overpressure hwtest preflight --serial ADB_SERIAL --rootfs out/pico4-recovery-5.13.7-global-seko-rootfs.tar
 ```
 
 Phases 2 and 4 only: PICO OS keeps running, no unlock, fastboot or SSH. `--serial` may be left out with one
@@ -338,7 +338,7 @@ recorded fingerprint and OEM state select the firmware entry (`overpressure matc
 
 ## Acceptance cycle
 
-`overpressure cycle [--skip-stage] [--keep-abl | --restore-only]` verifies stage 1 and the way back
+`overpressure cycle [--skip-stage] [--keep-abl | --restore-only]` verifies the recovery and the way back
 unattended and ends on stock boot and stock ABL, so tasks do not run it ([Back to stock](#back-to-stock)).
 Settings come from [`.env`](#settings-for-cycle-and-dev).
 
@@ -346,7 +346,7 @@ Settings come from [`.env`](#settings-for-cycle-and-dev).
    must report `PICO4_EDL_SERIAL`; `device stage --partition abl --execute` with hash check, write and
    readback; EDL reset; PICO OS must finish booting.
 2. **Acceptance run**: `hwtest flash-run` with the `.env` serials and backup,
-   `out/pico4-stage1-<PICO4_FIRMWARE>.img` and the NCM Python if there is one; results in `run/`, bounded to
+   `out/pico4-recovery-<PICO4_FIRMWARE>.img` and the NCM Python if there is one; results in `run/`, bounded to
    4 hours. If `result.json` still requires a boot restore, the cycle waits up to 45 min for the fastboot
    serial, checks the pinned `stock-boot.img` against its recorded size and SHA-256 and runs
    `manual_restore_commands`. PICO OS must then finish booting.
@@ -388,13 +388,13 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 | Command | Effect |
 | --- | --- |
 | `stage-abl` | engineering ABL through EDL with readback, then PICO OS (cycle step 1); logs in `out/dev/stage-abl-<time>/` |
-| `image` | builds `out/dev/dev-boot.img` (stage 1 on the stock kernel) and `dev-recovery.img` (the maintenance stage 1 on Valve's kernel) from `out/pico4-stage1-<PICO4_FIRMWARE>.img`: a runner image with the run identifier `dev-loop`, the dev key and long deadlines ([install.md](install.md#boot-images)) |
-| `boot-image` | builds `out/kernel/valve-boot.img`, the installed system's boot image, from Valve's kernel and the header of `dev-recovery.img` (`recovery_image.py --direct --boot`) |
-| `flash` | to fastboot (from PICO OS by ADB, from stage 1 or 2 by SSH; up to 180 s), the partition checks of `flash-run` (unlocked, one non-slotted partition of the backed-up size, an image that fits), the OEM authorization, the dev image into `recovery`, then starts it |
-| `connect` | forgets the old host key and logs in within 120 s; the endpoint must report `dev-loop` and the SoC ID of `PICO4_IDENTITY` (this clears the connection deadline); the partition stage 1 came from must hash (`pico4-install hash`) to `dev-boot.img` or `dev-recovery.img` |
+| `image` | builds `out/dev/dev-boot.img` (the recovery on the stock kernel) and `dev-recovery.img` (overpressure's recovery on Valve's kernel) from `out/pico4-recovery-<PICO4_FIRMWARE>.img`: a runner image with the run identifier `dev-loop`, the dev key and long deadlines ([install.md](install.md#boot-images)) |
+| `boot-image` | builds `out/kernel/valve-boot.img`, the installed system's boot image, from Valve's kernel and the header of `dev-recovery.img` (`boot_images.py --direct --boot`) |
+| `flash` | to fastboot (from PICO OS by ADB, from the recovery or 2 by SSH; up to 180 s), the partition checks of `flash-run` (unlocked, one non-slotted partition of the backed-up size, an image that fits), the OEM authorization, the dev image into `recovery`, then starts it |
+| `connect` | forgets the old host key and logs in within 120 s; the endpoint must report `dev-loop` and the SoC ID of `PICO4_IDENTITY` (this clears the connection deadline); the partition the recovery came from must hash (`pico4-install hash`) to `dev-boot.img` or `dev-recovery.img` |
 | `check` | the runner's [stage-2 checks](#userspace-checks) on the installed system; results in `out/dev/check-<time>/`; exit 0 only if all pass |
 | `ssh COMMAND...` | the words as one remote command (up to 600 s), output as text; the remote exit status is not passed on |
-| `reboot` | reboots over SSH, or with `fastboot reboot` from fastboot (no write); waits for another boot ID and connects to what started (the maintenance stage 1 while `misc` holds its request, else the installed system) |
+| `reboot` | reboots over SSH, or with `fastboot reboot` from fastboot (no write); waits for another boot ID and connects to what started (overpressure's recovery while `misc` holds its request, else the installed system) |
 | `restore` | leaves development mode: with the system installed as in [install.md](install.md#back-to-stock) (`--installed` when this PC did not record the install, `--only system|data|recovery` one part of it); otherwise the backup's stock boot image, checked as in `flash`, into `boot`, and up to 300 s for PICO OS. The ABL stays engineering |
 | `release-check [--attended]` | the automated part of [release-checklist.md](release-checklist.md); `--attended` adds what needs someone near |
 | `support-bundle [--output PATH]` | the [support bundle](#support-bundle) |
@@ -414,7 +414,7 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 | File | Content |
 | --- | --- |
 | `id_ed25519`, `id_ed25519.pub` | the dev key, created once; a new key needs `image` and `flash` again |
-| `known_hosts` | stage 1's host key, replaced at each `connect` |
+| `known_hosts` | the recovery's host key, replaced at each `connect` |
 | `dev-boot.img`, `dev-recovery.img`, `dev-image.json` | the dev image, its whole-partition form for `recovery`; hashes, build metadata, deadlines |
 | `installed.json` | written by `install`: PICO OS's system is gone until `restore` |
 | `rootfs.tar` | the image's userspace, a by-product of the instrumentation |
@@ -430,7 +430,7 @@ stage-2 checks of the installed system) and [tests/installer/test_headset.py](..
 and refusals and the dev loop's checks. overpressure's tests cover what the runner and the loop are made of:
 [tests/test_acceptance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_acceptance.py) the runner (preflight, bootloader states, SSH identity, storage,
 HTTP, tampered backups, partial writes, restores, the NCM order), [tests/test_edl.py](https://github.com/overpressure/overpressure/blob/main/tests/test_edl.py) and
-[tests/test_maintenance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_maintenance.py) the adb and EDL steps and the maintenance system,
+[tests/test_recovery.py](https://github.com/overpressure/overpressure/blob/main/tests/test_recovery.py) the adb and EDL steps and overpressure's recovery,
 [tests/test_evidence.py](https://github.com/overpressure/overpressure/blob/main/tests/test_evidence.py), [tests/test_storage.py](https://github.com/overpressure/overpressure/blob/main/tests/test_storage.py) and
 [tests/test_windows_ncm.py](https://github.com/overpressure/overpressure/blob/main/tests/test_windows_ncm.py) the recorded runs, the read-only storage policy and the NCM
 helper. They do not replace a run on the headset.

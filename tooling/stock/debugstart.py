@@ -20,8 +20,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from overpressure.api.v1 import bootimg
-from overpressure.api.v1.assets import BackupFolder
+from overpressure.api.v2 import bootimg
+from overpressure.api.v2.assets import BackupFolder
 
 if TYPE_CHECKING:
     from pathlib import Path

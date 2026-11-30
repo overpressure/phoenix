@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Unlicense
 """The PICO 4 (2022, codename phoenix, Snapdragon XR2) in overpressure.
 
-Its host tooling: the stage-1 boot image (from the headset's own boot partition in its backup; the
-maintenance stage 1 in recovery runs it on Valve's kernel), PICO OS's files from that backup, EDL,
+Its host tooling: the recovery boot image (from the headset's own boot partition in its backup; the
+overpressure's recovery in recovery runs it on Valve's kernel), PICO OS's files from that backup, EDL,
 fastboot and ADB, the acceptance runner, the development loop and the acceptance cycle; the system
 runs on Valve's kernel, overpressure/linux's release that kernel.json pins, and the headset
 builds it itself. Python 3.12+ (the app's)
@@ -17,10 +17,10 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from overpressure.api.v1 import backup, maintenance, qualcomm, ssh, usblink, wifi
-from overpressure.api.v1 import headset as headsets
-from overpressure.api.v1 import install as engine
-from overpressure.api.v1.headset import (
+from overpressure.api.v2 import backup, qualcomm, recovery, ssh, usblink, wifi
+from overpressure.api.v2 import headset as headsets
+from overpressure.api.v2 import install as engine
+from overpressure.api.v2.headset import (
     INSTALL,
     Action,
     AfterInstall,
@@ -33,31 +33,31 @@ from overpressure.api.v1.headset import (
     Workflow,
     tools_step,
 )
-from overpressure.api.v1.localconfig import parse
-from overpressure.api.v1.usbaccess import UsbMode
+from overpressure.api.v2.localconfig import parse
+from overpressure.api.v2.usbaccess import UsbMode
 
 from .installer import texts  # the owner's words alone: it imports nothing of this package
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from overpressure.api.v1.doctor import Check, Host
-    from overpressure.api.v1.headset import Found
-    from overpressure.api.v1.install import Ask, Stage
+    from overpressure.api.v2.doctor import Check, Host
+    from overpressure.api.v2.headset import Found
+    from overpressure.api.v2.install import Ask, Stage
 
 #: The PICO 4 on USB, as the host's tools open it (checked on this unit): PICO OS with USB debugging,
-#: the bootloader's fastboot and EDL. Its maintenance system and the installed system are a USB network.
+#: the bootloader's fastboot and EDL. overpressure's recovery and the installed system are a USB network.
 ADB_MODE = UsbMode("PICO OS with USB debugging", "2d40", "00b7")
 FASTBOOT_MODE = UsbMode("fastboot mode", "18d1", "d00d")
 #: PICO OS with USB debugging off (its first-time setup after a restore or a rescue): no adb, its own functions.
 NO_DEBUGGING = UsbMode("PICO OS without USB debugging", "2d40", "00b6")
 USB_MODES = (ADB_MODE, FASTBOOT_MODE, qualcomm.EDL_MODE)
-#: Its values for overpressure's runtime, written once in initramfs/etc/overpressure/headset (the maintenance
-#: system and the installed system source them): its names, its USB link, its programs, its data partition.
+#: Its values for overpressure's runtime, written once in initramfs/etc/overpressure/headset (overpressure's
+#: recovery and the installed system source them): its names, its USB link, its programs, its data partition.
 VALUES = parse((Path(__file__).resolve().parents[1] / "initramfs/etc/overpressure/headset").read_text(encoding="utf-8"))
 #: The headset's address on its USB link, and the PC's.
 HOST, HOST_IP = VALUES["OP_IP"], VALUES["OP_HOST_IP"]
-#: Its maintenance system's and installed system's USB network gadget (usb-gadget): the runtime's generic IDs, its
+#: overpressure's recovery's and installed system's USB network gadget (usb-gadget): the runtime's generic IDs, its
 #: product string, the network and the one lease it hands the PC, and the NetworkManager profile a fix adds.
 GADGET = usblink.Gadget(
     "1d6b",
@@ -125,14 +125,16 @@ class Phoenix(Headset):
         "phoenix",
         "PICO 4",
         "Qualcomm Snapdragon XR2 (SM8250)",
-        "Valve's kernel 7.2 in boot, and under the maintenance stage 1 in recovery",
+        "Valve's kernel 7.2 in boot, and under overpressure's recovery in recovery",
     )
 
     def commands(self) -> dict[str, Command]:
         """Return the command words of overpressure and their modules."""
         return {
             "build": Command(
-                "stock.image", "build the stage-1 boot image from the headset's backup (or another boot.img)", keep=True
+                "stock.image",
+                "build the recovery boot image from the headset's backup (or another boot.img)",
+                keep=True,
             ),
             "inspect": Command("stock.image", "analyse a stock boot image and its kernel configuration", keep=True),
             "match": Command("stock.image", "find the firmware.json entry for a headset's fingerprint", keep=True),
@@ -151,7 +153,7 @@ class Phoenix(Headset):
             "hwtest": Command("development.hardware_test", "preflight and the bounded acceptance runner", headset=True),
             "dev": Command(
                 "development.devloop",
-                "the development loop: maintenance stage 1, install, checks",
+                "the development loop: overpressure's recovery, install, checks",
                 headset=DEV_ON_HEADSET,
             ),
             "cycle": Command(
@@ -170,19 +172,19 @@ class Phoenix(Headset):
         return (
             tools_step(),
             Step(
-                "stage1",
-                "Stage-1 boot image",
+                "recovery-ramdisk",
+                "Recovery ramdisk image",
                 "Image",
                 ("build", "--firmware", "{firmware}"),
-                "The Alpine initramfs with the stock kernel: out/pico4-stage1-FIRMWARE.img.",
+                "The Alpine initramfs with the stock kernel: out/pico4-recovery-FIRMWARE.img.",
                 (_firmware,),
             ),
             Step(
-                "dev-image",
-                "Dev image (maintenance stage 1)",
+                "recovery-image",
+                "Dev image (overpressure's recovery)",
                 "Image",
                 ("dev", "image"),
-                "out/dev/dev-boot.img and the whole-partition recovery image from the stage-1 image.",
+                "out/dev/dev-boot.img and the whole-partition recovery image from the recovery ramdisk image.",
             ),
             Step(
                 "kernel",
@@ -230,7 +232,7 @@ class Phoenix(Headset):
                 "Preflight on PICO OS",
                 "Headset",
                 ("hwtest", "preflight", "{serial}"),
-                "Runs the stage-1 image's programs on the real kernel from adb shell, without root, before any "
+                "Runs the recovery ramdisk's programs on the real kernel from adb shell, without root, before any "
                 "bootloader work; PICO OS keeps running. Takes the newest rootfs tar in out/.",
                 (Param("serial", "ADB serial", "", help="empty: the only authorized device"),),
             ),
@@ -252,25 +254,25 @@ class Phoenix(Headset):
             ),
             Step(
                 "connect",
-                "Connect to stage 1",
+                "Connect to the recovery",
                 "Headset",
                 ("dev", "connect"),
-                "The stage-1 login over the USB network link (on Windows the NCM initialization, for a stage 1 on "
+                "The recovery login over the USB network link (on Windows the NCM initialization, for a recovery on "
                 "the stock kernel only).",
             ),
             Step(
                 "recovery",
-                "Maintenance stage 1",
+                "overpressure's recovery",
                 "Headset",
                 ("dev", "recovery"),
-                'Every boot stays in the maintenance stage 1 (recovery) until "Normal boot".',
+                'Every boot stays in overpressure\'s recovery (recovery) until "Normal boot".',
             ),
             Step(
                 "install",
                 "Install the system",
                 "Headset",
                 ("dev", "install", "{format_data}", "{download_on_headset}"),
-                "From the maintenance stage 1: the headset builds its system on the data partition and puts it in "
+                "From overpressure's recovery: the headset builds its system on the data partition and puts it in "
                 "super; then boot, the keys and PICO OS's files, and it starts.",
                 (
                     Param("format_data", "Format the data partition", "0", "flag", option="--format-data"),
@@ -318,14 +320,14 @@ class Phoenix(Headset):
                 "EDL mode",
                 "Headset",
                 ("dev", "edl"),
-                "Into EDL mode from PICO OS, the maintenance stage 1 or the installed system, without the buttons.",
+                "Into EDL mode from PICO OS, overpressure's recovery or the installed system, without the buttons.",
             ),
             Step(
                 "normal",
                 "Normal boot",
                 "Headset",
                 ("dev", "normal"),
-                "Clears the maintenance request in misc: the installed system starts again.",
+                "Clears the recovery request in misc: the installed system starts again.",
                 writes=True,
             ),
             Step(
@@ -398,13 +400,13 @@ class Phoenix(Headset):
         """Return what WORKFLOW asks before it starts: the connection, the consent, Wi-Fi and the SSH key.
 
         The latest look (@p found) leaves out the connection it shows already: for the install PICO OS answering
-        adb (USB debugging on and allowed) or this computer's maintenance system answering (an install that goes on),
+        adb (USB debugging on and allowed) or this computer's recovery answering (an install that goes on),
         for the upgrade and the restore the headset there in any state the look can read. A consent and the forms are
         always asked.
         """
         state = found.state if found is not None else ""
         answering = state == headsets.MAKER and bool(found and found.facts)  # adb lists it, its properties read
-        # This computer's system or maintenance system answers with its key (facts read): plugged in, past PICO OS.
+        # This computer's system or overpressure's recovery answers with its key (facts read): plugged in, past PICO OS.
         ours = state == headsets.OVERPRESSURE and bool(found and found.facts)
         there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
         asked = {
@@ -479,7 +481,7 @@ class Phoenix(Headset):
         """Return why WORKFLOW cannot run now: an upgrade needs a system this computer installed, a restore a backup."""
         from .development import devloop  # noqa: PLC0415  # devloop imports this package's modules: a top-level import is circular
 
-        if workflow in (UPGRADE, CHECK) and not (devloop.WORK / maintenance.INSTALLED).is_file():
+        if workflow in (UPGRADE, CHECK) and not (devloop.WORK / recovery.INSTALLED).is_file():
             return "This computer has not installed the system on a headset: install it first."
         if workflow == RESTORE and not (self.backup_set().folder / "manifest.json").is_file():
             return f"This computer has no backup of your headset: {backup.HOW_TO_IMPORT}."
@@ -532,9 +534,9 @@ class Phoenix(Headset):
     def backup_set(self) -> BackupSet:
         """Return the backup .env names, with what the way back needs on another computer.
 
-        The maintenance system in recovery takes this computer's SSH key only, the installed system's
+        overpressure's recovery in recovery takes this computer's SSH key only, the installed system's
         record says a system is installed, and the serials name the headset to adb and fastboot. The key
-        goes along once the install has made it: before, this computer put no maintenance system on the
+        goes along once the install has made it: before, this computer put no recovery on the
         headset, and the way back needs none (a backup can be exported right after it is made).
         """
         from . import localconfig  # noqa: PLC0415  # they import this package's modules: circular otherwise
@@ -546,14 +548,14 @@ class Phoenix(Headset):
             for name in ("adb_serial", "fastboot_serial", "edl_serial")
             if getattr(settings, name)
         }
-        names = ("id_ed25519", "id_ed25519.pub", maintenance.INSTALLED)
+        names = ("id_ed25519", "id_ed25519.pub", recovery.INSTALLED)
         files = {name: devloop.WORK / name for name in names if (devloop.WORK / name).is_file()}
         return BackupSet(settings.path("backup"), settings.path("identity"), files, serials)
 
     def adopt_backup(self, imported: BackupSet) -> None:
         """Record the backup as the way back, and the serials it came with where none are recorded."""
-        from overpressure.api.v1 import REPO  # noqa: PLC0415  # only here
-        from overpressure.api.v1 import localconfig as base  # noqa: PLC0415  # only here
+        from overpressure.api.v2 import REPO  # noqa: PLC0415  # only here
+        from overpressure.api.v2 import localconfig as base  # noqa: PLC0415  # only here
 
         from . import localconfig  # noqa: PLC0415  # it imports this package's modules: circular otherwise
 

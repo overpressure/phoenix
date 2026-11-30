@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from devices.phoenix.tooling.stock import assets, stockfiles
-from overpressure.api.v1 import REPO
+from overpressure.api.v2 import REPO
 
 ROOT = Path(__file__).resolve().parents[2]
 

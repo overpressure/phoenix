@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The stage-1 image's stock boot image: the headset's own, from its EDL backup."""
+"""The recovery ramdisk image's stock boot image: the headset's own, from its EDL backup."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from unittest import mock
 
 from devices.phoenix.tooling import FIRMWARE
 from devices.phoenix.tooling.stock import image
-from overpressure.api.v1 import backup
+from overpressure.api.v2 import backup
 
 
 class StockBootTests(unittest.TestCase):

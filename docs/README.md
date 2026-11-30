@@ -7,7 +7,7 @@ How the PICO 4's system works, how it is built and how it is tested. What works 
 | --- | --- |
 | [install.md](install.md) | the installed system: layout, boot modes, install, upgrade, the way back |
 | [device-preparation.md](device-preparation.md) | identity, EDL backups, engineering bootloader, unlock, verified hardware |
-| [stage1.md](stage1.md) | the maintenance system |
+| [recovery.md](recovery.md) | overpressure's recovery |
 | [kernel.md](kernel.md) | Valve's kernel on the PICO 4: its release, the changes in overpressure/linux, building it, the contracts |
 | [graphics.md](graphics.md) | graphics stack and panels |
 | [userspace.md](userspace.md) | the system: packages, build, audio |

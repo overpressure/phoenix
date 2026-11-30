@@ -23,7 +23,7 @@ and holds the owner's Steam login and Wi-Fi passwords.
 | --- | --- | --- |
 | Installed system, USB link and Wi-Fi, also in charger mode | root | SSH with an enrolled key; `AuthenticationMethods publickey`, no password, no empty password |
 | Installed system | `steamos` | no remote login; the session logs in by itself |
-| Maintenance stage 1 in `recovery` | root | dropbear on the USB link with a key or the empty password, telnet, a web page and a serial shell, all without a password |
+| overpressure's recovery in `recovery` | root | dropbear on the USB link with a key or the empty password, telnet, a web page and a serial shell, all without a password |
 
 Root has no password (`*` in `/etc/shadow`). `steamos` has none either until its owner sets one, as on
 SteamOS: its entry is empty, so the first `passwd` in Desktop mode, or Steam's *Developer > Set user password*
@@ -42,14 +42,14 @@ until `enable` or the next upgrade, as on SteamOS ([userspace.md](userspace.md#a
 **The keys.** `overpressure dev image` makes this PC's key once, `out/dev/id_ed25519`;
 `PICO4_SSH_PUBLIC_KEY` in `.env` adds the owner's own public key: the install's *Your SSH key* step saves a pasted
 one as `out/dev/owner-key.pub` and names it there. `dev install` writes both, with the
-install ID, from the maintenance stage 1 onto the data partition (`pico4-install keys`):
+install ID, from overpressure's recovery onto the data partition (`pico4-install keys`):
 `/root/.ssh/authorized_keys` (`/root` is on the data partition) and `/etc/overpressure/install-id` in the `/etc`
 overlay's upper layer. They are never in the system image, a boot image or anything the project
 publishes, and no two headsets share one. A lost key: `dev recovery`, then `dev install`, which skips
 partitions that already hold their image and writes the keys again. The host keys are made on the first
 boot (`sshdgenkeys.service`) and stay in the `/etc` overlay.
 
-**Why the maintenance stage 1 stays open.** It runs only when asked for (`dev recovery`, or a failed
+**Why overpressure's recovery stays open.** It runs only when asked for (`dev recovery`, or a failed
 boot), only on the USB cable, and it is the rescue when a key is lost. Whoever has the cable and the
 headset can use the unlocked bootloader anyway, so a password there would protect nothing.
 
@@ -60,9 +60,9 @@ and `pico4-userspace-check` fails on anything unexpected.
 
 | Stage | Port | Program | Reachable from | Why |
 | --- | --- | --- | --- | --- |
-| Maintenance stage 1 | tcp 22 | dropbear | USB cable | the development loop, installs, rescue |
-| Maintenance stage 1 | tcp 23, tcp 80 | telnetd, httpd | USB cable | rescue, status page |
-| Maintenance stage 1 | udp 67 | udhcpd | USB cable | the PC's address on the link |
+| overpressure's recovery | tcp 22 | dropbear | USB cable | the development loop, installs, rescue |
+| overpressure's recovery | tcp 23, tcp 80 | telnetd, httpd | USB cable | rescue, status page |
+| overpressure's recovery | udp 67 | udhcpd | USB cable | the PC's address on the link |
 | Installed system | tcp 22 | sshd, keys only | USB cable, Wi-Fi | `dev` commands, the owner's access, also in charger mode |
 | Installed system | udp 67 | systemd-networkd's DHCP server | USB cable | the PC's address on the link |
 | Installed system | udp 68, udp 546 | NetworkManager, systemd-networkd | the link's network | DHCP clients |

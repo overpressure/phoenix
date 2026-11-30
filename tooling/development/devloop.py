@@ -2,32 +2,32 @@
 """Development loop on a headset in development mode.
 
 The headset stays in development mode between tasks: the engineering ABL, the dev image as the
-maintenance stage 1 in recovery, and the installed system on Valve's kernel in boot, super and
-userdata. Each attempt goes into the maintenance stage 1, installs and runs the acceptance
+overpressure's recovery in recovery, and the installed system on Valve's kernel in boot, super and
+userdata. Each attempt goes into overpressure's recovery, installs and runs the acceptance
 runner's stage-2 checks on the installed system; nothing is restored when a task ends. The
-device-side deadlines return the maintenance stage 1 to fastboot, where "dev reboot" picks it
+device-side deadlines return overpressure's recovery to fastboot, where "dev reboot" picks it
 up. "dev restore", then "overpressure cycle --restore-only", return it to stock.
 Settings come from .env (devices/phoenix/tooling/localconfig.py); the SSH key, images and check
 results live in out/dev/.
 
   overpressure dev stage-abl         engineering ABL through EDL, then PICO OS
-  overpressure dev image             in out/dev/: the dev image for recovery (stage 1 on Valve's
-                                               kernel) and the runner's boot image (stage 1 on the stock kernel)
+  overpressure dev image             in out/dev/: the dev image for recovery (the recovery on Valve's
+                                               kernel) and the runner's boot image (the recovery on the stock kernel)
   overpressure dev boot-image        the installed system's boot image, out/kernel/valve-boot.img
   overpressure dev flash             write the dev image to recovery (fastboot) and start it
-  overpressure dev connect           stage-1 login
-  overpressure dev recovery          into the maintenance stage 1, until dev normal
+  overpressure dev connect           recovery login
+  overpressure dev recovery          into overpressure's recovery, until dev normal
   overpressure dev install           the headset builds its system and installs it: boot, super, data;
                                                starts it (--packages DIR: with its changed recipes from that
                                                checkout of overpressure/packages)
-  overpressure dev normal            from the maintenance stage 1 into the installed system
+  overpressure dev normal            from overpressure's recovery into the installed system
   overpressure dev installed         connect to the running installed system
   overpressure dev check             the acceptance checks on the installed system
   overpressure dev release-check     the automated part of docs/release-checklist.md
   overpressure dev support-bundle    logs for a bug report, identifiers masked
   overpressure dev ssh COMMAND...    run a command on the headset
   overpressure dev reboot            what misc and boot select, also from fastboot
-  overpressure dev edl               into EDL mode from PICO OS, stage 1 or the installed system
+  overpressure dev edl               into EDL mode from PICO OS, the recovery or the installed system
   overpressure dev restore           leave development mode: PICO OS from the backup
   overpressure dev restore-partition PARTITION   one partition from the backup
 """
@@ -45,23 +45,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, HOST, USB_MODES, VALUES, localconfig, prefetch
-from devices.phoenix.tooling.development import recovery_image
+from devices.phoenix.tooling.development import boot_images
 from devices.phoenix.tooling.stock import debugstart, stockfiles
-from overpressure.api.v1 import (
+from overpressure.api.v2 import (
     REPO,
     acceptance,
     contract,
     devcli,
-    maintenance,
     process,
     qualcomm,
+    recovery,
     usblink,
 )
-from overpressure.api.v1 import (
+from overpressure.api.v2 import (
     backup as backups,
 )
-from overpressure.api.v1.headset import manifest
-from overpressure.api.v1.process import run
+from overpressure.api.v2.headset import manifest
+from overpressure.api.v2.process import run
 
 from . import device
 from . import hardware_test as hw
@@ -70,7 +70,7 @@ from .cycle import Headset
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from overpressure.api.v1.process import Timing
+    from overpressure.api.v2.process import Timing
 
 T = TypeVar("T")
 ROOT = REPO
@@ -86,7 +86,7 @@ RESTORE_IMAGES = {"system": ("super", "boot"), "data": (), "recovery": ("recover
 #: Where the headset builds its own system: its data partition's /var/tmp (build_on_headset).
 HEADSET_BUILD = "var/tmp/pico4-build"
 #: What the headset's build reads, by its path there: overpressure's package (elfdeps) and pyproject.toml, then this
-#: headset's sources, userspace definition (its build hooks with it), the stage-1 values it shares, prebuilt helpers
+#: headset's sources, userspace definition (its build hooks with it), the recovery values it shares, prebuilt helpers
 #: and version.
 BUILD_TREE = (
     "pyproject.toml",
@@ -179,8 +179,8 @@ def still_gate_lost(output: str) -> bool:
     return found is None or int(found.group(2)) > 0
 
 
-#: The PICO 4's names for overpressure's maintenance client: earlier maintenance systems know pico4-install.
-PROFILE = maintenance.Profile(
+#: The PICO 4's names for overpressure's recovery client: earlier recoveries know pico4-install.
+PROFILE = recovery.Profile(
     stock=VALUES["OP_STOCK"],
     image_prefix=VALUES["OP_IMAGE_PREFIX"],
     headset_dir=VALUES["OP_HEADSET_DIR"],
@@ -193,8 +193,8 @@ PROFILE = maintenance.Profile(
 )
 
 
-class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
-    """The development loop's steps on a headset in development mode, on overpressure's maintenance client."""
+class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
+    """The development loop's steps on a headset in development mode, on overpressure's recovery client."""
 
     profile = PROFILE
     usb_modes = USB_MODES
@@ -220,7 +220,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         self.out = out
 
     #: The waits for the headset's own systems, over its USB network link.
-    LINK_WAITS = frozenset({"stage-1 SSH", "installed system", "stage 1 or the installed system"})
+    LINK_WAITS = frozenset({"recovery SSH", "installed system", "the recovery or the installed system"})
 
     def until(self, name: str, seconds: float, operation: Callable[[], T]) -> T:
         """Wait as the cycle does; a wait over the USB link that runs out names a link without the headset's address.
@@ -240,7 +240,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         """Return the headset's saved identity, checked."""
         return device.read_identity(self.s.path("identity"))
 
-    # -- the PICO 4's answers to overpressure's maintenance client ------------------------------
+    # -- the PICO 4's answers to overpressure's recovery client ------------------------------
     def same_headset(self, serial: str) -> bool:
         """Tell whether the SoC serial the installed system shows is this headset's (its identity's chip ID)."""
         return qualcomm.chip_id(serial) == self.identity()["chip_id"]
@@ -254,7 +254,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         device.wait_mcu(self.s.tool("adb"), self.s.adb_serial, self.run, self.clock)
 
     def check_before_install(self) -> None:
-        """Refuse a display panel Valve's kernel does not drive, by the running stage 1's command line."""
+        """Refuse a display panel Valve's kernel does not drive, by the running recovery's command line."""
         device.check_panel(self.ssh("cat /proc/cmdline", 10))
 
     def installed_started(self) -> None:
@@ -287,12 +287,12 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         """Send the engineering ABL's per-session authorization for a write, as the acceptance runner does."""
         self.fastboot("oem", device.unlock_token(self.identity()["chip_id"]), "unlock")
 
-    def stage1_image(self) -> Path:
-        """Return the stage-1 image of the firmware in .env (overpressure build)."""
-        return ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
+    def recovery_ramdisk_image(self) -> Path:
+        """Return the recovery ramdisk image of the firmware in .env (overpressure build)."""
+        return ROOT / "out" / f"pico4-recovery-{self.s.firmware}.img"
 
     def with_kernel(self, recovery: bytes, stock_path: Path) -> bytes:
-        """Return the maintenance image on Valve's kernel, as the installed system runs (recovery_image.py).
+        """Return the recovery image on Valve's kernel, as the installed system runs (boot_images.py).
 
         The same kernel for the headset's build wherever it runs, the fan's MCU driver, Windows 11's own NCM driver.
         The stock kernel stays in dev-boot.img for the acceptance runner.
@@ -304,12 +304,12 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         base = self.work / "dev-recovery-stock-kernel.img"
         base.write_bytes(recovery)
         try:
-            return recovery_image.build(kernel, stock_path, base)
+            return boot_images.build(kernel, stock_path, base)
         finally:
             base.unlink()
 
     def kernel_record(self) -> dict[str, str]:
-        """Return the maintenance image's kernel for its record: Valve's."""
+        """Return the recovery image's kernel for its record: Valve's."""
         return {"recovery_kernel": "valve"}
 
     def headset_folder(self) -> Path:
@@ -347,7 +347,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         return debugstart.build(self.s.path("backup"), stock, self.work / debugstart.IMAGE)
 
     def authenticate(self) -> None:
-        """Refuse an SSH endpoint that is not this headset's dev image; mark the stage 1 authenticated."""
+        """Refuse an SSH endpoint that is not this headset's dev image; mark the recovery authenticated."""
         if not acceptance.proven(self.ssh(acceptance.PROOF_COMMAND, 10), RUN_ID, self.identity()["chip_id"]):
             msg = "the SSH endpoint is not this headset's dev image"
             raise RuntimeError(msg)
@@ -357,7 +357,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         """Return the build information of the running boot image: the record whose kernel runs.
 
         The installed system's boot image, or a one-shot test image (out/kernel/*.img.json, which
-        recovery_image.py writes). Without a matching record, the running kernel's release alone.
+        boot_images.py writes). Without a matching record, the running kernel's release alone.
         """
         release = self.ssh("uname -r", 10).strip()
         for record in sorted((self.work.parent / "kernel").glob("*.img.json")):
@@ -370,7 +370,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
         """Build the installed system's boot image from what the steps before made (docs/install.md).
 
         Valve's kernel, its device tree and the command line that starts the system image in super:
-        no stage 1, no keys and no firmware (the system image holds them).
+        no recovery, no keys and no firmware (the system image holds them).
         """
         kernel, out = self.work.parent / "kernel", self.work.parent / "kernel" / "valve-boot.img"
         needed = {
@@ -382,7 +382,7 @@ class Dev(Headset, maintenance.QualcommMaintenance[localconfig.Settings]):
                 msg = f"missing {path}: run {hint} first"
                 raise ValueError(msg)
         stock, _ = self.stock_recovery()
-        code = recovery_image.main(
+        code = boot_images.main(
             ["--direct", "--boot", str(kernel), str(stock), str(self.work / "dev-recovery.img"), str(out)]
         )
         if code:
@@ -572,7 +572,7 @@ class Commands(devcli.DevCommands):
             return 1
         return 0
 
-    def run_own(self, dev: maintenance.Maintenance, args: argparse.Namespace) -> int | None:  # noqa: PLR0911  # one per command
+    def run_own(self, dev: recovery.Recovery, args: argparse.Namespace) -> int | None:  # noqa: PLR0911  # one per command
         """Run the PICO 4's own commands."""
         if not isinstance(dev, Dev):
             return None

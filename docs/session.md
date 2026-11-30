@@ -170,7 +170,7 @@ Further adaptations:
   `oobe_stage_2_completed` (`CompletedOOBEStage1`, `CompletedOOBE` in `~/.steam/registry.vdf`) as done on
   SteamOS whenever the login controller knows no account, unless `/etc/steamos-oobe-image` (Valve's
   factory image) exists. An empty data partition therefore goes straight to the sign-in, which writes
-  both keys. Force OOBE (`ForceOOBE`) runs it only in test mode. On the factory image stage 1 is welcome,
+  both keys. Force OOBE (`ForceOOBE`) runs it only in test mode. On the factory image the recovery is welcome,
   language, time zone, network and update; stage 2, after the login, Steam Controller pairing and
   firmware, controller pairing, underscan and audio. The [first-run setup](#first-run-setup) covers it.
 - **Time zone.** The client's setting runs `/usr/bin/steamos-polkit-helpers/steamos-set-timezone ZONE`

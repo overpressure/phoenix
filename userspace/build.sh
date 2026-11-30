@@ -16,7 +16,7 @@ HEADSET_MASKS=(serial-getty@ttyMSM0.service)
 HEADSET_ELF_OPTIONAL='|^pico4-slamd /usr/lib/pico4-stock-slam/'
 
 # headset_snapshot DIR: the files the build takes besides userspace/: the values overpressure's runtime sources
-# (stage 1's etc/overpressure/headset), and the prebuilt programs.
+# (the recovery's etc/overpressure/headset), and the prebuilt programs.
 headset_snapshot() {
     mkdir -p "$1/initramfs/etc/overpressure" "$1/prebuilt/aarch64"
     cp -r "$source_dir/src" "$1/"
@@ -27,7 +27,7 @@ headset_snapshot() {
 # headset_files: the runtime's values, the prebuilt programs, the controllers' remapping, the links to PICO OS's
 # files and the GPU's firmware paths, before the session user.
 headset_files() {
-    # The values overpressure's runtime sources, as stage 1 has them. The rest of the PICO 4's files are the
+    # The values overpressure's runtime sources, as the recovery has them. The rest of the PICO 4's files are the
     # project's packages (pico4-base, -power, -audio, -xr, -session, -checks).
     overlay "$project/initramfs/etc/overpressure/headset" "$T/etc/overpressure/headset"
     for f in pico4-reboot pico4-splash; do

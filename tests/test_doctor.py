@@ -12,7 +12,7 @@ from unittest import mock
 
 from devices.phoenix.tooling import HEADSET, localconfig
 from devices.phoenix.tooling import doctor as checks
-from overpressure.api.v1 import backup, doctor, tools
+from overpressure.api.v2 import backup, doctor, tools
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -112,7 +112,7 @@ class PicoDoctorTests(unittest.TestCase):
         s = self.settings(ncm_python="py")
         host = FakeHost(platform="win32", runs={"py": (0, '{"status": "ready", "dependencies": {"pyusb": "1.3.1"}}')})
         self.assertEqual(checks.ncm_checks(host, s)[0].status, doctor.OK)
-        # Only the acceptance runner's stage 1 on the stock kernel needs the link's initialization (and UsbDk):
+        # Only the acceptance runner's the recovery on the stock kernel needs the link's initialization (and UsbDk):
         # what is missing is optional, and needed for that alone, which the installer leaves out.
         missing = checks.ncm_checks(FakeHost(platform="win32"), s)
         self.assertEqual(missing[0].status, doctor.OPTIONAL)

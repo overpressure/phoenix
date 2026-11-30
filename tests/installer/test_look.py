@@ -15,7 +15,7 @@ from pathlib import Path
 
 from devices.phoenix.tooling import USB_MODES, localconfig, qualcomm
 from devices.phoenix.tooling.installer.look import ALLOW_DEBUGGING, REBOOT_FROM_RECOVERY, Look
-from overpressure.api.v1 import headset as headsets
+from overpressure.api.v2 import headset as headsets
 
 FINGERPRINT = "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/1:user/dev-keys"
 EDL = (0x05C6, 0x9008)
@@ -129,7 +129,7 @@ class LookTest(unittest.TestCase):
     def test_pico_os_recovery_says_how_to_leave_it(self):
         self.fakes.answers["adb devices"] = "List of devices attached\nSERIAL1\trecovery\n"
         found = self.found()
-        self.assertEqual((found.state, found.note), (headsets.RECOVERY, REBOOT_FROM_RECOVERY))
+        self.assertEqual((found.state, found.note), (headsets.MAKER_RECOVERY, REBOOT_FROM_RECOVERY))
 
     def test_the_bootloader_tells_the_engineering_abl_and_its_lock_from_the_stock_one(self):
         self.fakes.bus[FASTBOOT] = 1

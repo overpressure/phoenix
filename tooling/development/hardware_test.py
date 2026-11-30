@@ -9,8 +9,8 @@ from pathlib import Path
 
 from devices.phoenix.tooling import VALUES
 from devices.phoenix.tooling.checks import userspace
-from overpressure.api.v1 import REPO, acceptance
-from overpressure.api.v1.evidence import require
+from overpressure.api.v2 import REPO, acceptance
+from overpressure.api.v2.evidence import require
 
 from . import device
 
@@ -88,7 +88,7 @@ class Runner(acceptance.AcceptanceRunner):
         require(repair is None, repair or "")
         require(code.strip() == "0", "Userspace check failed")
         userspace.validate_check(value, require_vulkan=state["gpu_firmware"])
-        # The storage and identity guarantees of stage 1 must hold in stage 2.
+        # The storage and identity guarantees of the recovery must hold in stage 2.
         self.assertions("-userspace")
 
     def head_imu(self, state: dict) -> None:
@@ -260,8 +260,8 @@ class Runner(acceptance.AcceptanceRunner):
 
 
 def newest_rootfs(out: Path = REPO / "out") -> Path:
-    """Return the newest stage-1 root file system tar the image build wrote."""
-    tars = sorted(out.glob("pico4-stage1-*-rootfs.tar"), key=lambda p: p.stat().st_mtime)
+    """Return the newest recovery root file system tar the image build wrote."""
+    tars = sorted(out.glob("pico4-recovery-*-rootfs.tar"), key=lambda p: p.stat().st_mtime)
     if not tars:
         msg = "no rootfs tar in out/: run overpressure build first"
         raise SystemExit(msg)

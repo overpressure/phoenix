@@ -28,8 +28,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from overpressure.api.v1 import REPO, kernelpin
-from overpressure.api.v1.kernelpin import BUILD_DIFFERS, IN_PACKAGES, Contract, Opener, Release, mismatches, sha256
+from overpressure.api.v2 import REPO, kernelpin
+from overpressure.api.v2.kernelpin import BUILD_DIFFERS, IN_PACKAGES, Contract, Opener, Release, mismatches, sha256
 
 Log = Callable[[str], None]
 __all__ = ["BUILD_DIFFERS", "IN_PACKAGES", "Contract", "Release", "mismatches", "sha256"]
