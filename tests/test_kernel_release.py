@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from devices.phoenix.tooling import kernel
-from overpressure.api.v1 import REPO, kernelpin
+from overpressure.api.v2 import REPO, kernelpin
 
 
 def pin_of(files: dict[str, bytes]) -> kernel.Release:

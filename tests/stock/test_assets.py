@@ -14,7 +14,7 @@ from unittest import mock
 from devices.phoenix.tests.stock.test_imx471_mode import camera_module
 from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling.stock import assets
-from overpressure.api.v1.assets import AssetError, StockFolder
+from overpressure.api.v2.assets import AssetError, StockFolder
 from tests.images import Ext4Image, FatImage, stock_folder
 
 if TYPE_CHECKING:

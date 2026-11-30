@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 # shellcheck shell=sh
 # The PICO 4's part of overpressure's preflight (overpressure/preflight-device.sh, which sources it on the headset
-# under PICO OS): the stage-1 root's own tools (tooling/stock/image.py's PACKAGES) and the Qualcomm facts its stage 1
+# under PICO OS): the recovery root's own tools (tooling/stock/image.py's PACKAGES) and the Qualcomm facts its the recovery
 # relies on. t, alp, LD, R and D are the preflight's.
 # shellcheck disable=SC2154  # LD, R, D: the preflight's, which sources this
 

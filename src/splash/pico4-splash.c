@@ -14,7 +14,7 @@
  * where it was when the next instance takes over. When a compositor's commit replaces that
  * framebuffer, pico4-splash exits.
  *
- * A freestanding aarch64 program without libc, like pico4-reboot, so that stage 1 runs it
+ * A freestanding aarch64 program without libc, like pico4-reboot, so that recovery runs it
  * without a C library and stage 2 runs the same file:
  *
  *   aarch64-linux-gnu-gcc -Os -static -nostdlib -ffreestanding -fno-stack-protector \
@@ -81,7 +81,7 @@ static long sys6(long n, long a, long b, long c, long d, long e, long f)
 
 static int fd = -1;
 
-/* One line in one write: /dev/kmsg, stage 1's log, makes a record of each write. */
+/* One line in one write: /dev/kmsg, the recovery's log, makes a record of each write. */
 static void say(const char *s)
 {
 	static const char prefix[] = "pico4-splash: ";
@@ -190,7 +190,7 @@ static int has_xrgb(struct drm_mode_get_plane *plane, __u32 *formats)
 static __u32 connector, crtc, crtc_index, plane;
 static struct drm_mode_modeinfo mode;
 
-/* Opens the display device, waiting for it (msm probes late in stage 1). */
+/* Opens the display device, waiting for it (msm probes late in the recovery). */
 static void open_display(long wait_ms)
 {
 	long until = now_ms() + wait_ms;

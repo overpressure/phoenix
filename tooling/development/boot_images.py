@@ -2,7 +2,7 @@
 """Boot images with Valve's kernel.
 
 The installed system's (--direct --boot), and a recovery image for a one-shot test boot. It
-takes the dev loop's recovery image (out/dev/dev-recovery.img: stage 1's ramdisk, its command
+takes the dev loop's recovery image (out/dev/dev-recovery.img: the recovery's ramdisk, its command
 line, the stock recovery_dtbo) and replaces the kernel and the device tree with the ones in
 out/kernel (the pinned release, kernel fetch or kernel build). The recovery image is a whole
 recovery partition with the stock vbmeta behind it, as "dev image" builds it, because recovery is a
@@ -11,29 +11,29 @@ chained AVB partition.
 Started by a reboot with reason "recovery", the ABL boots a recovery image once; any reboot after
 that (a panic, a deadline, a hard reset) starts the installed system from boot again.
 
-    python recovery_image.py [--debug] [--trace FUNCTION] [--gpu-firmware DIR] [--wlan-firmware DIR]
-        [--cmdline WORD]... [--stage1 DIR] [--direct [--boot]]
+    python boot_images.py [--debug] [--trace FUNCTION] [--gpu-firmware DIR] [--wlan-firmware DIR]
+        [--cmdline WORD]... [--overlay DIR] [--direct [--boot]]
         KERNEL_OUT STOCK_RECOVERY [DEV_RECOVERY] OUT
 
---direct has no stage 1: no ramdisk, and the kernel mounts the system image in super read-only as
+--direct has no recovery: no ramdisk, and the kernel mounts the system image in super read-only as
 its root and starts its preinit (docs/install.md). In recovery, a failed start reboots plainly
 (overpressure.failover=reboot), since a reboot into recovery would start this image again. With --boot
 it is the boot partition's image of the installed system instead: no AVB footer, the dtbo
 partition's overlay, and preinit's reboot into recovery after a failed start reaches the dev
 image.
 
-Without --direct, the image starts the maintenance stage 1 on Valve's kernel. --gpu-firmware
+Without --direct, the image starts overpressure's recovery on Valve's kernel. --gpu-firmware
 adds PICO's GPU firmware to it, --wlan-firmware the QCA6390's, which ath11k loads while its PCIe
-device probes. --stage1 puts the files of a stage-1 overlay (devices/phoenix/initramfs) over the
-base image's, so that the test image carries this tree's stage 1 without a new dev image.
+device probes. --overlay puts the files of a recovery overlay (devices/phoenix/initramfs) over the
+base image's, so that the test image carries this tree's the recovery without a new dev image.
 
-OUT.json beside the image records its hash and its build information: stage 1's with the new
+OUT.json beside the image records its hash and its build information: the recovery's with the new
 kernel's version, or with --direct the kernel's version alone, so that `dev check` recognises
 the running build.
 
 --debug logs every driver probe, so the RAM console (read by the installed system or the
-maintenance stage 1 after the reboot) ends with the probe a stalled boot waits for, the panic
-shows every task and CPU, and stage 1 panics where it would return to fastboot. --trace records
+overpressure's recovery after the reboot) ends with the probe a stalled boot waits for, the panic
+shows every task and CPU, and the recovery panics where it would return to fastboot. --trace records
 FUNCTION and everything it calls (ftrace's function graph) and prints the record on a panic: a
 call without a return is where a stalled function hangs.
 """
@@ -48,9 +48,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from overpressure.api.v1 import avb, bootimg, compress, cpio, kernelimage, kernelinfo
-from overpressure.api.v1 import stage1 as stage1_overlay
-from overpressure.api.v1.kernelimage import DEBUG, appended, files_archive, keyed_words, trace_words
+from overpressure.api.v2 import avb, bootimg, compress, cpio, kernelimage, kernelinfo
+from overpressure.api.v2 import recovery_ramdisk as recovery_ramdisk_overlay
+from overpressure.api.v2.kernelimage import DEBUG, appended, files_archive, keyed_words, trace_words
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -61,7 +61,7 @@ DTB = KERNEL["build"]["dtb"] + ".dtb"
 #: The ABL passes only the boot image header's first command line field (512 bytes with its
 #: terminator) and drops the extra one, so everything has to fit there.
 MAX_CMDLINE = 511
-#: The base image's words for Android and the downstream kernel; stage 1 reads none of them, and
+#: The base image's words for Android and the downstream kernel; the recovery reads none of them, and
 #: the ABL appends what it does read (androidboot.mode, androidboot.serialno).
 STOCK_ONLY = (
     "androidboot.",
@@ -75,7 +75,7 @@ STOCK_ONLY = (
 )
 #: Words for the new kernel: keep what the bootloader left on (clocks, power domains and
 #: regulators no driver claims yet, such as the display's), reboot shortly after a panic, no stock
-#: modules, which this kernel cannot load, stage 1 waits up to 5 minutes for the USB controller,
+#: modules, which this kernel cannot load, the recovery waits up to 5 minutes for the USB controller,
 #: whose probe may wait for others on this kernel. The GPU and the display are one DRM device,
 #: as on the Frame, where Turnip finds the panels for SteamVR's direct mode
 #: (--cmdline msm.separate_gpu_kms=1 parts them, so that a GPU that fails to start does not take
@@ -89,7 +89,7 @@ EXTRA = (
     "overpressure.kernel=valve",
     "overpressure.udc_timeout=300",
 )
-#: --direct: the kernel's own words of EXTRA (stage 1 reads the overpressure. ones) and the root: the system
+#: --direct: the kernel's own words of EXTRA (the recovery reads the overpressure. ones) and the root: the system
 #: image in super, read-only, waited for at most 20 s (then a panic, and panic=5 reboots), its
 #: preinit as the first process. overpressure.root=installed and overpressure.autoreboot=0 tell the system's units
 #: that this is the installed system, not a test run with deadlines. msm.dpu_use_planar_cac=0 leaves
@@ -112,7 +112,7 @@ DIRECT = (
 )
 #: --direct in recovery: preinit's reboot after a failed start is a plain one, into boot.
 DIRECT_ONESHOT = ("overpressure.failover=reboot",)
-#: --debug also changes stage 1 (an archive appended to its ramdisk, whose entries replace the
+#: --debug also changes the recovery (an archive appended to its ramdisk, whose entries replace the
 #: first archive's): where it gives up and returns to fastboot, it panics instead. Only the
 #: panic's reset keeps the RAM console; the return to fastboot leaves it corrupted. Its wait for
 #: the test runner drops from 600 s to the USB controller wait plus 30 s.
@@ -133,7 +133,7 @@ BUILD_INFO = "etc/overpressure/build-info"
 
 #: --gpu-firmware: PICO's Adreno 650 firmware (assets/graphics-firmware-*, from the stock OTA)
 #: where msm looks for it (the microcode and the GMU's) and the device tree names the zap shader.
-#: msm loads the GPU while it binds the display, before stage 1 could provide anything.
+#: msm loads the GPU while it binds the display, before the recovery could provide anything.
 GPU_FIRMWARE = {
     "a650_sqe.fw": "lib/firmware/qcom",
     "a650_gmu.bin": "lib/firmware/qcom",
@@ -150,11 +150,11 @@ WLAN_FIRMWARE = {
 }
 
 
-def stage1_archive(ramdisk: bytes) -> cpio.Tree:
-    """Archive the --debug changes to stage 1."""
+def recovery_ramdisk_archive(ramdisk: bytes) -> cpio.Tree:
+    """Archive the --debug changes to the recovery."""
     nodes = dict(cpio.read_cpio(compress.decompress(ramdisk)[0]))
     if REBOOT not in nodes or CONNECT_TIMEOUT not in nodes:
-        msg = "stage 1's ramdisk has no pico4-reboot or test runner timeout"
+        msg = "the recovery's ramdisk has no pico4-reboot or test runner timeout"
         raise ValueError(msg)
     tree = cpio.Tree()
     tree.add_file(REBOOT_REAL, nodes[REBOOT].data, 0o755)
@@ -187,18 +187,18 @@ def wlan_firmware_archive(directory: Path) -> cpio.Tree:
 
 
 def overlay_archive(directory: Path) -> cpio.Tree:
-    """--stage1: overpressure's runtime and a stage-1 overlay's files, which replace the base ramdisk's."""
+    """--overlay: overpressure's runtime and a recovery overlay's files, which replace the base ramdisk's."""
     tree = cpio.Tree()
-    stage1_overlay.add_overlay(tree, stage1_overlay.RUNTIME)
+    recovery_ramdisk_overlay.add_overlay(tree, recovery_ramdisk_overlay.RUNTIME)
     if not (directory / "etc/overpressure/headset").is_file():
-        msg = f"{directory} is no stage-1 overlay (no etc/overpressure/headset)"
+        msg = f"{directory} is no recovery overlay (no etc/overpressure/headset)"
         raise ValueError(msg)
-    stage1_overlay.add_overlay(tree, directory)
+    recovery_ramdisk_overlay.add_overlay(tree, directory)
     return tree
 
 
 def build_info(ramdisk: bytes, kernel: bytes) -> dict[str, Any] | None:
-    """Stage 1's build information with the new kernel's version (None without any)."""
+    """Return the recovery's build information with the new kernel's version (None without any)."""
     try:
         nodes = dict(cpio.read_cpio(compress.decompress(ramdisk)[0]))
     except (ValueError, EOFError, OSError):
@@ -211,14 +211,14 @@ def build_info(ramdisk: bytes, kernel: bytes) -> dict[str, Any] | None:
 
 
 def build_info_archive(info: dict[str, Any]) -> cpio.Tree:
-    """Archive stage 1's build information, which replaces the base ramdisk's."""
+    """Archive the recovery's build information, which replaces the base ramdisk's."""
     tree = cpio.Tree()
     tree.add_file(BUILD_INFO, json.dumps(info, indent=2).encode() + b"\n", 0o644)
     return tree
 
 
 def dev_recovery_image(dev_recovery: Path) -> bootimg.BootImage:
-    """Return the dev loop's recovery image: its header, stage 1 and the stock recovery_dtbo."""
+    """Return the dev loop's recovery image: its header, the recovery and the stock recovery_dtbo."""
     base = bootimg.parse(dev_recovery.read_bytes())
     if "overpressure.part=recovery" not in base.full_cmdline.split():
         msg = f"{dev_recovery} is not the dev loop's recovery image"
@@ -242,8 +242,8 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
 ) -> bytes:
     """Build the image: a whole recovery partition, or with BOOT the boot partition's image.
 
-    The header comes from the dev loop's recovery image. Without DIRECT the image keeps its stage
-    1 and recovery_dtbo. DIRECT: no ramdisk, the kernel starts the installed system from super.
+    The header comes from the dev loop's recovery image. Without DIRECT the image keeps its the
+    recovery and recovery_dtbo. DIRECT: no ramdisk, the kernel starts the installed system from super.
     BOOT (only with DIRECT): the boot partition's image, without the recovery_dtbo (the ABL
     applies the dtbo partition's overlay on a normal boot) and without AVB.
     """
@@ -252,7 +252,7 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
         msg = "--boot needs --direct (the installed system's boot image)"
         raise ValueError(msg)
     if direct and (overlay or gpu_firmware or wlan_firmware):
-        msg = "--direct has no stage 1 for --stage1, --gpu-firmware or --wlan-firmware"
+        msg = "--direct has no recovery for --overlay, --gpu-firmware or --wlan-firmware"
         raise ValueError(msg)
     kernel = (kernel_out / "Image.gz").read_bytes()
     dtb = (kernel_out / DTB).read_bytes()
@@ -272,7 +272,7 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
             ([overlay_archive(overlay)] if overlay else [])
             + ([firmware_archive(gpu_firmware)] if gpu_firmware else [])
             + ([wlan_firmware_archive(wlan_firmware)] if wlan_firmware else [])
-            + ([stage1_archive(base.ramdisk)] if debug else [])
+            + ([recovery_ramdisk_archive(base.ramdisk)] if debug else [])
             + ([build_info_archive(info)] if info else [])
         )
         ramdisk = appended(base.ramdisk, *archives)
@@ -281,7 +281,7 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
 
 
 def image_build_info(dev_recovery: Path, kernel: bytes, *, direct: bool) -> dict[str, Any] | None:
-    """OUT.json's build information: stage 1's with the new kernel, or with --direct the kernel's."""
+    """OUT.json's build information: the recovery's with the new kernel, or with --direct the kernel's."""
     if direct:
         return {"kernel": kernelinfo.analyse(kernel).version, "boot": "direct"}
     return build_info(dev_recovery_image(dev_recovery).ramdisk, kernel)
@@ -306,12 +306,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="add a kernel command line word, replacing one with its key (repeatable)",
     )
     ap.add_argument(
-        "--stage1",
+        "--overlay",
         metavar="DIR",
         type=Path,
-        help="put the stage-1 overlay DIR (devices/phoenix/initramfs) over the base's files",
+        help="put the recovery overlay DIR (devices/phoenix/initramfs) over the base's files",
     )
-    ap.add_argument("--direct", action="store_true", help="no stage 1: the kernel starts the installed system")
+    ap.add_argument("--direct", action="store_true", help="no recovery: the kernel starts the installed system")
     ap.add_argument(
         "--boot", action="store_true", help="the boot partition's image of the installed system (with --direct)"
     )
@@ -330,7 +330,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         trace=args.trace,
         gpu_firmware=args.gpu_firmware,
         cmdline_words=args.cmdline,
-        overlay=args.stage1,
+        overlay=args.overlay,
         wlan_firmware=args.wlan_firmware,
         direct=args.direct,
         boot=args.boot,

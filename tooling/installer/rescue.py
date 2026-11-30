@@ -34,8 +34,8 @@ from typing import TYPE_CHECKING
 from devices.phoenix.tooling import localconfig
 from devices.phoenix.tooling.development import devloop
 from devices.phoenix.tooling.stock.image import CATALOG
-from overpressure.api.v1 import REPO, lp, ota, payload, qualcomm
-from overpressure.api.v1.process import run
+from overpressure.api.v2 import REPO, lp, ota, payload, qualcomm
+from overpressure.api.v2.process import run
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

@@ -17,9 +17,9 @@ from unittest.mock import patch
 
 from devices.phoenix.tooling import HEADSET, localconfig
 from devices.phoenix.tooling.development import cycle, device, devloop
-from overpressure.api.v1 import REPO, maintenance
-from overpressure.api.v1 import headset as headsets
-from overpressure.api.v1.headset import Found
+from overpressure.api.v2 import REPO, recovery
+from overpressure.api.v2 import headset as headsets
+from overpressure.api.v2.headset import Found
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -151,8 +151,8 @@ class HeadsetFixture(unittest.TestCase):
             output = "List of devices attached\n" + "".join(f"{s}\tdevice\n" for s in self.adb_listed)
         elif "getprop sys.boot_completed" in text:
             output = "1\nPico/Phoenix_ovs/PICOA8110:10/5.13.7/test:user/dev-keys" if self.booted else ""
-        elif f"echo {maintenance.REACHED}" in text:
-            output = maintenance.REACHED  # its own system answers over SSH
+        elif f"echo {recovery.REACHED}" in text:
+            output = recovery.REACHED  # its own system answers over SSH
         elif "getprop sys.pxr.init.status" in text:
             output = "1\n"  # PICO OS is through with the MCU
         elif "hwtest flash-run" in text:
@@ -213,7 +213,7 @@ class CycleTests(HeadsetFixture):
     def run_cycle(self, c: cycle.Cycle) -> int:
         with patch.object(cycle, "ROOT", self.root):
             (self.root / "out").mkdir(exist_ok=True)
-            (self.root / "out/pico4-stage1-test.img").write_bytes(b"image")
+            (self.root / "out/pico4-recovery-test.img").write_bytes(b"image")
             c.stage_abl()
             self.edl = 0
             code = c.flash_run()
@@ -487,19 +487,19 @@ class DevTests(HeadsetFixture):
         return devloop.Dev(self.settings, self.root / "dev", fake, self.clock, out=self.root / "out")
 
     def test_the_dev_loop_and_the_installer_go_back_to_edl_from_our_own_systems_too(self):
-        # A stale EDL session's restart may start the installed system: overpressure's Qualcomm maintenance client.
-        self.assertTrue(issubclass(devloop.Dev, maintenance.QualcommMaintenance))
-        self.assertIs(devloop.Dev.again_in_edl, maintenance.QualcommMaintenance.again_in_edl)
+        # A stale EDL session's restart may start the installed system: overpressure's Qualcomm recovery client.
+        self.assertTrue(issubclass(devloop.Dev, recovery.QualcommRecovery))
+        self.assertIs(devloop.Dev.again_in_edl, recovery.QualcommRecovery.again_in_edl)
 
     def test_check_knows_the_boot_image_whose_kernel_runs(self):
         valve = {"kernel": "Linux version 7.2.0-pico4 (overpressure@pico4) # SMP PREEMPT", "boot": "direct"}
-        stage1 = {"kernel": "Linux version 7.2.0-pico4 (overpressure@pico4) # SMP PREEMPT", "stock": "5.13.7"}
+        recovery_ramdisk = {"kernel": "Linux version 7.2.0-pico4 (overpressure@pico4) # SMP PREEMPT", "stock": "5.13.7"}
         (self.root / "kernel").mkdir()
-        (self.root / "kernel" / "a-test-recovery.img.json").write_text(json.dumps({"build_info": stage1}))
+        (self.root / "kernel" / "a-test-recovery.img.json").write_text(json.dumps({"build_info": recovery_ramdisk}))
         (self.root / "kernel" / "valve-boot.img.json").write_text(json.dumps({"build_info": valve}))
         running = {"release": "7.2.0-pico4"}
         dev = self.make({"uname -r": lambda: running["release"] + "\n"})
-        # A stage-1 test image's record is not the installed system's boot.
+        # A recovery test image's record is not the installed system's boot.
         self.assertEqual(dev.boot_build_info(), valve)
         # An unknown kernel has only its release, which the check compares.
         running["release"] = "9.0"
@@ -512,7 +512,7 @@ class DevTests(HeadsetFixture):
         with self.assertRaisesRegex(RuntimeError, "not this headset"):
             self.make({"cat /etc/overpressure/test-run": "dev-loop\n7654321"}).authenticate()
 
-    def test_the_maintenance_image_is_written_after_the_unlock_tokens_authorization(self):
+    def test_the_recovery_image_is_written_after_the_unlock_tokens_authorization(self):
         # The engineering ABL takes a write only after the session's unlock, by the token the identity gives.
         backup = Path(self.settings.backup)
         (backup / "lun0").mkdir()
@@ -558,7 +558,7 @@ class DevTests(HeadsetFixture):
         patcher = patch.object(devloop.stockfiles, "from_backup", from_backup)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.fastboot_listed = False  # stage 1 runs: the headset is not in fastboot
+        self.fastboot_listed = False  # the recovery runs: the headset is not in fastboot
         return self.make()
 
     def test_the_install_takes_its_sizes_and_pico_oss_files_from_the_backup(self):
@@ -580,7 +580,7 @@ class DevTests(HeadsetFixture):
 
         with patch.object(devloop.usblink, "problem", return_value="The headset's USB link is up ... nmcli"):
             with self.assertRaisesRegex(RuntimeError, r"(?s)No route to host.*\nThe headset's USB link is up"):
-                dev.until("stage-1 SSH", 0, no_route)
+                dev.until("recovery SSH", 0, no_route)
             # fastboot is no network link: its wait says nothing of one.
             with self.assertRaises(RuntimeError) as raised:
                 dev.until("fastboot", 0, no_route)
@@ -593,7 +593,7 @@ class DevTests(HeadsetFixture):
         dev.check_before_install()  # the panel the path has run on
         reads = {
             "cat /proc/cmdline": "console=x msm_drm.dsi_display0=qcom,mdss_dsi_innolux_nt57900_90_video:",
-            "cat /proc/1/comm": "overpressure-init",  # which system runs: stage 1
+            "cat /proc/1/comm": "overpressure-init",  # which system runs: the recovery
         }
         dev.ssh = lambda command, *_, **__: (
             reads[command] if command in reads else self.fail("wrote before reading the panel: " + command)
@@ -733,7 +733,7 @@ class DevTests(HeadsetFixture):
         self.assertEqual(devloop.PROFILE.build_dir, devloop.HEADSET_BUILD)
         # Its own paths from this headset's folder, wherever it lies (the app keeps it apart from overpressure's).
         self.assertEqual(dev.build_source("devices/phoenix/userspace"), devloop.HERE / "userspace")
-        self.assertEqual(dev.build_source("overpressure"), devloop.maintenance.CODE / "overpressure")
+        self.assertEqual(dev.build_source("overpressure"), devloop.recovery.CODE / "overpressure")
         for name in devloop.BUILD_TREE:
             self.assertTrue(dev.build_source(name).exists(), name)
         # Its part of the build on the headset: the fan beside it (overpressure's build-on-headset.sh sources it).
@@ -827,7 +827,7 @@ class OwnFolderTests(unittest.TestCase):
     """The PICO 4's backups and private files in backup/phoenix/ and assets/phoenix/, moved there once."""
 
     def test_an_earlier_layout_moves_into_its_own_folders(self):
-        from overpressure.api.v1 import localconfig as base  # noqa: PLC0415  # only here
+        from overpressure.api.v2 import localconfig as base  # noqa: PLC0415  # only here
 
         with tempfile.TemporaryDirectory() as folder, patch.object(base, "ROOT", Path(folder)):
             root = Path(folder)
@@ -865,11 +865,11 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(self.ids("install", unallowed)[0], "plug-in")
         self.assertEqual(self.ids("install", Found(headsets.ABSENT))[0], "plug-in")
 
-    def test_an_install_that_goes_on_in_the_maintenance_system_needs_no_connecting(self):
-        maintenance = Found(
-            headsets.OVERPRESSURE, "overpressure", "", (("Running", "Maintenance system"),), ("install",)
+    def test_an_install_that_goes_on_in_the_recovery_system_needs_no_connecting(self):
+        recovery = Found(
+            headsets.OVERPRESSURE, "overpressure", "", (("Running", "overpressure's recovery"),), ("install",)
         )
-        self.assertEqual(self.ids("install", maintenance), ["consent", "downloads", "wifi", "ssh-key"])
+        self.assertEqual(self.ids("install", recovery), ["consent", "downloads", "wifi", "ssh-key"])
         # Its system answers, but not to this computer's key: nothing read, the connection step stays.
         self.assertEqual(self.ids("install", Found(headsets.OVERPRESSURE, "overpressure"))[0], "plug-in")
 

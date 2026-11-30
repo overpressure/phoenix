@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from overpressure.api.v1 import ota
+from overpressure.api.v2 import ota
 
 if TYPE_CHECKING:
     from collections.abc import Callable

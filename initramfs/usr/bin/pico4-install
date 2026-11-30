@@ -1,5 +1,5 @@
 #!/bin/sh
 # SPDX-License-Identifier: Unlicense
 # The PICO 4's name for overpressure's on-headset installer (overpressure-install, with this headset's values
-# from /etc/overpressure/headset): the PC's tooling and earlier maintenance systems call it so.
+# from /etc/overpressure/headset): the PC's tooling and earlier recoveries call it so.
 exec overpressure-install "$@"

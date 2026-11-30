@@ -9,7 +9,7 @@ import unittest
 
 from devices.phoenix.tooling.development import device
 from devices.phoenix.tooling.stock import debugstart
-from overpressure.api.v1 import bootimg, cpio
+from overpressure.api.v2 import bootimg, cpio
 
 
 def stock_boot(*, debug_ramdisk: bool = True) -> bytes:

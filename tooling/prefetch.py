@@ -7,15 +7,15 @@ overpressure's prefetch does the downloading and checking: overpressure/packages
 (userspace/packages.json), its release's packages, Holo's rootfs for the build host with the build host's python
 (userspace/build-host.json), Valve's package databases and every upstream package headsets/phoenix/packages.lock
 names. The PICO 4's build takes one file of the pinned commit besides: the installed system's fan program
-(pico4-fan), which the build runs where no fan service does (stage 1).
+(pico4-fan), which the build runs where no fan service does (the recovery).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from overpressure.api.v1 import REPO, prefetch
-from overpressure.api.v1.prefetch import HOST, MANIFEST, PACKAGE_CACHE, local
+from overpressure.api.v2 import REPO, prefetch
+from overpressure.api.v2.prefetch import HOST, MANIFEST, PACKAGE_CACHE, local
 
 HERE = Path(__file__).resolve().parents[1]
 PIN = HERE / "userspace" / "packages.json"

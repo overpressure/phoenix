@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""Boot images with Valve's kernel (tooling/development/recovery_image.py)."""
+"""Boot images with Valve's kernel (tooling/development/boot_images.py)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from devices.phoenix.tooling.development import recovery_image
-from overpressure.api.v1 import avb, bootimg, cpio
+from devices.phoenix.tooling.development import boot_images
+from overpressure.api.v2 import avb, bootimg, cpio
 
 
 def stock_partition(total: int = 64 * 4096) -> bytes:
@@ -29,10 +29,10 @@ class RecoveryImageTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "out").mkdir()
         (self.tmp / "out" / "Image.gz").write_bytes(b"new kernel")
-        (self.tmp / "out" / recovery_image.DTB).write_bytes(b"new dtb")
+        (self.tmp / "out" / boot_images.DTB).write_bytes(b"new dtb")
         (self.tmp / "stock.img").write_bytes(stock_partition())
 
-    def dev_recovery(self, cmdline: str, ramdisk: bytes = b"stage 1") -> Path:
+    def dev_recovery(self, cmdline: str, ramdisk: bytes = b"the recovery") -> Path:
         boot = bootimg.BootImage(
             header_version=2,
             page_size=4096,
@@ -49,22 +49,22 @@ class RecoveryImageTests(unittest.TestCase):
         # gzip.compress writes the host's OS byte (Windows 0x0a, or 0xff); the images pin Unix.
         tree = cpio.Tree()
         tree.add_file("etc/overpressure/x", b"x\n")
-        data = recovery_image.appended(b"base", tree)
+        data = boot_images.appended(b"base", tree)
         self.assertEqual(data[:4], b"base")
         self.assertEqual(data[4 + 4 : 4 + 8], bytes(4))  # mtime 0
         self.assertEqual(data[4 + 9], 3)
         self.assertEqual(dict(cpio.read_cpio(gzip.decompress(data[4:])))["etc/overpressure/x"].data, b"x\n")
 
-    def test_kernel_and_tree_replaced_stage1_kept(self):
+    def test_kernel_and_tree_replaced_recovery_ramdisk_kept(self):
         dev = self.dev_recovery(
             "androidboot.hardware=qcom panic=0 overpressure.test_run=dev-loop overpressure.part=recovery"
         )
-        data = recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev)
+        data = boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev)
         self.assertEqual(len(data), len(stock_partition()))
         self.assertEqual(avb.footer(data)[2], 256)
         image = bootimg.parse(data)
         self.assertEqual((image.kernel, image.dtb), (b"new kernel", b"new dtb"))
-        self.assertEqual((image.ramdisk, image.recovery_dtbo), (b"stage 1", b"overlays"))
+        self.assertEqual((image.ramdisk, image.recovery_dtbo), (b"the recovery", b"overlays"))
         words = image.full_cmdline.split()
         self.assertIn("overpressure.part=recovery", words)
         self.assertIn("overpressure.modules=0", words)
@@ -75,7 +75,7 @@ class RecoveryImageTests(unittest.TestCase):
     def test_a_command_line_beyond_the_abls_field_is_refused(self):
         dev = self.dev_recovery("overpressure.part=recovery " + "x" * 500)
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev)
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev)
 
     def test_debug_adds_probe_logging_and_a_panic_for_fastboot(self):
         tree = cpio.Tree()
@@ -83,49 +83,49 @@ class RecoveryImageTests(unittest.TestCase):
             tree.mkdir(directory)
         tree.add_file("usr/sbin/pico4-reboot", b"ELF reboot", 0o755)
         tree.add_file("etc/overpressure/test-connect-timeout", b"600\n")
-        stage1 = gzip.compress(tree.to_cpio(), mtime=0)
-        dev = self.dev_recovery("androidboot.hardware=qcom overpressure.part=recovery", stage1)
-        image = bootimg.parse(recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, debug=True))
+        recovery_ramdisk = gzip.compress(tree.to_cpio(), mtime=0)
+        dev = self.dev_recovery("androidboot.hardware=qcom overpressure.part=recovery", recovery_ramdisk)
+        image = bootimg.parse(boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, debug=True))
         self.assertIn("initcall_debug", image.full_cmdline.split())
-        # Stage 1 stays first; the appended archive moves the real binary aside and replaces it.
-        self.assertTrue(image.ramdisk.startswith(stage1))
-        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(stage1) :])))
+        # The recovery stays first; the appended archive moves the real binary aside and replaces it.
+        self.assertTrue(image.ramdisk.startswith(recovery_ramdisk))
+        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(recovery_ramdisk) :])))
         self.assertEqual(added["usr/libexec/overpressure/pico4-reboot-real"].data, b"ELF reboot")
         self.assertIn(b"/proc/sysrq-trigger", added["usr/sbin/pico4-reboot"].data)
         self.assertEqual(added["etc/overpressure/test-connect-timeout"].data, b"330\n")
-        plain = bootimg.parse(recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev))
+        plain = bootimg.parse(boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev))
         self.assertNotIn("initcall_debug", plain.full_cmdline.split())
-        self.assertEqual(plain.ramdisk, stage1)
+        self.assertEqual(plain.ramdisk, recovery_ramdisk)
 
-    def test_direct_has_no_stage1_and_starts_the_system_image(self):
+    def test_direct_has_no_recovery_ramdisk_and_starts_the_system_image(self):
         dev = self.dev_recovery(
             "androidboot.hardware=qcom loop.max_part=7 overpressure.test_run=dev-loop overpressure.part=recovery"
         )
-        data = recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True)
+        data = boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True)
         # In recovery: the whole partition with the stock vbmeta, its own overlays, no ramdisk.
         self.assertEqual(len(data), len(stock_partition()))
         image = bootimg.parse(data)
         self.assertEqual((image.kernel, image.dtb, image.ramdisk), (b"new kernel", b"new dtb", b""))
         self.assertEqual(image.recovery_dtbo, b"overlays")
         words = image.full_cmdline.split()
-        for word in recovery_image.DIRECT + recovery_image.DIRECT_ONESHOT:
+        for word in boot_images.DIRECT + boot_images.DIRECT_ONESHOT:
             self.assertIn(word, words)
         # The display pipes stay with the planes, so that DisplayPort has one beside the panels.
         self.assertIn("msm.dpu_use_planar_cac=0", words)
-        # The kernel's own words of the base stay; stage 1's and Android's go.
+        # The kernel's own words of the base stay; the recovery's and Android's go.
         self.assertIn("loop.max_part=7", words)
         self.assertFalse(
             [w for w in words if w.startswith(("overpressure.test_run", "overpressure.part", "overpressure.modules"))]
         )
         self.assertNotIn("androidboot.hardware=qcom", words)
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True, overlay=self.tmp)
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True, overlay=self.tmp)
 
     def test_boot_is_the_installed_systems_own_image(self):
         dev = self.dev_recovery("overpressure.test_run=dev-loop overpressure.part=recovery")
-        data = recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True, boot=True)
+        data = boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, direct=True, boot=True)
         image = bootimg.parse(data)
-        # A plain boot image (no AVB footer, no recovery overlays), no stage 1.
+        # A plain boot image (no AVB footer, no recovery overlays), no recovery.
         self.assertEqual(data, image.pack())
         self.assertEqual(
             (image.kernel, image.dtb, image.recovery_dtbo, image.ramdisk), (b"new kernel", b"new dtb", b"", b"")
@@ -135,16 +135,16 @@ class RecoveryImageTests(unittest.TestCase):
         # preinit's reboot into recovery after a failed start stays: recovery holds the dev image.
         self.assertNotIn("overpressure.failover=reboot", words)
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, boot=True)
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, boot=True)
 
     def test_direct_records_the_kernel_as_its_build(self):
         dev = self.dev_recovery("overpressure.part=recovery")
-        with mock.patch.object(recovery_image.kernelinfo, "analyse") as analyse:
+        with mock.patch.object(boot_images.kernelinfo, "analyse") as analyse:
             analyse.return_value.version = "Linux version 7.2.0-pico4 (x) # SMP"
-            info = recovery_image.image_build_info(dev, b"new kernel", direct=True)
+            info = boot_images.image_build_info(dev, b"new kernel", direct=True)
         self.assertEqual(info, {"kernel": "Linux version 7.2.0-pico4 (x) # SMP", "boot": "direct"})
 
-    def test_stage1_overlay_replaces_the_bases_files(self):
+    def test_recovery_ramdisk_overlay_replaces_the_bases_files(self):
         overlay = self.tmp / "initramfs"
         (overlay / "usr" / "bin").mkdir(parents=True)
         (overlay / "etc" / "overpressure").mkdir(parents=True)
@@ -152,13 +152,13 @@ class RecoveryImageTests(unittest.TestCase):
         (overlay / "init").write_bytes(b"#!/bin/sh\r\necho new\r\n")
         (overlay / "usr" / "bin" / "pico4-install").write_bytes(b"#!/bin/sh\n")
         dev = self.dev_recovery("overpressure.part=recovery")
-        image = bootimg.parse(recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, overlay=overlay))
-        self.assertTrue(image.ramdisk.startswith(b"stage 1"))
-        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"stage 1") :])))
+        image = bootimg.parse(boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, overlay=overlay))
+        self.assertTrue(image.ramdisk.startswith(b"the recovery"))
+        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"the recovery") :])))
         self.assertEqual(added["init"].data, b"#!/bin/sh\necho new\n")
         self.assertTrue(added["usr/bin/pico4-install"].mode & 0o111)
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, overlay=overlay / "usr")
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, overlay=overlay / "usr")
 
     def test_gpu_firmware_goes_where_msm_and_the_tree_look(self):
         firmware = self.tmp / "graphics-firmware"
@@ -166,11 +166,9 @@ class RecoveryImageTests(unittest.TestCase):
         for name in ("a650_sqe.fw", "a650_gmu.bin", "a650_zap.mdt", "a650_zap.b00", "venus.mdt"):
             (firmware / name).write_bytes(name.encode())
         dev = self.dev_recovery("overpressure.part=recovery")
-        image = bootimg.parse(
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, gpu_firmware=firmware)
-        )
-        self.assertTrue(image.ramdisk.startswith(b"stage 1"))
-        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"stage 1") :])))
+        image = bootimg.parse(boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, gpu_firmware=firmware))
+        self.assertTrue(image.ramdisk.startswith(b"the recovery"))
+        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"the recovery") :])))
         files = {path: node.data for path, node in added.items() if node.is_file}
         self.assertEqual(
             files,
@@ -183,7 +181,7 @@ class RecoveryImageTests(unittest.TestCase):
         )
         (firmware / "a650_gmu.bin").unlink()
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, gpu_firmware=firmware)
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, gpu_firmware=firmware)
 
     def test_wlan_firmware_goes_where_ath11k_looks(self):
         firmware = self.tmp / "wlan" / "firmware" / "qca6390"
@@ -192,9 +190,9 @@ class RecoveryImageTests(unittest.TestCase):
             (firmware / name).write_bytes(name.encode())
         dev = self.dev_recovery("overpressure.part=recovery")
         image = bootimg.parse(
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, wlan_firmware=self.tmp / "wlan")
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, wlan_firmware=self.tmp / "wlan")
         )
-        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"stage 1") :])))
+        added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(b"the recovery") :])))
         files = {path: node.data for path, node in added.items() if node.is_file}
         self.assertEqual(
             files,
@@ -206,12 +204,12 @@ class RecoveryImageTests(unittest.TestCase):
         )
         (firmware / "bdwlanq.elf").unlink()
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, wlan_firmware=self.tmp / "wlan")
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, wlan_firmware=self.tmp / "wlan")
 
     def test_extra_words_replace_their_keys(self):
         dev = self.dev_recovery("overpressure.part=recovery panic=0")
         words = bootimg.parse(
-            recovery_image.build(
+            boot_images.build(
                 self.tmp / "out",
                 self.tmp / "stock.img",
                 dev,
@@ -223,14 +221,14 @@ class RecoveryImageTests(unittest.TestCase):
 
     def test_trace_records_one_function_graph(self):
         dev = self.dev_recovery("overpressure.part=recovery")
-        data = recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, trace="qcom_smem_probe")
+        data = boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, trace="qcom_smem_probe")
         words = bootimg.parse(data).full_cmdline.split()
         self.assertIn("ftrace_graph_filter=qcom_smem_probe", words)
         self.assertIn("ftrace_dump_on_oops", words)
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev, trace="a b")
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, trace="a b")
 
-    def test_stage1_build_info_names_the_new_kernel(self):
+    def test_recovery_ramdisk_build_info_names_the_new_kernel(self):
         tree = cpio.Tree()
         tree.mkdir("etc")
         tree.mkdir("etc/overpressure")
@@ -241,12 +239,12 @@ class RecoveryImageTests(unittest.TestCase):
         kernel = gzip.compress(b"\0" * 64 + b"Linux version 7.2.0-pico4 (valve) #1 SMP\n\0", mtime=0)
         (self.tmp / "out" / "Image.gz").write_bytes(kernel)
         dev = self.dev_recovery("overpressure.part=recovery", gzip.compress(tree.to_cpio(), mtime=0))
-        image = bootimg.parse(recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev))
+        image = bootimg.parse(boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev))
         expected = {"kernel": "Linux version 7.2.0-pico4 (valve) #1 SMP", "stock": "5.13.7"}
         added = dict(cpio.read_cpio(gzip.decompress(image.ramdisk[len(gzip.compress(tree.to_cpio(), mtime=0)) :])))
         self.assertEqual(json.loads(added["etc/overpressure/build-info"].data), expected)
         out = self.tmp / "test.img"
-        recovery_image.main([str(self.tmp / "out"), str(self.tmp / "stock.img"), str(dev), str(out)])
+        boot_images.main([str(self.tmp / "out"), str(self.tmp / "stock.img"), str(dev), str(out)])
         record = json.loads(Path(f"{out}.json").read_text(encoding="utf-8"))
         self.assertEqual(record["build_info"], expected)
         self.assertEqual(record["recovery_sha256"], hashlib.sha256(out.read_bytes()).hexdigest())
@@ -254,7 +252,7 @@ class RecoveryImageTests(unittest.TestCase):
     def test_only_the_dev_loops_recovery_image_is_a_base(self):
         dev = self.dev_recovery("androidboot.hardware=qcom overpressure.test_run=dev-loop")
         with self.assertRaises(ValueError):
-            recovery_image.build(self.tmp / "out", self.tmp / "stock.img", dev)
+            boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev)
 
 
 if __name__ == "__main__":

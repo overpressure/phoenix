@@ -6,7 +6,7 @@
 1. Engineering ABL: ADB to EDL, write and read back (overpressure device stage), EDL
    reset, PICO OS. --skip-stage when it is already staged (after the dev loop). The cycle needs a
    headset unlocked before: on a locked one the engineering ABL does not start PICO OS.
-2. overpressure hwtest flash-run with the stage-1 image for PICO4_FIRMWARE. The
+2. overpressure hwtest flash-run with the recovery ramdisk image for PICO4_FIRMWARE. The
    runner restores stock boot itself; if it could not, the device deadline returns the headset
    to fastboot and the runner's recorded commands flash the pinned stock image.
 3. ADB to EDL: read boot back and compare it with the backup, then restore stock ABL
@@ -32,10 +32,10 @@ from pathlib import Path
 from typing import TypeVar
 
 from devices.phoenix.tooling import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, NO_DEBUGGING, USB_MODES, localconfig
-from overpressure.api.v1 import REPO, android, edl, qualcomm, usbaccess
-from overpressure.api.v1 import backup as backups
-from overpressure.api.v1.fastboot import NOT_IN_FASTBOOT
-from overpressure.api.v1.process import Final
+from overpressure.api.v2 import REPO, android, edl, qualcomm, usbaccess
+from overpressure.api.v2 import backup as backups
+from overpressure.api.v2.fastboot import NOT_IN_FASTBOOT
+from overpressure.api.v2.process import Final
 
 from . import device
 
@@ -233,7 +233,7 @@ class Cycle(Headset):
     def flash_run(self) -> int:
         """Run the acceptance runner's flash-run; restore stock boot if it could not; wait for PICO OS."""
         print(">> hardware acceptance (flash-run)", flush=True)
-        image = ROOT / "out" / f"pico4-stage1-{self.s.firmware}.img"
+        image = ROOT / "out" / f"pico4-recovery-{self.s.firmware}.img"
         if not image.exists():
             msg = f"missing {image}: run overpressure build --firmware {self.s.firmware}"
             raise ValueError(msg)

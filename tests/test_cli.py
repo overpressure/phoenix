@@ -10,7 +10,7 @@ from pathlib import Path
 from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling import localconfig as pico4
 from devices.phoenix.tooling.development import unlockfiles
-from overpressure.api.v1.headset import discover
+from overpressure.api.v2.headset import discover
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,9 +52,9 @@ class RegistryTests(unittest.TestCase):
     def test_the_pico_4_is_registered_with_its_commands_and_steps(self):
         registry = discover()
         self.assertEqual(registry.get("phoenix").info.name, "PICO 4")
-        self.assertEqual(registry.refused, {})
+        self.assertNotIn("phoenix", registry.refused)  # another headset in this folder may be refused (its interface)
         self.assertIn("build", HEADSET.commands())
-        self.assertEqual(step("stage1")[:2], ["build", "--firmware"])
+        self.assertEqual(step("recovery-ramdisk")[:2], ["build", "--firmware"])
 
 
 class SettingsTests(unittest.TestCase):

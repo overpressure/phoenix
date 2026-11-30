@@ -6,7 +6,7 @@
 The system needs about 85 MB of PICO OS's files that the install overwrites: its system and
 vendor partitions live in super. They are taken from the headset's own EDL backup (the same
 files as PICO's OTA of that firmware: assets.from_backup), laid out as the system expects them,
-and written to the data partition as /var/lib/pico4-stock by the maintenance stage 1
+and written to the data partition as /var/lib/pico4-stock by overpressure's recovery
 (pico4-install stock). The image holds symbolic links to them (userspace/stock-links.txt). PICO OS's modem,
 dsp and bluetooth partitions, which nothing writes, are mounted read-only at boot instead
 (preinit, under /run/pico4/firmware): the DSPs', the video codec's and the wireless chip's firmware come
@@ -30,8 +30,8 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import IO
 
-from overpressure.api.v1 import REPO
-from overpressure.api.v1.assets import AssetError
+from overpressure.api.v2 import REPO
+from overpressure.api.v2.assets import AssetError
 
 from . import assets
 
@@ -144,7 +144,7 @@ def write_archive(folders: dict[str, Path], version: str, target: IO[bytes]) -> 
         hashes[path] = hashlib.sha256(source.read_bytes()).hexdigest()
     manifest = {"schema": SCHEMA, "firmware": version, "files": dict(sorted(hashes.items())), "links": TREE_LINKS}
     data = (json.dumps(manifest, indent=1, sort_keys=True) + "\n").encode()
-    # For the maintenance stage 1's sha256sum -c: it has no JSON reader.
+    # For overpressure's recovery's sha256sum -c: it has no JSON reader.
     sums = "".join(f"{sha}  {path}\n" for path, sha in manifest["files"].items()).encode()
     entries = [*files, *TREE_LINKS, *MOUNT_POINTS]
     gz = gzip.GzipFile(filename="", fileobj=target, mode="wb", mtime=0)  # Python 3.9: no parenthesized withs

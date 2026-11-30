@@ -16,7 +16,7 @@ their external commands unless `--execute` is given. Every command that touches 
 | 2. Backup | `device backup`, `device verify-backup` | EDL |
 | 3. Engineering ABL | `device stage` | EDL |
 | 4. Unlock | `device unlock` | fastboot, engineering ABL |
-| 5. Factory reset (only for PICO OS), stage 1 | PICO OS recovery; `dev flash` ([stage1.md](stage1.md), [hardware-testing.md](hardware-testing.md)) | fastboot, then development mode |
+| 5. Factory reset (only for PICO OS), the recovery | PICO OS recovery; `dev flash` ([recovery.md](recovery.md), [hardware-testing.md](hardware-testing.md)) | fastboot, then development mode |
 | 6. Stock ABL, when leaving development | `device restore-abl` | EDL |
 | 7. The whole backup, when no bootloader starts | `device restore-all` | EDL |
 
@@ -57,7 +57,7 @@ kernel, and refuse the rest before they change anything:
 | --- | --- | --- |
 | Headset | original PICO 4, A8110, *phoenix*, with LPDDR4X | the fingerprint, PICO OS's model (`pxr.vendorhw.product.model` `PICO 4`) and memory (`ro.vendor.ddr_type` `DDR4`), in `device probe` and every later command |
 | PICO OS | 5.13.7 `global-seko` (`ro.oem.state` true), where the whole path has run; 5.13.3 and 5.13.8 `global-seko` and 5.13.3, 5.13.7 and 5.13.8 `global-sek`, which run the same code before the kernel ([other builds](#other-pico-os-builds)) | the same, with the fingerprint's region |
-| Panel | Sharp LS026B3SA | `dev install`, from the kernel command line in the maintenance stage 1 (the installer checks it on PICO OS too): the stock tree also knows an Innolux NT57900, which our driver and tree do not |
+| Panel | Sharp LS026B3SA | `dev install`, from the kernel command line in overpressure's recovery (the installer checks it on PICO OS too): the stock tree also knows an Innolux NT57900, which our driver and tree do not |
 
 Neo 3 and Ultra have other fingerprints and are refused. The PICO 4 Pro and Enterprise take the same packages
 (`PICOA8110`) and report the same fingerprint, but have LPDDR5, which the fetched Firehose loader and the
@@ -89,7 +89,7 @@ the other value, so it picks the headset's update track. The region is the finge
 images, Wi-Fi and Bluetooth firmware from its `modem`, `dsp` and `bluetooth` partitions; GPU firmware, PICO's
 tracker and libraries, sensor and audio configuration from its backup's `super`
 ([install.md](install.md#pico-oss-files)); `persist`. Only on 5.13.7 `global-seko` have they run; on the other
-accepted builds they are that build's, untested. The stock recovery under the maintenance stage 1 comes from the
+accepted builds they are that build's, untested. The stock recovery under overpressure's recovery comes from the
 headset's own backup (its `recovery` partition). The headset's own build also stays in what runs before the kernel and is never
 written: the boot chain (XBL and its configuration, AOP,
 TrustZone and its libraries, the hypervisor, devcfg, the serial engines' firmware, the UEFI volume) and the board
@@ -139,7 +139,7 @@ What the packages also say (their `updater-script` and firmware):
 ## Entering and leaving EDL
 
 * From PICO OS with USB debugging authorized: `adb reboot edl`. No buttons are needed.
-* From the installed system or the maintenance stage 1: `overpressure dev edl` (a restart with the
+* From the installed system or overpressure's recovery: `overpressure dev edl` (a restart with the
   argument `edl`, [kernel.md](kernel.md)). No buttons are needed.
 * By hand: hold both volume buttons while connecting USB to the powered-off headset.
 * In EDL the headset is Qualcomm HS-USB QDLoader 9008 (`05c6:9008`).
@@ -160,8 +160,8 @@ overpressure device token CHIP_ID
 `/sys/devices/soc0/serial_number` through ADB and writes them with the ADB serial to `backup/phoenix/device.json`
 (`--output` for another path; an existing file is never overwritten; `--serial` with several ADB devices). The
 SoC ID (chip ID) is a decimal or `0x` hexadecimal integer, **not** the USB or ADB serial. `token` only prints the
-derived fastboot command. The fingerprint and OEM state select the stage-1 firmware:
-`overpressure match --fingerprint "..." --oem-state false` ([stage1.md](stage1.md)).
+derived fastboot command. The fingerprint and OEM state select the recovery firmware:
+`overpressure match --fingerprint "..." --oem-state false` ([recovery.md](recovery.md)).
 
 ## 2. Backup
 
@@ -225,7 +225,7 @@ into a fresh EDL session is acknowledged but left undone after a session), enter
 (PICO OS through adb, our systems with `dev edl`'s restart) and goes on from where it stopped. Only a loader that
 still sends after 5 minutes, or a headset that takes no restart (no loader runs), needs a restart by hand (hold the
 power button for about 10 s). On the headset, on Windows: a read of `boot` cut off after 4 s left 4.4 MB to read;
-the first session then freed it, came back through the maintenance system and named the serial in 34 s. Linux's
+the first session then freed it, came back through overpressure's recovery and named the serial in 34 s. Linux's
 libusb path is not tried on hardware yet. A failed command's whole output goes into the backup's `edl.log`.
 
 A manifest is written only when the dump has `abl`, `boot` and `devinfo` images, the GPT (`gpt_main*`), the
@@ -292,23 +292,23 @@ overpressure device check-unlocked --critical
 `check-unlocked` reads `fastboot oem device-info` (without `--critical` it falls back to `getvar unlocked`) and
 fails closed.
 
-## 5. Factory reset and stage-1 work
+## 5. Factory reset and recovery work
 
 PICO OS needs a factory reset after the unlock before it starts again. The installer skips it and goes from the
-unlock to the maintenance stage 1 (`dev flash`). To use PICO OS: in its recovery (the volume rocker is on the top
+unlock to overpressure's recovery (`dev flash`). To use PICO OS: in its recovery (the volume rocker is on the top
 edge of the rigid right strap, just behind the body), Volume +/- moves and a short Power press selects: select the
 reset, confirm it, then `Reboot system now`
 ([PICO's instructions](https://www.picoxr.com/uk/support/faq/recovery-restore-factory-settings)). Set PICO OS up
 and authorize USB debugging again.
 
-Keep the engineering ABL active while working with stage 1:
+Keep the engineering ABL active while working with the recovery:
 
 * Its fastboot reports the unlock state in the form `check-unlocked` and the runner accept; the stock ABL's
   `DeviceUnlocked=true` is refused, and restoring the stock ABL can remove usable fastboot commands even when the
   unlock bits persist.
-* It rejects `fastboot boot`, so stage 1 is written to a partition: the dev loop keeps it in `recovery` as the
-  maintenance stage 1, with the installed system in `boot`, until `dev restore`; the runner restores stock boot
-  after its run ([stage1.md](stage1.md), [hardware-testing.md](hardware-testing.md)).
+* It rejects `fastboot boot`, so the recovery is written to a partition: the dev loop keeps it in `recovery` as the
+  overpressure's recovery, with the installed system in `boot`, until `dev restore`; the runner restores stock boot
+  after its run ([recovery.md](recovery.md), [hardware-testing.md](hardware-testing.md)).
 * Writing `boot` needs its per-session authorization `fastboot oem <token> unlock` (`device token` prints it);
   the runner, `dev flash` and `dev restore` send it.
 
@@ -329,7 +329,7 @@ the workflow. Do not restore encrypted userdata automatically across resets or f
 With the stock ABL, PICO OS boots with SELinux enforcing, and the bootloader stays unlocked. The runner verifies
 the return to Android with the engineering ABL still installed; it neither restores the ABL nor relocks. Check a
 normal PICO OS boot after restoring the ABL (`cycle` waits for it). The manual boot sequence in
-[stage1.md](stage1.md#writing-boot-by-hand) is a separate, persistent operation that needs a working recovery path.
+[recovery.md](recovery.md#writing-boot-by-hand) is a separate, persistent operation that needs a working recovery path.
 
 ## 7. The whole backup
 

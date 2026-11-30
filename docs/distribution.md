@@ -16,7 +16,7 @@ files come from the owner's own headset. This is a description of how the projec
 
 | Input | Publisher | In this repository | How an owner gets it | Used for |
 | --- | --- | --- | --- | --- |
-| PICO OS's boot and recovery images of the headset's firmware | PICO, on the owner's headset | no (`tooling/stock/firmware.json` lists the verified builds) | their own headset's `boot` and `recovery` partitions, in its EDL backup on their PC | the stage-1 image's header and device trees (and the acceptance runner's stock kernel), the recovery image's overlay and signature block |
+| PICO OS's boot and recovery images of the headset's firmware | PICO, on the owner's headset | no (`tooling/stock/firmware.json` lists the verified builds) | their own headset's `boot` and `recovery` partitions, in its EDL backup on their PC | the recovery ramdisk image's header and device trees (and the acceptance runner's stock kernel), the recovery image's overlay and signature block |
 | PICO OS's files: GPU, Wi-Fi, Bluetooth, audio and DSP firmware, sensor data, the head tracker (`libSlam` and its libraries) | PICO, on the owner's headset | no | their own headset: its `modem`, `dsp` and `bluetooth` partitions at boot, the rest from its EDL backup to its data partition (`dev install`) | the system's hardware, 6DoF head tracking |
 | Panel commands, the ABL overlay's labels | PICO, in that OTA's board overlay (part of its kernel's device tree) | no: in overpressure/linux's device tree, as GPL source | the kernel release | both panels, the ABL's overlay |
 | Camera sensor settings | PICO, on the owner's headset (its camera module) | no: written from it at the install (`tooling/stock/imx471_mode.py`) | their own headset's backup, to its data partition; the kernel loads them | the RGB camera |
@@ -27,7 +27,7 @@ files come from the owner's own headset. This is a description of how the projec
 | Valve's kernel | Valve, its public GPL source package; the project's changes in [overpressure/linux](https://github.com/overpressure/linux) | the pinned release (`kernel.json`) | the release's `Image.gz` and device tree, checked by hash, or built from its commit (`kernel build`) | the kernel |
 | The Steam client's updates, games | Valve, with the owner's own Steam account | no | Steam, on the headset | Steam |
 | Open source projects | their upstreams | recipes, pins and patches ([overpressure/packages](https://github.com/overpressure/packages)) | the packages release the system build downloads, or built from the recipes | Monado, gamescope and others |
-| `prebuilt/aarch64/pico4-reboot`, `pico4-splash` | this project | yes, with their sources in `src/` | the repository | stage 1 and the userspace build without a cross compiler for them |
+| `prebuilt/aarch64/pico4-reboot`, `pico4-splash` | this project | yes, with their sources in `src/` | the repository | the recovery and the userspace build without a cross compiler for them |
 
 ## What this means for an owner
 
@@ -36,7 +36,7 @@ files come from the owner's own headset. This is a description of how the projec
 - The built images (`out/`) hold PICO's and Valve's files, and are the owner's own copies. They stay private:
   an owner who publishes one redistributes those files.
 - The backup (`backup/`) and its exported file (`overpressure backup export`) hold the headset's own
-  partitions and the key to its maintenance system: they stay private too.
+  partitions and the key to overpressure's recovery: they stay private too.
 - A PICO account or a purchase isn't involved; a Steam account is, on the headset, as for any Steam machine.
 - The engineering ABL is PICO's own file for another headset, the Neo 3. It boots PICO OS on the tested PICO 4,
   as [device-preparation.md](device-preparation.md) describes.

@@ -51,8 +51,8 @@ from pathlib import Path
 
 from devices.phoenix.tooling.controllers import aimgrip, controllermodel, ledmodel, leverarm
 from devices.phoenix.tooling.stock import imx471_mode
-from overpressure.api.v1 import REPO
-from overpressure.api.v1.assets import (
+from overpressure.api.v2 import REPO
+from overpressure.api.v2.assets import (
     AssetError,
     BackupFolder,
     StockFolder,
@@ -61,8 +61,8 @@ from overpressure.api.v1.assets import (
     widen_modes,
     write_manifest,
 )
-from overpressure.api.v1.ext4 import Ext4Error
-from overpressure.api.v1.fat import FatError
+from overpressure.api.v2.ext4 import Ext4Error
+from overpressure.api.v2.fat import FatError
 
 Log = Callable[[str], None]
 

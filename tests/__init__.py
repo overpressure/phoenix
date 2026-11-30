@@ -10,13 +10,13 @@ import sys as _sys
 import tempfile as _tempfile
 from pathlib import Path as _Path
 
-from overpressure.api.v1 import tools as _tools
+from overpressure.api.v2 import tools as _tools
 
 _tools.CACHE = _Path(_tempfile.mkdtemp(prefix="overpressure-tools-"))
 _atexit.register(_shutil.rmtree, _tools.CACHE, ignore_errors=True)
 
 # Nothing a test runs downloads: a look's fetch of the host tools fails as an offline computer's would.
-from overpressure.api.v1 import look as _look  # noqa: E402  # after the tools cache is set
+from overpressure.api.v2 import look as _look  # noqa: E402  # after the tools cache is set
 
 
 def _no_download(tool: _tools.Tool) -> object:

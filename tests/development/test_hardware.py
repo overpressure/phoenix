@@ -22,7 +22,7 @@ from unittest.mock import patch
 
 from devices.phoenix.tooling.development import device, devloop
 from devices.phoenix.tooling.development import hardware_test as hw
-from overpressure.api.v1 import bootimg, cpio, evidence
+from overpressure.api.v2 import bootimg, cpio, evidence
 
 #: The session check's error without both controllers.
 CONTROLLERS = hw.userspace.CONTROLLERS_MISSING
@@ -62,7 +62,7 @@ class HarnessTests(unittest.TestCase):
         # One source image for every test: Windows' real-time scan of a freshly written
         # boot image costs about a quarter of a second on its first read.
         cls.shared = tempfile.TemporaryDirectory()
-        cls.image = Path(cls.shared.name) / "stage1.img"
+        cls.image = Path(cls.shared.name) / "recovery_ramdisk.img"
         tree = cpio.Tree()
         tree.add_file("etc/overpressure/build-info", json.dumps(cls.INFO).encode())
         tree.add_file("init", b"#!/bin/sh\n", 0o755)
@@ -548,11 +548,11 @@ class PreflightDefaultTests(unittest.TestCase):
     def test_the_newest_rootfs_tar(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
-            for i, name in enumerate(("pico4-stage1-a-rootfs.tar", "pico4-stage1-b-rootfs.tar", "other.tar")):
+            for i, name in enumerate(("pico4-recovery-a-rootfs.tar", "pico4-recovery-b-rootfs.tar", "other.tar")):
                 (out / name).write_bytes(b"")
                 os.utime(out / name, (1000 + i, 1000 + i))
-            os.utime(out / "pico4-stage1-a-rootfs.tar", (5000, 5000))
-            self.assertEqual(hw.newest_rootfs(out).name, "pico4-stage1-a-rootfs.tar")
+            os.utime(out / "pico4-recovery-a-rootfs.tar", (5000, 5000))
+            self.assertEqual(hw.newest_rootfs(out).name, "pico4-recovery-a-rootfs.tar")
             with self.assertRaises(SystemExit):
                 hw.newest_rootfs(out / "missing")
 

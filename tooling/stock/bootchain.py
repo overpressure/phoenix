@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from devices.phoenix.tooling import FIRMWARE
-from overpressure.api.v1 import kernelinfo, ota, payload
+from overpressure.api.v2 import kernelinfo, ota, payload
 
 from .image import CATALOG
 

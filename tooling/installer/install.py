@@ -16,8 +16,8 @@ the EDL backup's LUNs, the unlock's fastboot serial and the Wi-Fi profile.
    identity (device probe), firmware and panel; an unverified one is refused here.
 3. prepare (writes): one data-loss consent, the EDL backup (printgpt for the LUNs and the EDL
    serial, device backup, verify-backup), the engineering ABL (dev stage-abl), the unlock
-   (device unlock), the images from the backup's boot and recovery (stage-1 image, Valve's
-   kernel, dev image, boot image; each skips when its output is there), the maintenance stage 1
+   (device unlock), the images from the backup's boot and recovery (recovery ramdisk image, Valve's
+   kernel, dev image, boot image; each skips when its output is there), overpressure's recovery
    (dev flash, dev connect).
 4. install: Wi-Fi and the owner's SSH key (forms, optional), dev install in its two halves (the
    headset builds the system; then boot, keys, PICO OS's files and the start), the Wi-Fi profile over
@@ -34,7 +34,7 @@ PICO OS's system, boot, recovery and fresh data, a task each (dev restore --inst
 unless PICO OS runs already), waits for PICO OS's setup and USB debugging, and returns the stock
 bootloader (cycle --restore-only).
 
-The waits for the headset in a new USB mode (fastboot, the maintenance system) run here, not in a
+The waits for the headset in a new USB mode (fastboot, overpressure's recovery) run here, not in a
 child program: one that runs out asks the owner to plug the headset in again, or to fix a USB link that
 has no address, and waits once more (overpressure's install.replug_until), instead of failing the task.
 """
@@ -52,28 +52,28 @@ from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import kernel as pinned_kernel
 from devices.phoenix.tooling.development import device, devloop, unlockfiles
 from devices.phoenix.tooling.stock import debugstart, image
-from overpressure.api.v1 import (
+from overpressure.api.v2 import (
     REPO,
     android,
     doctor,
     install,
-    maintenance,
     qualcomm,
+    recovery,
     roles,
     usbaccess,
     usblink,
 )
-from overpressure.api.v1 import backup as backups
-from overpressure.api.v1 import stage1 as stage1_build
-from overpressure.api.v1.install import Context, Failed, NoBackup, Stage, Task
+from overpressure.api.v2 import backup as backups
+from overpressure.api.v2 import recovery_ramdisk as recovery_ramdisk_build
+from overpressure.api.v2.install import Context, Failed, NoBackup, Stage, Task
 
 from . import texts
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from overpressure.api.v1.doctor import Check
-    from overpressure.api.v1.headset import Headset
+    from overpressure.api.v2.doctor import Check
+    from overpressure.api.v2.headset import Headset
 
 T = TypeVar("T")
 ROOT = REPO
@@ -89,7 +89,7 @@ PROVIDED = {
     "EDL backup",
 }
 #: What the installer does not use, so the doctor's checks for it do not count: the system is built on the
-#: headset (the build container is for builds on this computer), and every stage 1 it starts runs on Valve's
+#: headset (the build container is for builds on this computer), and every recovery it starts runs on Valve's
 #: kernel, which takes Windows' NCM driver as it is (the initialization is the acceptance runner's alone).
 NOT_INSTALLED = {doctor.BUILDS, checks.STOCK_KERNEL_LINK}
 #: How long the headset has to reach fastboot.
@@ -123,7 +123,7 @@ def replug_until[T](ctx: Context, what: str, seconds: float, operation: Callable
     return install.replug_until(ctx, what, seconds, operation, modes=USB_MODES, link=link_problem)
 
 
-class AskingDev(maintenance.InRun[Settings], devloop.Dev):
+class AskingDev(recovery.InRun[Settings], devloop.Dev):
     """The dev loop for the installer's own steps (overpressure's InRun): replug asks, serials recorded."""
 
     def __init__(self, ctx: Context, work: Path) -> None:
@@ -175,8 +175,12 @@ class Plan(roles.Roles[Settings]):
         """
         super().__init__(headset, root=root, work=work, computer=computer, edl_count=edl_count, edl_denied=edl_denied)
         self.factory_reset = factory_reset
-        #: What the maintenance system image is built from: overpressure's runtime, the overlay and the recipe.
-        self.stage1_sources: tuple[Path, ...] = (stage1_build.RUNTIME, image.OVERLAY, Path(image.__file__))
+        #: What overpressure's recovery image is built from: overpressure's runtime, the overlay and the recipe.
+        self.recovery_ramdisk_sources: tuple[Path, ...] = (
+            recovery_ramdisk_build.RUNTIME,
+            image.OVERLAY,
+            Path(image.__file__),
+        )
 
     # -- the PICO 4's answers to overpressure's roles ----------------------------------------------
     def client(self, ctx: Context) -> AskingDev:
@@ -333,9 +337,9 @@ class Plan(roles.Roles[Settings]):
             ),
         )
 
-    def stage1(self, ctx: Context) -> Path:
-        """Return the stage-1 image of the firmware in .env."""
-        return self.out(f"pico4-stage1-{ctx.settings(Settings).firmware}.img")
+    def recovery_ramdisk(self, ctx: Context) -> Path:
+        """Return the recovery ramdisk image of the firmware in .env."""
+        return self.out(f"pico4-recovery-{ctx.settings(Settings).firmware}.img")
 
     # -- 1. this computer -------------------------------------------------------------------
 
@@ -353,10 +357,11 @@ class Plan(roles.Roles[Settings]):
 
         outputs: dict[str, Callable[[Context], bool]] = {
             # Built again when overpressure's runtime, this headset's overlay or its recipe changed since (an update
-            # of either): an older image would put the old maintenance system on the headset.
-            "stage1": lambda ctx: self.newer(self.stage1(ctx), *self.stage1_sources),
-            "dev-image": lambda ctx: (
-                self.newer(dev / "dev-image.json", self.stage1(ctx), kernel) and (dev / "dev-recovery.img").is_file()
+            # of either): an older image would put the old overpressure's recovery on the headset.
+            "recovery-ramdisk": lambda ctx: self.newer(self.recovery_ramdisk(ctx), *self.recovery_ramdisk_sources),
+            "recovery-image": lambda ctx: (
+                self.newer(dev / "dev-image.json", self.recovery_ramdisk(ctx), kernel)
+                and (dev / "dev-recovery.img").is_file()
             ),
             "kernel": lambda _ctx: pinned_kernel.current(self.out("kernel")),
             "boot-image": lambda _ctx: self.newer(
@@ -381,11 +386,11 @@ class Plan(roles.Roles[Settings]):
         return found if found.startswith("Pico/") else None
 
     def prepared_or(self, task: str) -> Callable[[Context], bool]:
-        """Return the done check of a task before the maintenance system: done by a run, or the headset prepared.
+        """Return the done check of a task before overpressure's recovery: done by a run, or the headset prepared.
 
         A task recorded done runs again whenever its check says otherwise: prepared alone (False until this
-        computer's maintenance system answers) repeated the finding, the checks and even the writes after a run
-        that stopped between the unlock and the maintenance system.
+        computer's recovery answers) repeated the finding, the checks and even the writes after a run
+        that stopped between the unlock and overpressure's recovery.
         """
         return lambda ctx: self.prepared(ctx) or ctx.completed(task)
 
@@ -698,19 +703,21 @@ class Plan(roles.Roles[Settings]):
                         shown=False,
                     ),
                     Task(
-                        "maintenance",
-                        "Start the maintenance system",
-                        self.restore_maintenance,
+                        roles.START_RECOVERY,
+                        "Start overpressure's recovery",
+                        self.restore_start_recovery,
                         "about 1 min",
-                        done=self.maintenance_done,
-                        where="The headset is in its bootloader or its maintenance system, or the system still runs; "
+                        done=self.recovery_started,
+                        where="The headset is in its bootloader or overpressure's recovery, or the system still runs; "
                         "nothing was written. " + texts.AGAIN,
                     ),
                     self.step_task(
                         "restore-all",
                         "Write your backup over EDL",
                         "about 15 min",
-                        done=lambda ctx: ctx.recall("maintenance") != roles.EDL_ONLY or ctx.completed("restore-all"),
+                        done=lambda ctx: (
+                            ctx.recall(roles.START_RECOVERY) != roles.EDL_ONLY or ctx.completed("restore-all")
+                        ),
                         where="The headset is in EDL mode, its partitions written back up to where it stopped; what "
                         "was written is read back. " + written,
                     ),
@@ -722,7 +729,7 @@ class Plan(roles.Roles[Settings]):
                         "about 15 min",
                         writes=True,
                         done=self.restore_written("system"),
-                        where="The headset waits in its maintenance system; PICO OS's system may be half written. "
+                        where="The headset waits in overpressure's recovery; PICO OS's system may be half written. "
                         + written,
                     ),
                     Task(
@@ -732,17 +739,17 @@ class Plan(roles.Roles[Settings]):
                         "about 1 min",
                         writes=True,
                         done=self.restore_written("data"),
-                        where="The headset waits in its maintenance system with PICO OS's system written back. "
+                        where="The headset waits in overpressure's recovery with PICO OS's system written back. "
                         + written,
                     ),
                     Task(
-                        "recovery",
+                        roles.STOCK_RECOVERY,
                         "Write PICO OS's recovery",
                         self.restore_part("recovery"),
                         "about 2 min",
                         writes=True,
                         done=self.restore_written("recovery"),
-                        where="The headset is in its maintenance system or its bootloader, or PICO OS is starting. "
+                        where="The headset is in overpressure's recovery or its bootloader, or PICO OS is starting. "
                         + written,
                     ),
                     Task(
@@ -751,7 +758,7 @@ class Plan(roles.Roles[Settings]):
                         self.bootloader_first,
                         "about 10 min",
                         writes=True,
-                        done=lambda ctx: ctx.recall("maintenance") != roles.STOCK_STUCK,
+                        done=lambda ctx: ctx.recall(roles.START_RECOVERY) != roles.STOCK_STUCK,
                         where="The headset is in EDL mode or starting PICO OS; its bootloader may still be the "
                         "engineering one. " + written,
                     ),
@@ -777,7 +784,7 @@ class Plan(roles.Roles[Settings]):
                         "about 10 min",
                         done=lambda ctx: (
                             ctx.recall("bootloader-first") == roles.BOOTLOADER_WRITTEN
-                            or ctx.recall("maintenance") == roles.EDL_ONLY
+                            or ctx.recall(roles.START_RECOVERY) == roles.EDL_ONLY
                         ),
                         where="PICO OS runs; its bootloader may still be the engineering one. " + written,
                     ),
@@ -789,7 +796,7 @@ class Plan(roles.Roles[Settings]):
     @staticmethod
     def debug_started(ctx: Context) -> bool:
         """Tell whether this restore wrote PICO OS's system, whose first start is the debug start (debugstart)."""
-        wrote = ctx.recall("maintenance") not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
+        wrote = ctx.recall(roles.START_RECOVERY) not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
         return wrote and ctx.recall("system") != NO_DEBUG_START
 
     def restore_system(self, ctx: Context) -> None:
@@ -899,7 +906,7 @@ class Plan(roles.Roles[Settings]):
         )
         system, start = self.install_tasks(
             UPGRADE_ESTIMATE,
-            "The headset is in the maintenance system; the old system may be replaced already. "
+            "The headset is in overpressure's recovery; the old system may be replaced already. "
             "Keep the cable in and start the installer again: the install can be repeated.",
         )
         return (
@@ -913,14 +920,14 @@ class Plan(roles.Roles[Settings]):
             Stage(
                 "build",
                 "Prepare the upgrade",
-                "This version's maintenance system and boot images, made on this computer in a few minutes from "
+                "This version's recovery and boot images, made on this computer in a few minutes from "
                 "your backup's boot and recovery partitions; the headset is not needed.",
                 tasks,
             ),
             Stage(
                 "install",
                 "Install the upgrade",
-                "The headset's maintenance system starts and builds the new system itself, from public downloads "
+                "overpressure's recovery starts on the headset and builds the new system itself, from public downloads "
                 "through this computer's connection; then it starts. Your data stays. "
                 + texts.INSTALL_TIME
                 + " Keep the cable in.",
@@ -933,10 +940,10 @@ class Plan(roles.Roles[Settings]):
                         where=texts.UNCHANGED,
                         shown=False,
                     ),
-                    # This version's maintenance system goes to recovery first: the install runs in it.
-                    self.start_maintenance_task(
-                        "Update the maintenance system",
-                        "Your headset is in its bootloader (fastboot) or its maintenance system. " + texts.AGAIN,
+                    # This version's recovery goes to recovery first: the install runs in it.
+                    self.start_recovery_task(
+                        "Update overpressure's recovery",
+                        "Your headset is in its bootloader (fastboot) or overpressure's recovery. " + texts.AGAIN,
                     ),
                     system,
                     self.ended(start, texts.UPGRADED),
@@ -945,20 +952,28 @@ class Plan(roles.Roles[Settings]):
         )
 
     def image_tasks(self, where: str) -> list[Task]:
-        """Return the tasks that make the maintenance system and the boot images from the headset's own backup.
+        """Return the tasks that make overpressure's recovery and the boot images from the headset's own backup.
 
-        The stage-1 image takes the backup's boot partition, the dev and boot images its recovery: nothing of
-        PICO OS's is downloaded. The maintenance system runs on Valve's kernel, so the kernel comes first.
+        The recovery ramdisk image takes the backup's boot partition, the dev and boot images its recovery: nothing of
+        PICO OS's is downloaded. overpressure's recovery runs on Valve's kernel, so the kernel comes first.
         """
         return [
             self.step_task(
-                "stage1", "Make the maintenance system", "about 2 min", where=where, done=self.build_done("stage1")
+                "recovery-ramdisk",
+                "Make overpressure's recovery",
+                "about 2 min",
+                where=where,
+                done=self.build_done("recovery-ramdisk"),
             ),
             self.step_task(
                 "kernel", "Download Valve's kernel", "about 1 min", where=where, done=self.build_done("kernel")
             ),
             self.step_task(
-                "dev-image", "Make the recovery image", "about 2 min", where=where, done=self.build_done("dev-image")
+                "recovery-image",
+                "Make the recovery image",
+                "about 2 min",
+                where=where,
+                done=self.build_done("recovery-image"),
             ),
             self.step_task(
                 "boot-image",
@@ -978,7 +993,7 @@ class Plan(roles.Roles[Settings]):
     def install_tasks(self, estimate: str, where: str) -> tuple[Task, Task]:
         """Return the install's two halves as tasks: the system built on the headset, then the rest and its start.
 
-        Each runs the install step's dev install with --only (overpressure.maintenance.BUILD_ONLY, START_ONLY);
+        Each runs the install step's dev install with --only (overpressure.recovery.BUILD_ONLY, START_ONLY);
         sending the build stays in the first: its stream feeds the headset's build.
         """
 
@@ -990,16 +1005,14 @@ class Plan(roles.Roles[Settings]):
 
         writes = self.steps["install"].writes
         return (
-            Task(
-                "system", "Build the system on the headset", half(maintenance.BUILD_ONLY), estimate, writes, where=where
-            ),
+            Task("system", "Build the system on the headset", half(recovery.BUILD_ONLY), estimate, writes, where=where),
             Task(
                 "install",
                 "Install it and start it",
-                half(maintenance.START_ONLY),
+                half(recovery.START_ONLY),
                 "about 2 min",
                 writes,
-                where="The system is built on the headset, which is in its maintenance system or starting the "
+                where="The system is built on the headset, which is in overpressure's recovery or starting the "
                 "system. Keep the cable in and start the installer again: this can be repeated.",
             ),
         )
@@ -1070,8 +1083,8 @@ class Plan(roles.Roles[Settings]):
                     where=texts.NOTHING_CHANGED + " " + texts.AGAIN,
                 )
             )
-        maintenance_where = (
-            "Your headset is in its bootloader (fastboot) or starting the maintenance system. Keep the cable "
+        recovery_where = (
+            "Your headset is in its bootloader (fastboot) or starting overpressure's recovery. Keep the cable "
             "in and start the installer again."
         )
         # The images take the backup's boot and recovery; the headset waits in fastboot or PICO OS meanwhile.
@@ -1079,7 +1092,7 @@ class Plan(roles.Roles[Settings]):
             "Your headset is unlocked and waits in its bootloader (fastboot) or in PICO OS. Keep the cable in and "
             "start the installer again: it goes on from there."
         )
-        prepare.append(self.start_maintenance_task("Start the maintenance system", maintenance_where))
+        prepare.append(self.start_recovery_task("Start overpressure's recovery", recovery_where))
         installed_where = "The system is installed. Keep the cable in and start the installer again."
         return (
             Stage(
@@ -1119,7 +1132,7 @@ class Plan(roles.Roles[Settings]):
                 "Connect your headset",
                 "Turn on developer mode and USB debugging, then plug the headset in. The installer finds it and "
                 "checks that the install has run on a headset like it. Nothing is written to it. A headset this "
-                "computer prepared already, in its maintenance system, goes on with the install.",
+                "computer prepared already, in overpressure's recovery, goes on with the install.",
                 (
                     Task(
                         "find",
@@ -1143,7 +1156,7 @@ class Plan(roles.Roles[Settings]):
                 "prepare",
                 "Prepare your headset",
                 "Erases the headset: a backup of its storage to this computer first, your way back to PICO OS; "
-                "then the engineering bootloader, the unlock and the maintenance system, made here from the "
+                "then the engineering bootloader, the unlock and overpressure's recovery, made here from the "
                 "backup's own boot and recovery partitions.",
                 tuple(prepare),
             ),
@@ -1155,11 +1168,11 @@ class Plan(roles.Roles[Settings]):
                 + texts.INSTALL_TIME
                 + " Keep the cable in.",
                 (
-                    Task("wifi", "Wi-Fi", self.wifi, "", where=texts.IN_MAINTENANCE, shown=False),
-                    Task("ssh-key", "Your SSH key", self.ssh_key, "", where=texts.IN_MAINTENANCE, shown=False),
+                    Task("wifi", "Wi-Fi", self.wifi, "", where=texts.IN_RECOVERY, shown=False),
+                    Task("ssh-key", "Your SSH key", self.ssh_key, "", where=texts.IN_RECOVERY, shown=False),
                     *self.install_tasks(
                         INSTALL_ESTIMATE,
-                        "The headset is in the maintenance system; PICO OS's system may be gone already. "
+                        "The headset is in overpressure's recovery; PICO OS's system may be gone already. "
                         "Keep the cable in and start the installer again: the install can be repeated.",
                     ),
                     self.ended(

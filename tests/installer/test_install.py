@@ -18,12 +18,12 @@ from devices.phoenix.tooling.development import devloop
 from devices.phoenix.tooling.installer import install as plan
 from devices.phoenix.tooling.installer import texts
 from devices.phoenix.tooling.stock import debugstart
-from overpressure.api.v1 import backup as backups
-from overpressure.api.v1 import doctor, maintenance, roles, tools, usbaccess, wifi
-from overpressure.api.v1.doctor import Check
-from overpressure.api.v1.headset import BackupSet
-from overpressure.api.v1.install import Ask, Context, Engine, Stage, Task
-from overpressure.api.v1.process import until
+from overpressure.api.v2 import backup as backups
+from overpressure.api.v2 import doctor, recovery, roles, tools, usbaccess, wifi
+from overpressure.api.v2.doctor import Check
+from overpressure.api.v2.headset import BackupSet
+from overpressure.api.v2.install import Ask, Context, Engine, Stage, Task
+from overpressure.api.v2.process import until
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -94,7 +94,7 @@ class PlanTests(unittest.TestCase):
         patcher = mock.patch.object(tools, "CACHE", self.root / "cache" / "tools")
         patcher.start()
         self.addCleanup(patcher.stop)
-        # The installer's own waits for the headset (into fastboot, the maintenance system's login) on a stand-in.
+        # The installer's own waits for the headset (into fastboot, overpressure's recovery's login) on a stand-in.
         patcher = mock.patch.object(plan, "AskingDev")
         self.dev = patcher.start()
         self.addCleanup(patcher.stop)
@@ -227,7 +227,7 @@ class PlanTests(unittest.TestCase):
     def test_the_stages_and_their_tasks(self):
         stages = self.plan.stages()
         self.assertEqual([s.id for s in stages], ["computer", "connect", "prepare", "install"])
-        images = ["stage1", "kernel", "dev-image", "boot-image"]
+        images = ["recovery-ramdisk", "kernel", "recovery-image", "boot-image"]
         self.assertEqual(
             [[t.id for t in s.tasks] for s in stages],
             [
@@ -253,8 +253,8 @@ class PlanTests(unittest.TestCase):
 
     def test_a_headset_prepared_already_goes_on_with_the_install_without_pico_os(self):
         # Its progress is gone (a new release of this tooling starts over), and the headset is in this computer's
-        # maintenance system: PICO OS may be gone, so nothing may wait for it or write the bootloader again.
-        self.dev.return_value.maintenance_running.return_value = True
+        # overpressure's recovery: PICO OS may be gone, so nothing may wait for it or write the bootloader again.
+        self.dev.return_value.recovery_running.return_value = True
         self.dev.return_value.holds_dev_image.return_value = True
         ui = self.run_stages(("connect", "prepare"), {})
         self.assertEqual(ui.finished()["status"], "done")
@@ -268,10 +268,10 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("consent", {e.get("task") for e in ui.events if e["event"] in ("task", "progress")})
 
     def test_a_run_that_stopped_after_the_unlock_goes_on_from_there(self):
-        # The maintenance system does not answer yet: what the stopped run did stays done. Before, prepared alone
+        # overpressure's recovery does not answer yet: what the stopped run did stays done. Before, prepared alone
         # was the done check, so a rerun waited for PICO OS again (the headset sits in fastboot), asked the consent
         # again and wrote the engineering bootloader and the unlock once more.
-        self.dev.return_value.maintenance_running.return_value = False
+        self.dev.return_value.recovery_running.return_value = False
         self.dev.return_value.holds_dev_image.return_value = False
         spawn = self.spawn
 
@@ -300,9 +300,9 @@ class PlanTests(unittest.TestCase):
             ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
         self.assertEqual([e["id"] for e in ui.events if e["event"] == "ask"], [])
 
-    def test_a_prepared_headset_with_an_earlier_maintenance_system_gets_this_one(self):
+    def test_a_prepared_headset_with_an_earlier_recovery_system_gets_this_one(self):
         # The images were made anew: recovery's earlier one would be refused by the install, so the flash runs.
-        self.dev.return_value.maintenance_running.return_value = True
+        self.dev.return_value.recovery_running.return_value = True
         self.dev.return_value.holds_dev_image.return_value = False
         ui = self.run_stages(("connect", "prepare"), {})
         self.assertEqual(ui.finished()["status"], "done")
@@ -311,7 +311,7 @@ class PlanTests(unittest.TestCase):
         self.assertFalse({"device probe", "device backup", "dev stage-abl", "device unlock"} & set(self.commands()))
 
     def test_the_builds_run_the_steps_command_lines_and_the_headset_builds_the_system(self):
-        argv = self.plan.argv(self.ctx(), "stage1")
+        argv = self.plan.argv(self.ctx(), "recovery-ramdisk")
         self.assertEqual(argv[-4:], ["phoenix", "build", "--firmware", "5.13.7-global-seko"])
         # Neither the install nor the upgrade needs the build container: the headset builds the system itself.
         for stages in (self.plan.stages(), self.plan.upgrade_stages()):
@@ -329,15 +329,15 @@ class PlanTests(unittest.TestCase):
         source = self.root / "runtime" / "svc"
         source.parent.mkdir()
         source.write_text("x")
-        self.plan.stage1_sources = (source.parent,)
-        image = out / "pico4-stage1-5.13.7-global-seko.img"
+        self.plan.recovery_ramdisk_sources = (source.parent,)
+        image = out / "pico4-recovery-5.13.7-global-seko.img"
         image.write_text("x")
         os.utime(source, (1000, 1000))
-        self.assertTrue(done["stage1"](ctx))  # ty: ignore[call-non-callable]  # every build has one
-        # An update of overpressure's runtime or of the headset's overlay builds the maintenance system again.
+        self.assertTrue(done["recovery-ramdisk"](ctx))  # ty: ignore[call-non-callable]  # every build has one
+        # An update of overpressure's runtime or of the headset's overlay builds overpressure's recovery again.
         later = image.stat().st_mtime + 10
         os.utime(source, (later, later))
-        self.assertFalse(done["stage1"](ctx))  # ty: ignore[call-non-callable]  # every build has one
+        self.assertFalse(done["recovery-ramdisk"](ctx))  # ty: ignore[call-non-callable]  # every build has one
 
     def test_connect_and_prepare_find_the_serials_and_write_them_to_env(self):
         ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
@@ -626,7 +626,7 @@ class PlanTests(unittest.TestCase):
                 "overpressure container pull",
             ),
             Check("git config", "build", doctor.WARNING, "none", "git config"),
-            # Every stage 1 the installer starts runs on Valve's kernel: no NCM initialization, no UsbDk.
+            # Every recovery the installer starts runs on Valve's kernel: no NCM initialization, no UsbDk.
             Check("NCM Python and UsbDk", checks.STOCK_KERNEL_LINK, doctor.MISSING, "no UsbDk", "winget"),
         ]
         # What the PICO 4's installer provides or does not use (overpressure's filter: tests/test_roles.py).
@@ -667,14 +667,14 @@ class BackupSetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(localconfig, "load", return_value=settings):
             work = Path(folder)
             with mock.patch.object(devloop, "WORK", work):
-                # Right after the backup: no key yet, as the install makes it with the maintenance system.
+                # Right after the backup: no key yet, as the install makes it with overpressure's recovery.
                 self.assertEqual(HEADSET.backup_set().files, {})
                 for name in ("id_ed25519", "id_ed25519.pub"):
                     (work / name).write_text("key", encoding="utf-8")
                 here = HEADSET.backup_set()
                 self.assertEqual(sorted(here.files), ["id_ed25519", "id_ed25519.pub"])
-                (work / maintenance.INSTALLED).write_text("{}", encoding="utf-8")
-                self.assertIn(maintenance.INSTALLED, HEADSET.backup_set().files)
+                (work / recovery.INSTALLED).write_text("{}", encoding="utf-8")
+                self.assertIn(recovery.INSTALLED, HEADSET.backup_set().files)
             self.assertEqual(here.settings, {"PICO4_ADB_SERIAL": "ADB1", "PICO4_EDL_SERIAL": "EDL1"})
             self.assertEqual(here.folder, settings.path("backup"))
             saved = {}
@@ -768,7 +768,7 @@ class WorkflowTests(unittest.TestCase):
         build = {t.id: t for t in stages["build"].tasks}
         self.assertEqual({k for k, t in build.items() if t.done is None}, {"kernel", "boot-image"})
         tasks = [t.id for t in stages["install"].tasks]
-        # This version's maintenance system is written first: the headset's build and the write need its tools.
+        # This version's recovery is written first: the headset's build and the write need its tools.
         self.assertEqual(tasks, ["plug-in", "flash", "system", "install"])
         self.assertEqual([t.id for t in stages["install"].tasks if t.writes], ["flash", "system", "install"])
         self.assertNotIn("--format-data", " ".join(self.plan.steps["install"].argv))
@@ -778,11 +778,13 @@ class WorkflowTests(unittest.TestCase):
         tasks = [t for s in stages for t in s.tasks]
         writes = [t.id for t in tasks if t.writes]
         # Each part its own task, so a retry goes on from the part that failed.
-        self.assertEqual(writes, ["restore-all", "system", "data", "recovery", "bootloader-first", "restore-abl"])
+        self.assertEqual(
+            writes, ["restore-all", "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"]
+        )
         ids = [t.id for t in tasks]
         self.assertLess(ids.index("verify-backup"), ids.index("consent"))
-        self.assertLess(ids.index("consent"), ids.index("maintenance"))
-        self.assertLess(ids.index("maintenance"), ids.index("system"))
+        self.assertLess(ids.index("consent"), ids.index(roles.START_RECOVERY))
+        self.assertLess(ids.index(roles.START_RECOVERY), ids.index("system"))
         self.assertEqual(self.plan.steps["restore-abl"].argv, ("cycle", "--restore-only"))
 
     def test_the_engineering_bootloader_from_the_stock_bootloader_in_fastboot_goes_through_edl_by_hand(self):
@@ -851,16 +853,16 @@ class WorkflowTests(unittest.TestCase):
 
     def test_a_headset_found_in_edl_gets_its_whole_backup_over_edl_instead_of_the_other_writes(self):
         # No bootloader starts it any more: the whole backup, boot chain and stock bootloader with it. overpressure's
-        # restore_maintenance records EDL_ONLY (tests/test_roles.py); the PICO 4's plan skips and runs by it.
+        # restore_start_recovery records EDL_ONLY (tests/test_roles.py); the PICO 4's plan skips and runs by it.
         ctx = mock.Mock()
-        ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == "maintenance" else ""
+        ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == roles.START_RECOVERY else ""
         ctx.completed.return_value = False
         restore = self.plan
         self.assertEqual(restore.EDL_RESTORE, texts.EDL_RESTORE)
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
         done = {key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None}
         self.assertFalse(done["restore-all"])
-        for key in ("maintenance", "system", "data", "recovery", "bootloader-first", "restore-abl"):
+        for key in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"):
             self.assertTrue(done[key], key)
         self.assertEqual(restore.steps["restore-all"].argv, ("cycle", "--restore-all"))
         # Any other headset skips it.
@@ -871,10 +873,11 @@ class WorkflowTests(unittest.TestCase):
 
     def test_a_headset_that_boots_back_into_fastboot_gets_its_stock_bootloader_first_from_edl(self):
         # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure's
-        # restore_maintenance records STOCK_STUCK (tests/test_roles.py); the PICO 4's plan writes its bootloader first.
+        # restore_start_recovery records STOCK_STUCK (tests/test_roles.py); the PICO 4's plan writes its bootloader
+        # first.
         ctx = mock.Mock()
         ctx.clock = FakeClock()
-        ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == "maintenance" else ""
+        ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == roles.START_RECOVERY else ""
         ctx.completed.return_value = False
         edl = [0]
         restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: edl[0])
@@ -887,7 +890,7 @@ class WorkflowTests(unittest.TestCase):
             return check(ctx)
 
         # The system's writes stay skipped; the bootloader goes first, the last stage needs no second write.
-        self.assertTrue(all(done(t) for t in ("maintenance", "system", "data", "recovery")))
+        self.assertTrue(all(done(t) for t in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY)))
         self.assertFalse(done("bootloader-first"))
         self.assertFalse(done("restore-abl"))
 
@@ -899,14 +902,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(ctx.instruct_until.call_args.args[0].id, "edl")
         self.assertEqual(order, ["restore-abl", f"remember {roles.BOOTLOADER_WRITTEN}"])
         ctx.recall.side_effect = lambda task: {
-            "maintenance": roles.STOCK_STUCK,
+            roles.START_RECOVERY: roles.STOCK_STUCK,
             "bootloader-first": "written",
         }.get(task, "")
         self.assertTrue(done("restore-abl"))
 
     def test_the_installer_writes_a_fastboot_serial_it_learns_to_env(self):
         # The PICO 4's client takes overpressure's InRun first, which records the serial (tests/test_roles.py).
-        self.assertIs(plan.AskingDev.learn_fastboot_serial, maintenance.InRun.learn_fastboot_serial)
+        self.assertIs(plan.AskingDev.learn_fastboot_serial, recovery.InRun.learn_fastboot_serial)
 
     def test_the_restore_waits_for_pico_os_s_mcu_check_after_its_setup(self):
         clock = FakeClock()
@@ -1057,10 +1060,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(texts.USB_DEBUGGING.fields[0].choice)
 
     def test_after_the_whole_backup_over_edl_the_owner_turns_usb_debugging_on(self):
-        ctx, _ = self.restore_ctx({"maintenance": roles.EDL_ONLY})
+        ctx, _ = self.restore_ctx({roles.START_RECOVERY: roles.EDL_ONLY})
         self.plan.pico_os_setup(ctx)
         self.assertEqual(ctx.instruct_until.call_args_list[0].args[0].id, "pico-os")
-        ctx, shell = self.restore_ctx({"maintenance": roles.EDL_ONLY})
+        ctx, shell = self.restore_ctx({roles.START_RECOVERY: roles.EDL_ONLY})
         self.plan.restored(ctx)
         self.assertEqual(shell, [])  # the owner's own setting: left as it is
 
@@ -1069,7 +1072,7 @@ class WorkflowTests(unittest.TestCase):
             work = Path(folder)
             with mock.patch.object(devloop, "WORK", work):
                 self.assertIn("install it first", HEADSET.workflow_problem("upgrade"))
-                (work / maintenance.INSTALLED).write_text("{}", encoding="utf-8")
+                (work / recovery.INSTALLED).write_text("{}", encoding="utf-8")
                 self.assertEqual(HEADSET.workflow_problem("upgrade"), "")
             backup = work / "backup"
             with mock.patch.object(HEADSET, "backup_set", return_value=mock.Mock(folder=backup)):

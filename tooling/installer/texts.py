@@ -6,7 +6,7 @@ tooling/installer/install.py strings the tasks together; these are what the wind
 
 from __future__ import annotations
 
-from overpressure.api.v1.install import Ask, Field
+from overpressure.api.v2.install import Ask, Field
 
 #: Where the headset is when it does not answer in EDL mode: nothing written, the way to a fresh session.
 STALE_EDL_WHERE = (
@@ -34,8 +34,8 @@ NOTHING_CHANGED = "Nothing was changed on your headset."
 AGAIN = "Start the installer again to go on where it stopped."
 #: A task that changes nothing on the headset: what a failure there says, unless it says more itself.
 UNCHANGED = NOTHING_CHANGED + " " + AGAIN
-#: The install stage's questions: the headset already waits in the maintenance system.
-IN_MAINTENANCE = "The headset waits in the maintenance system; nothing of the new system is written yet. " + AGAIN
+#: The install stage's questions: the headset already waits in overpressure's recovery.
+IN_RECOVERY = "The headset waits in overpressure's recovery; nothing of the new system is written yet. " + AGAIN
 #: Where the headset is when PICO OS is not through with its MCU: the installer did not take it out of PICO OS.
 STILL_PICO_OS = "PICO OS runs on the headset; the installer has not taken it out of PICO OS. " + AGAIN
 PLUG_IN = Ask(
@@ -101,7 +101,7 @@ STOCK_FASTBOOT = (
     "there, and PICO OS did not start from it. It goes into EDL mode by hand instead; then the engineering "
     "bootloader is written."
 )
-#: A restore after an install that stopped before the maintenance system (Plan.install_stopped_early).
+#: A restore after an install that stopped before overpressure's recovery (Plan.install_stopped_early).
 STOPPED_EARLY = (
     "The install stopped before it replaced anything of PICO OS: its system is still on the headset. Only the "
     "bootloader goes back. If the headset waits in its bootloader, it starts PICO OS now."

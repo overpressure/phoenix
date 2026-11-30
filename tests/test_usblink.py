@@ -16,7 +16,7 @@ from unittest import mock
 from devices.phoenix import tooling
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling.installer import install as plan
-from overpressure.api.v1 import doctor, stage1, usblink
+from overpressure.api.v2 import doctor, recovery_ramdisk, usblink
 
 ROOT = Path(__file__).resolve().parent.parent
 VALUES = ROOT / "initramfs" / "etc" / "overpressure" / "headset"
@@ -24,8 +24,8 @@ LINK = usblink.Link("enp6s0f3u4", "06:aa:bb:cc:dd:ee", ("192.0.2.2/24",), "Wired
 
 
 class GadgetTests(unittest.TestCase):
-    def test_the_gadget_is_the_one_stage_1_makes(self):
-        script = (stage1.RUNTIME / "usr/libexec/overpressure/usb-gadget").read_text(encoding="utf-8")
+    def test_the_gadget_is_the_one_recovery_makes(self):
+        script = (recovery_ramdisk.RUNTIME / "usr/libexec/overpressure/usb-gadget").read_text(encoding="utf-8")
         self.assertIn(f'write 0x{tooling.GADGET.vendor} "$G/idVendor"', script)
         self.assertIn(f'write 0x{tooling.GADGET.product} "$G/idProduct"', script)
         self.assertIn('write "$OP_USB_PRODUCT" "$G/strings/0x409/product"', script)
