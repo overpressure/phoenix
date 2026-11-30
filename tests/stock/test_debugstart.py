@@ -42,6 +42,9 @@ class ImageTests(unittest.TestCase):
     def test_an_init_without_a_debug_start_or_an_empty_policy_is_refused(self):
         with self.assertRaisesRegex(ValueError, "no debug_ramdisk"):
             debugstart.image(stock_boot(debug_ramdisk=False), b"policy")
+        # The restore asks first: a build without it starts the stock way (tooling/installer/install.py).
+        self.assertTrue(debugstart.supported(stock_boot()))
+        self.assertFalse(debugstart.supported(stock_boot(debug_ramdisk=False)))
         with self.assertRaisesRegex(ValueError, "empty"):
             debugstart.image(stock_boot(), b" \n")
 

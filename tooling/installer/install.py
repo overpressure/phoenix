@@ -104,6 +104,9 @@ PICO_OS_SECONDS = 180
 DOWNLOAD_HERE = "here"
 #: The restore's record of the owner's choice to keep USB debugging on in PICO OS (texts.USB_DEBUGGING).
 KEEP_DEBUGGING = "keep-usb-debugging"
+#: The restore's record that PICO OS's boot image has no debug start (debugstart.supported): the owner turns USB
+#: debugging on in its first start.
+NO_DEBUG_START = "no-debug-start"
 #: How long the headset's build takes, with sending it: the first one downloads about 2.2 GB and builds for about
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 14 min"
@@ -715,7 +718,7 @@ class Plan(roles.Roles[Settings]):
                         "system",
                         "Write PICO OS's system",
                         # Its first start a debug start: the restore goes on from it without the owner (debugstart).
-                        self.restore_part("system", "--debug-start"),
+                        self.restore_system,
                         "about 15 min",
                         writes=True,
                         done=self.restore_written("system"),
@@ -786,7 +789,23 @@ class Plan(roles.Roles[Settings]):
     @staticmethod
     def debug_started(ctx: Context) -> bool:
         """Tell whether this restore wrote PICO OS's system, whose first start is the debug start (debugstart)."""
-        return ctx.recall("maintenance") not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
+        wrote = ctx.recall("maintenance") not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
+        return wrote and ctx.recall("system") != NO_DEBUG_START
+
+    def restore_system(self, ctx: Context) -> None:
+        """Write PICO OS's system back, its first start a debug start where its boot image has one (debugstart).
+
+        A boot image without one (a PICO OS build whose ramdisk has no debug_ramdisk) starts PICO OS the stock way,
+        recorded, and its first start then waits for the owner's USB debugging, as after the whole backup over EDL.
+        """
+        _path, boot = backups.verified_partition(ctx.settings(Settings).path("backup"), "boot")
+        if debugstart.supported(boot):
+            ctx.remember("")
+            self.restore_part("system", "--debug-start")(ctx)
+            return
+        ctx.note(texts.NO_DEBUG_START, "warning")
+        ctx.remember(NO_DEBUG_START)
+        self.restore_part("system")(ctx)
 
     def pico_os_setup(self, ctx: Context) -> None:
         """Wait for PICO OS over adb, then for its check of the MCU (its first start may update it).

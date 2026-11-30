@@ -575,8 +575,11 @@ The installer's restore runs to its end with nobody at the headset: PICO OS's fi
 debugging on, so `cycle --restore-only` reaches it over adb (EDL mode by `adb reboot edl`). PICO OS 5.13.7's init
 carries Android 10's debug ramdisk (its first-stage and second-stage init know `force_debuggable`, `adb_debug.prop`
 and `userdebug_plat_sepolicy.cil`; its ramdisk has the `debug_ramdisk` mount point), which an unlocked headset takes
-for that start. `dev restore --installed --only system --debug-start` writes the backup's own boot image with three
-files added to its ramdisk ([`tooling/stock/debugstart.py`](../tooling/stock/debugstart.py)):
+for that start. The restore checks the backup's boot image first: one without `debug_ramdisk` (a PICO OS build not
+verified for it) is written back as it is, the window says so, and PICO OS's first start waits for the owner to turn
+USB debugging on, as after the whole backup over EDL. `dev restore --installed --only system --debug-start` writes the
+backup's own boot image with three files added to its ramdisk
+([`tooling/stock/debugstart.py`](../tooling/stock/debugstart.py)):
 
 | File | Holds |
 | --- | --- |

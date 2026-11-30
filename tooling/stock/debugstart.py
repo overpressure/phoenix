@@ -42,6 +42,15 @@ PLATFORM_POLICY = "/system/etc/selinux/plat_sepolicy.cil"
 IMAGE = "first-start-boot.img"
 
 
+def supported(stock: bytes) -> bool:
+    """Tell whether the stock boot image @p stock can start PICO OS as a debug start: its ramdisk has debug_ramdisk.
+
+    Android 10's first-stage init needs that folder; a PICO OS build without it starts the stock way, and the
+    restore waits for the owner's USB debugging instead.
+    """
+    return "debug_ramdisk" in bootimg.ramdisk_tree(bootimg.parse(stock)).nodes
+
+
 def image(stock: bytes, policy: bytes) -> bytes:
     """Return the stock boot image @p stock with the debug start's files added; @p policy: the platform's policy."""
     boot = bootimg.parse(stock)
