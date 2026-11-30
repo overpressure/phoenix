@@ -46,7 +46,8 @@ def settings_checks(host: Host, settings: Settings | None = None, root: Path = R
     identity = s.path("identity")
     try:
         record = device.read_identity(identity)
-        checks.append(Check("identity", HEADSET, OK, f"{identity.name}: {record['fingerprint'].split('/')[3]}"))
+        version = record["fingerprint"].split("/")[3]
+        checks.append(Check("identity", HEADSET, OK, f"{identity.name}: {version}", role=doctor.INSTALLER))
     except (OSError, ValueError, KeyError, IndexError) as exc:
         checks.append(
             Check(
@@ -55,36 +56,38 @@ def settings_checks(host: Host, settings: Settings | None = None, root: Path = R
                 MISSING,
                 str(exc)[:120],
                 "overpressure device probe (docs/device-preparation.md)",
+                doctor.INSTALLER,
             )
         )
     checks.append(backup_check(s.path("backup")))
     checks.append(doctor.loader_check(s, EDL, "the headset's signed Firehose loader (docs/device-preparation.md)"))
-    abl = s.path("engineering_abl")
-    if not abl.is_file():
-        checks.append(Check("engineering ABL", EDL, MISSING, f"no {abl}", "docs/device-preparation.md"))
-    elif s.engineering_abl_sha256 and backup.digest(abl)["sha256"] != s.engineering_abl_sha256.lower():
-        checks.append(
-            Check(
-                "engineering ABL",
-                EDL,
-                MISSING,
-                f"{abl.name}: sha256 differs from PICO4_ENGINEERING_ABL_SHA256",
-                "the exact engineering ABL the hash names",
-            )
-        )
-    else:
-        checks.append(
-            Check(
-                "engineering ABL",
-                EDL,
-                OK if s.engineering_abl_sha256 else WARNING,
-                abl.name
-                + ("" if s.engineering_abl_sha256 else ": no PICO4_ENGINEERING_ABL_SHA256 to check it against"),
-                "" if s.engineering_abl_sha256 else "set PICO4_ENGINEERING_ABL_SHA256 in .env",
-            )
-        )
+    checks.append(engineering_abl_check(s))
     checks.append(doctor.edl_tool_check(host, s, EDL))
     return checks
+
+
+def engineering_abl_check(s: Settings) -> Check:
+    """Check the engineering ABL, which the installer downloads with the unlock files, against its pinned hash."""
+    abl = s.path("engineering_abl")
+    if not abl.is_file():
+        return Check("engineering ABL", EDL, MISSING, f"no {abl}", "docs/device-preparation.md", doctor.INSTALLER)
+    if s.engineering_abl_sha256 and backup.digest(abl)["sha256"] != s.engineering_abl_sha256.lower():
+        return Check(
+            "engineering ABL",
+            EDL,
+            MISSING,
+            f"{abl.name}: sha256 differs from PICO4_ENGINEERING_ABL_SHA256",
+            "the exact engineering ABL the hash names",
+            doctor.INSTALLER,
+        )
+    return Check(
+        "engineering ABL",
+        EDL,
+        OK if s.engineering_abl_sha256 else WARNING,
+        abl.name + ("" if s.engineering_abl_sha256 else ": no PICO4_ENGINEERING_ABL_SHA256 to check it against"),
+        "" if s.engineering_abl_sha256 else "set PICO4_ENGINEERING_ABL_SHA256 in .env",
+        doctor.INSTALLER,
+    )
 
 
 def backup_check(folder: Path) -> Check:
