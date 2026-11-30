@@ -12,7 +12,8 @@ engineering bootloader, under which the restore starts PICO OS first, starts it 
 step writes the backup's boot image back (cycle --restore-only).
 
 Nothing of it is kept: the properties are read at start-up only, and the framework stores no setting it did not
-change. PICO OS's switch in Developer settings is what keeps USB debugging on (SWITCH_ON).
+change. Setting the vendor's USB property again once PICO OS has started is what keeps USB debugging on
+(SWITCH_ON).
 """
 
 from __future__ import annotations
@@ -71,12 +72,15 @@ def build(backup: Path, stock: Path, out: Path) -> Path:
     return out
 
 
-#: PICO OS's switches in Developer settings, as the settings app writes them: developer mode, then USB debugging.
-#: Off first: the switch stores the USB functions only when it changes them, and the debug start has adb on already.
-#: Only once PICO OS has finished starting: before, its framework does not take it (adbd stays as it was).
+#: Developer mode on, then USB debugging stored for PICO OS's later starts, with no restart of adb; it prints STORED.
+#: The vendor's init copies persist.vendor.usb.config to persist.sys.usb.config, the USB functions the framework
+#: starts with, whenever it is set, and init stores what it sets in persist.* once the stored properties are loaded
+#: (the debug start's own values are not: they are loaded before). PICO OS's switch in Developer settings cannot do
+#: it over adb: its off stops adbd with every process adb started, before its on comes.
+STORED = "stored"
 SWITCH_ON = (
-    "settings put global development_settings_enabled 1; "
-    "settings put global adb_enabled 0; settings put global adb_enabled 1"
+    "settings put global development_settings_enabled 1 && setprop persist.vendor.usb.config mtp,adb && sync && "
+    f"echo {STORED}"
 )
 #: USB debugging off, as its switch in Developer settings turns it off.
 SWITCH_OFF = "settings put global adb_enabled 0"
