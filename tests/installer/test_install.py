@@ -266,6 +266,39 @@ class PlanTests(unittest.TestCase):
         # The consent has no row: no event of it reaches the window.
         self.assertNotIn("consent", {e.get("task") for e in ui.events if e["event"] in ("task", "progress")})
 
+    def test_a_run_that_stopped_after_the_unlock_goes_on_from_there(self):
+        # The maintenance system does not answer yet: what the stopped run did stays done. Before, prepared alone
+        # was the done check, so a rerun waited for PICO OS again (the headset sits in fastboot), asked the consent
+        # again and wrote the engineering bootloader and the unlock once more.
+        self.dev.return_value.maintenance_running.return_value = False
+        self.dev.return_value.holds_dev_image.return_value = False
+        spawn = self.spawn
+
+        def kernel_fails(argv: list[str], stdin: bytes | None, writes: bool, line: Callable[[str], None]) -> int:  # noqa: FBT001  # the Spawn signature
+            return 1 if "kernel" in argv and "fetch" in argv else spawn(argv, stdin, writes, line)
+
+        self.spawn = kernel_fails  # the stopped run's spawn
+        ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
+        self.assertEqual((ui.finished()["status"], ui.finished()["task"]), ("failed", "kernel"))
+        self.spawn = spawn  # the next run's
+        self.spawned.clear()
+        self.plan = plan.Plan(
+            HEADSET, root=self.root, work=self.root / "out" / "dev", computer=lambda: self.checks, edl_count=lambda: 0
+        )
+        with mock.patch.object(self.plan, "backup_there", return_value=True):  # the stopped run's backup is there
+            ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
+        self.assertEqual(ui.finished()["status"], "done", ui.finished())
+        ran = [e["task"] for e in ui.events if e["event"] == "task" and e.get("status") == "running"]
+        self.assertFalse({"find", "identity", "backup", "stage-abl", "unlock"} & set(ran), ran)
+        # No plug-in: the headset was found. The consent again, as it covers the flash still to come (and, the
+        # removed task gone from what it covers, no more once the flash is done).
+        self.assertEqual([e["id"] for e in ui.events if e["event"] == "ask"], ["consent"])
+        self.assertNotIn("dev stage-abl", self.commands())
+        # Every write it covers done: no consent any more (it named a task the install no longer has).
+        with mock.patch.object(self.plan, "backup_there", return_value=True):
+            ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
+        self.assertEqual([e["id"] for e in ui.events if e["event"] == "ask"], [])
+
     def test_a_prepared_headset_with_an_earlier_maintenance_system_gets_this_one(self):
         # The images were made anew: recovery's earlier one would be refused by the install, so the flash runs.
         self.dev.return_value.maintenance_running.return_value = True
@@ -709,6 +742,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([t.id for t in rescue if t.writes], ["rescue-write"])
         self.assertLess(ids.index("rescue-prepare"), ids.index("consent"))
         self.assertLess(ids.index("consent"), ids.index("rescue-write"))
+        # EDL mode is done only while the headset is in it: a rerun after it left brings it back first.
+        edl = next(t for t in rescue if t.id == "edl")
+        self.assertFalse(edl.done is not None and edl.done(mock.Mock()))
+        in_edl = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: 1)
+        edl = next(t for s in in_edl.rescue_stages() for t in s.tasks if t.id == "edl")
+        self.assertTrue(edl.done is not None and edl.done(mock.Mock()))
 
     def test_every_task_that_can_fail_says_where_the_headset_is_and_what_next(self):
         # Its where is what a failure shows unless the failure says more; only the closing notes have none.

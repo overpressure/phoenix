@@ -92,8 +92,7 @@ PROVIDED = {
 #: headset (the build container is for builds on this computer), and every stage 1 it starts runs on Valve's
 #: kernel, which takes Windows' NCM driver as it is (the initialization is the acceptance runner's alone).
 NOT_INSTALLED = {doctor.BUILDS, checks.STOCK_KERNEL_LINK}
-#: How long the owner has to plug in and accept the prompt, and the headset to reach fastboot.
-PLUG_IN_SECONDS = 600
+#: How long the headset has to reach fastboot.
 FASTBOOT_SECONDS = 180
 #: How long a headset started from fastboot has to leave it, then to come back if it cannot start PICO OS.
 LEAVE_FASTBOOT_SECONDS, BACK_IN_FASTBOOT_SECONDS = 30, 120
@@ -101,8 +100,6 @@ LEAVE_FASTBOOT_SECONDS, BACK_IN_FASTBOOT_SECONDS = 30, 120
 EDL_SECONDS = 180
 #: How long PICO OS, started from PICO's stock bootloader, has to answer adb (Plan.pico_os_from_fastboot).
 PICO_OS_SECONDS = 180
-#: How long the owner has for PICO OS's setup or its factory reset before the run gives up waiting.
-SETUP_SECONDS = 1800
 #: The record of the owner's choice to download on this computer first (texts.DOWNLOADS).
 DOWNLOAD_HERE = "here"
 #: The restore's record of the owner's choice to keep USB debugging on in PICO OS (texts.USB_DEBUGGING).
@@ -235,7 +232,16 @@ class Plan(roles.Roles[Settings]):
                 "which names its PICO OS build. A PICO 4 Pro or Enterprise, or a build the installer does not know, "
                 "stops here.",
                 (
-                    Task("edl", "Start EDL mode", self.rescue_edl, "about 1 min", where=in_edl),
+                    # Done only while the headset is in EDL mode: a rerun after it left (the download took long,
+                    # it restarted) brings it back first.
+                    Task(
+                        "edl",
+                        "Start EDL mode",
+                        self.rescue_edl,
+                        "about 1 min",
+                        done=lambda _ctx: self.edl_count() == 1,
+                        where=in_edl,
+                    ),
                     self.step_task("rescue-look", "Read which PICO 4 and build it is", "a minute", where=in_edl),
                 ),
             ),
@@ -371,22 +377,14 @@ class Plan(roles.Roles[Settings]):
         found = ctx.output(argv, 15, check=False).strip()
         return found if found.startswith("Pico/") else None
 
-    def identity_known(self, ctx: Context) -> bool:
-        """Tell whether the saved identity is this headset's (by its adb serial), verified and still its build.
+    def prepared_or(self, task: str) -> Callable[[Context], bool]:
+        """Return the done check of a task before the maintenance system: done by a run, or the headset prepared.
 
-        A headset whose PICO OS answers is asked for its build: one updated since the record was saved needs a
-        new record and a new backup (identity). One that does not answer (in its bootloader, or another system
-        runs) keeps its record.
+        A task recorded done runs again whenever its check says otherwise: prepared alone (False until this
+        computer's maintenance system answers) repeated the finding, the checks and even the writes after a run
+        that stopped between the unlock and the maintenance system.
         """
-        settings = ctx.settings(Settings)
-        try:
-            saved = device.read_identity(settings.path("identity"))
-        except (OSError, ValueError, KeyError):
-            return False
-        if not settings.adb_serial or saved["serial"] != settings.adb_serial:
-            return False
-        running = self.running_build(ctx)
-        return running is None or running == saved["fingerprint"]
+        return lambda ctx: self.prepared(ctx) or ctx.completed(task)
 
     def identity(self, ctx: Context) -> None:
         """Read the headset's identity (device probe) unless the saved one is this headset; refuse an unverified one."""
@@ -1000,7 +998,7 @@ class Plan(roles.Roles[Settings]):
     # -- the plan ---------------------------------------------------------------------------------
     def stages(self) -> tuple[Stage, ...]:
         """Return the four stages."""
-        prepare_writes = ("stage-abl", "unlock", *(("reset",) if self.factory_reset else ()), "flash", "maintenance")
+        prepare_writes = ("stage-abl", "unlock", *(("reset",) if self.factory_reset else ()), "flash")
         prepare = [
             Task(
                 "consent",
@@ -1026,7 +1024,7 @@ class Plan(roles.Roles[Settings]):
                 self.stage_abl,
                 "about 5 min",
                 writes=True,
-                done=self.prepared,
+                done=self.prepared_or("stage-abl"),
                 where="Your headset may be in EDL mode with the engineering bootloader not or only partly "
                 "written, or in its bootloader (fastboot). Keep the cable in and start the installer again; if it "
                 "fails again, get help: your backup holds the stock bootloader.",
@@ -1037,7 +1035,7 @@ class Plan(roles.Roles[Settings]):
                 self.unlock,
                 "about 2 min",
                 writes=True,
-                done=self.prepared,
+                done=self.prepared_or("unlock"),
                 where="Your headset is in its bootloader (fastboot) or in PICO OS. Keep the cable in and start "
                 "the installer again: the unlock can be repeated.",
             ),
@@ -1049,7 +1047,7 @@ class Plan(roles.Roles[Settings]):
                     "Reset PICO OS",
                     self.reset,
                     "about 10 min",
-                    done=self.prepared,
+                    done=self.prepared_or("reset"),
                     where=texts.NOTHING_CHANGED + " " + texts.AGAIN,
                 )
             )
@@ -1109,7 +1107,7 @@ class Plan(roles.Roles[Settings]):
                         "Find the headset",
                         self.find,
                         "a few seconds",
-                        done=self.prepared,
+                        done=self.prepared_or("find"),
                         where=texts.UNCHANGED,
                     ),
                     Task(
@@ -1117,7 +1115,7 @@ class Plan(roles.Roles[Settings]):
                         "Check the headset, its firmware and its panel",
                         self.check_headset,
                         "a few seconds",
-                        done=self.prepared,
+                        done=self.prepared_or("identity"),
                         where=texts.UNCHANGED,
                     ),
                 ),
