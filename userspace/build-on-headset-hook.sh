@@ -10,12 +10,14 @@ before_build() {
 	# drives it: the maintenance stage 1 runs no fan service, and the build's compression took the headset
 	# to 88 °C without it. The installed system's service drives it there. Stopped, it keeps its duty.
 	if [ -e /sys/class/tty/ttyHS1 ] && ! pgrep -f "pico4-fan run" > /dev/null; then
-		if [ -s "$base/downloads/pico4-fan-$commit" ]; then
-			cp "$base/downloads/pico4-fan-$commit" "$host/run/pico4-fan-run"
-		else
+		# Kept in the build folder: the system's write (--system) runs its own before_build, and the PC may
+		# have sent none of its downloads (the headset's own).
+		if [ ! -s "$base/downloads/pico4-fan-$commit" ]; then
+			mkdir -p "$base/downloads"
 			fetch "https://raw.githubusercontent.com/$repository/$commit/phoenix/pico4-power/pico4-fan" \
-				"$host/run/pico4-fan-run" || die "could not fetch $repository's pico4-fan at $commit"
+				"$base/downloads/pico4-fan-$commit" || die "could not fetch $repository's pico4-fan at $commit"
 		fi
+		cp "$base/downloads/pico4-fan-$commit" "$host/run/pico4-fan-run"
 		mkdir -p "$host/run/pico4-fan"
 		# Its last-resort power-off reaches no systemd from the build host: it signals PID 1 instead, which
 		# powers off on SIGUSR2 in the maintenance stage 1 (overpressure-init) and on SIGRTMIN+4 under systemd.

@@ -200,9 +200,9 @@ RESTORED = (
 #: The end of the restore, by the owner's choice of USB debugging.
 DEBUGGING_KEPT = "USB debugging stays on in PICO OS: turn it off in Developer settings when you no longer need it."
 DEBUGGING_OFF = "USB debugging is off in PICO OS, as a fresh setup has it."
-DEBUGGING_UNSTORED = (
-    "PICO OS has not stored USB debugging in both its properties: it may be off after the restore. The task's log "
-    "shows what it holds."
+DEBUGGING_UNSWITCHED = (
+    "PICO OS did not take the switch for USB debugging: it is likely off after the restore. Turn it on in Developer "
+    "settings then."
 )
 DEBUGGING_LOST = (
     "USB debugging did not stay on in PICO OS. Turn it on in Developer settings (Settings, General, About: tap the "
