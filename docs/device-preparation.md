@@ -30,11 +30,13 @@ are out of scope.
 
 ## Tools and device scope
 
-`adb` and `fastboot` come from `overpressure tools`; the EDL client is installed separately:
-[bkerler/edl](https://github.com/bkerler/edl) (the default, `--edl-backend bkerler`: its `rl`, `r`, `w`,
-`--genxml`, `--memory=ufs` and `--loader` interface) or [edl-ng](https://github.com/strongtz/edl-ng)
-(`--edl-backend edl-ng --edl PATH`: `--memory Ufs`, `read-part`, `write-part`, `dump-rawprogram`; also fetched
-by `overpressure tools`). `cycle` and `dev` use edl-ng. QFIL syntax is not supported.
+`adb`, `fastboot` and the EDL client [edl-ng](https://github.com/strongtz/edl-ng) come from `overpressure tools`.
+The device commands use edl-ng by default (`--edl-backend edl-ng`: `--memory Ufs`, `read-part`, `write-part`,
+`dump-rawprogram`), the one the settings name (`PICO4_EDL`, else the fetched one), or `--edl PATH`; `cycle`, `dev`
+and the installer use it too. [bkerler/edl](https://github.com/bkerler/edl) is the alternative, installed
+separately (`--edl-backend bkerler`: its `rl`, `r`, `w`, `--genxml`, `--memory=ufs` and `--loader` interface, `edl`
+on PATH or `--edl PATH`). A client that is not there is refused by name before anything is read or made. QFIL
+syntax is not supported.
 `overpressure device fetch-unlock-files` fetches the signed Firehose loader and the engineering ABL
 from PICO's public Neo 3 downloads and checks them by hash ([distribution.md](distribution.md)). No driver is
 installed automatically.
@@ -46,6 +48,11 @@ installed automatically.
   [Microsoft Update Catalog](https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=bcdb99c1-fd4a-4ded-a97f-5bcf6e57fb58);
   install only its serial driver (`qcser.inf`), after checking the catalog signature and hardware ID. UsbDk is
   not needed for EDL.
+- On Windows, fastboot needs Google's USB driver (`android_winusb.inf`, from
+  [developer.android.com](https://developer.android.com/studio/run/win-usb)) for `USB\VID_18D1&PID_D00D`, the
+  bootloader's fastboot; without it Device Manager shows an `Android` device with error 28 and fastboot lists
+  nothing. `overpressure doctor` names both drivers when they are missing, and the installer checks them before it
+  takes the headset out of PICO OS.
 - If an interrupted EDL session stops responding, restart into PICO OS, check its ADB identity and enter EDL again.
 
 ## Verified hardware
@@ -193,13 +200,13 @@ With edl-ng, list the LUNs first (`edl-ng --loader assets/phoenix/firehose.elf -
 LUNs that device reports**:
 
 ```sh
-overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng --edl cache/tools/edl-ng-1.6.0/edl-ng.exe --edl-luns 4 1 2 3 5 0 --include-userdata
+overpressure device backup --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-luns 4 1 2 3 5 0 --include-userdata
 ```
 
 Each LUN goes to its own `lun<N>/` with `rawprogram<N>.xml`, which keeps duplicate partition names apart. Every
 non-skipped file of each rawprogram map must have exactly the advertised sector count. The adapter cannot prove
 that a manual LUN list is complete. The example dumps the small firmware LUNs before LUN 0, which commonly holds
-userdata. Pass `--edl-backend edl-ng --edl PATH` to `stage` and `restore-abl` as well. The way back and the write
+userdata. `stage` and `restore-abl` take the same client. The way back and the write
 checks read this backup (maps, sizes, hashes); building an image does not need it
 ([development.md](development.md#stock-firmware)).
 
@@ -339,7 +346,7 @@ partition of its verified backup back from EDL, which the chip's ROM always answ
 installer's *Restore to stock* when it finds the headset in EDL:
 
 ```sh
-overpressure device restore-all --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf --edl-backend edl-ng
+overpressure device restore-all --identity backup/phoenix/device.json --backup backup/phoenix/stock --loader assets/phoenix/firehose.elf
 ```
 
 The preview lists each `write-sector` and writes nothing. `--execute --confirm-device ADB_SERIAL --edl-serial

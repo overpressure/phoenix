@@ -48,7 +48,12 @@ if TYPE_CHECKING:
 #: The PICO 4 on USB, as the host's tools open it (checked on this unit): PICO OS with USB debugging,
 #: the bootloader's fastboot and EDL. overpressure's recovery and the installed system are a USB network.
 ADB_MODE = UsbMode("PICO OS with USB debugging", "2d40", "00b7")
-FASTBOOT_MODE = UsbMode("fastboot mode", "18d1", "d00d")
+FASTBOOT_MODE = UsbMode(
+    "fastboot mode",
+    "18d1",
+    "d00d",
+    driver="Google's USB driver (android_winusb.inf), from developer.android.com/studio/run/win-usb",
+)
 #: PICO OS with USB debugging off (its first-time setup after a restore or a rescue): no adb, its own functions.
 NO_DEBUGGING = UsbMode("PICO OS without USB debugging", "2d40", "00b6")
 USB_MODES = (ADB_MODE, FASTBOOT_MODE, qualcomm.EDL_MODE)
