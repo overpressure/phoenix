@@ -79,6 +79,9 @@ class PicoDoctorTests(unittest.TestCase):
         ):
             self.assertEqual(found[name].status, doctor.MISSING, name)
             self.assertTrue(found[name].fix, name)
+            # The installer records or downloads every one of them itself: none is the owner's to fix (1.17).
+            self.assertEqual(found[name].role, doctor.INSTALLER, name)
+        self.assertFalse(doctor.owners(found.values()))
 
     def test_a_prepared_checkout_passes_and_a_changed_abl_does_not(self):
         (self.root / ".env").write_text("PICO4_ADB_SERIAL=ABC\n")

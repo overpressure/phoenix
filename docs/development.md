@@ -88,8 +88,10 @@ engineering ABL), `assets/` (GPU firmware, sensor data), `cache/` (downloads), `
 
 ## Build host
 
-`overpressure doctor` (*Check dependencies* in the app's Advanced mode) checks this computer and says how to fix
-what is missing; `overpressure tools` fetches adb, fastboot and edl-ng
+`overpressure doctor --development` (*Check dependencies* in the app's Advanced mode) checks this computer for
+development and says how to fix what is missing (without the flag only what an owner must have: the installer
+records the serials, the identity and the backup and downloads the tools and the unlock files itself);
+`overpressure tools` fetches adb, fastboot and edl-ng
 ([tooling/doctor.py](../tooling/doctor.py), [docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#dependencies)).
 
 | Task | Needs |
