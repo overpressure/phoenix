@@ -16,6 +16,8 @@ LICENSES = {
     "": {"Unlicense"},
     "src/splash/": {"BSL-1.0"},
     "src/splash/pico4-splash-font.h": {"OFL-1.1"},  # Inter's outlines (src/splash/OFL.txt)
+    "src/recovery-ui/": {"BSL-1.0"},
+    "src/recovery-ui/pico4-recovery-ui-font.h": {"OFL-1.1"},  # Inter's outlines (src/recovery-ui/OFL.txt)
 }
 
 SOURCE_SUFFIXES = {".c", ".cpp", ".dts", ".frag", ".h", ".hpp", ".ps1", ".py", ".sh", ".vert"}

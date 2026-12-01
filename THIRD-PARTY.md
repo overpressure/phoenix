@@ -12,6 +12,9 @@ the headers.
 | `src/splash/` | BSL-1.0 | |
 | `src/splash/pico4-splash-font.h` | OFL-1.1 | outlines of Inter 4.1 (The Inter Project Authors), written by `src/splash/font.py`; the license is `src/splash/OFL.txt` |
 | `prebuilt/aarch64/pico4-splash` | BSL-1.0, OFL-1.1 | built from `src/splash/`, with Inter's outlines |
+| `src/recovery-ui/` | BSL-1.0 | |
+| `src/recovery-ui/pico4-recovery-ui-font.h` | OFL-1.1 | outlines of Inter 4.1 (The Inter Project Authors), every printable ASCII character, written by `src/splash/font.py`; the license is `src/recovery-ui/OFL.txt` |
+| `prebuilt/aarch64/pico4-recovery-ui` | BSL-1.0, OFL-1.1 | built from `src/recovery-ui/` and `src/splash/`, with Inter's outlines |
 
 `prebuilt/aarch64/pico4-reboot` is built from `src/reboot/` (Unlicense). Both prebuilt programs are
 freestanding and link no library.

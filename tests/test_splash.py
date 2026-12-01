@@ -48,10 +48,13 @@ class SplashTests(unittest.TestCase):
 
     def test_source_drives_msm(self):
         source = (ROOT / "src/splash/pico4-splash.c").read_text(encoding="utf-8")
-        # Valve's kernel: the device is "msm", one primary plane over the whole mode.
-        self.assertIn('eq(name, "msm")', source)
+        display = (ROOT / "src/splash/pico4-display.h").read_text(encoding="utf-8")
+        # Valve's kernel: the device is "msm", one primary plane over the whole mode (the display code the recovery
+        # menu's screen program shares).
+        self.assertIn('#include "pico4-display.h"', source)
+        self.assertIn('eq(name, "msm")', display)
         self.assertIn("find_primary();", source)
-        self.assertIn("DRM_PLANE_TYPE_PRIMARY", source)
+        self.assertIn("DRM_PLANE_TYPE_PRIMARY", display)
 
     def test_the_recovery_does_not_show_it(self):
         # The installed system's preinit starts it; overpressure's recovery has no splash.

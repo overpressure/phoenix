@@ -6,8 +6,9 @@ the installed system is built, written and rescued: an Android boot image with V
 its stock form, the stock kernel (`4.19.81-perf+`) and device trees byte for byte with that ramdisk, which is
 the acceptance runner's boot image; `dev image` puts Valve's kernel in for `recovery`. Over USB-C it offers NCM
 networking with SSH, telnet and a status page. Every disk and partition is read-only, except what
-`pico4-install` writes on purpose ([installed-system.md](installed-system.md)). With no PC using it, it returns to fastboot by
-itself.
+`pico4-install` writes on purpose ([install.md](installed-system.md)). On the headset it shows a small menu, worked with the
+volume keys and the power key ([below](#the-menu)); holding volume up while switching the headset on reaches it.
+Without its menu showing and with no PC using it, it returns to fastboot by itself.
 
 | | |
 | --- | --- |
@@ -151,8 +152,10 @@ warns when the image is larger than the stock partition.
 kernel, which BusyBox's `reboot` cannot; the Qualcomm restart driver picks the next boot target (fastboot,
 recovery) from it. The system image carries the same file. `pico4-splash` ([source](../../src/splash/pico4-splash.c),
 about 21 KB with Inter's outlines, no libm), the installed system's boot indication in the lenses, is in the system image only, so
-preinit runs it before the data partition is mounted. From `devices/phoenix/`, with any aarch64 cross
-compiler:
+preinit runs it before the data partition is mounted. `pico4-recovery-ui`
+([source](../../src/recovery-ui/pico4-recovery-ui.c), about 34 KB with every printable ASCII character of Inter, no
+libm) draws [the menu](#the-menu) with the splash's display code (`src/splash/pico4-display.h`) and drawing; it is in
+the recovery and, for the way in, in the system image. From `devices/phoenix/`, with any aarch64 cross compiler:
 
 ```sh
 aarch64-linux-gnu-gcc -Os -static -nostdlib -ffreestanding -fno-stack-protector \
@@ -162,7 +165,14 @@ aarch64-linux-gnu-gcc -Os -static -nostdlib -ffreestanding -fno-stack-protector 
     -fno-asynchronous-unwind-tables -fno-builtin -Wall -Wextra -Werror \
     -Wl,--build-id=none,-z,max-page-size=4096 -s \
     -o prebuilt/aarch64/pico4-splash src/splash/pico4-splash.c
+aarch64-linux-gnu-gcc -Os -static -nostdlib -ffreestanding -fno-stack-protector \
+    -fno-asynchronous-unwind-tables -fno-builtin -Wall -Wextra -Werror \
+    -Wl,--build-id=none,-z,max-page-size=4096 -s \
+    -o prebuilt/aarch64/pico4-recovery-ui src/recovery-ui/pico4-recovery-ui.c
 ```
+
+clang works too: `clang --target=aarch64-linux-gnu -fuse-ld=lld` with the same options and the arm64 kernel headers
+(`-isystem /usr/aarch64-linux-gnu/include`).
 
 The build container's cross compiler lacks arm64 kernel headers: in a `container run`, first
 `apt-get install linux-libc-dev-arm64-cross`. The splash picture is tested on the host
@@ -170,7 +180,9 @@ The build container's cross compiler lacks arm64 kernel headers: in a `container
 given a name. Its text is Inter's outlines in `src/splash/pico4-splash-font.h`; a change of the characters it draws
 writes that header again from the pinned font file (`python src/splash/font.py InterVariable.ttf
 src/splash/pico4-splash-font.h`, the file from Inter's repository at the commit `font.py` names, checked by its
-SHA-256).
+SHA-256). The menu's screens are tested the same way (`test_pico4_recovery_ui.c`: the layout of each screen, PPM
+pictures with a name), and its header holds every printable ASCII character (`font.py InterVariable.ttf
+src/recovery-ui/pico4-recovery-ui-font.h --ascii`).
 
 ## Booting
 
@@ -263,12 +275,31 @@ IR or backlight); a failed USB setup blinks red. Valve's kernel has no `/sys/cla
 Every step is logged to the kernel log (lines start with `overpressure:`), `/run/overpressure/boot.log` and
 pstore's `pmsg` (survives a warm reboot); services log to `/run/overpressure/svc-<name>.log`.
 
+## The menu
+
+overpressure's recovery draws [its menu](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#the-recovery-menu)
+in both lenses through `pico4-recovery-ui` (`OP_UI` in [the PICO 4's values](../../initramfs/etc/overpressure/headset)):
+black text on white in Inter, the selected item inverted.
+
+| | |
+| --- | --- |
+| Way in | holding volume up while switching the headset on: the installed system's earliest hook (overpressure/packages' `pico4-base`, `early.d`) asks `pico4-recovery-ui --held volume-up` and restarts into `recovery`; charger mode is left alone. The PC's ways in stay (`dev recovery`, the installer) |
+| Keys | volume up and down move, a short press of power (under 1 s) selects; a long press stays the PMIC's (off at 7 s in the installed system, a reset at about 9 s) |
+| Items | *Reboot system now*, *Reboot to bootloader*, *Apply update* (a staged update; none yet), *Wipe data (factory reset)*, *Power off* |
+| Factory reset | `pico4-install wipe-data`: the owner's data goes; PICO OS's files (`/var/lib/pico4-stock`), the SSH keys and the install ID stay, and the system starts as after a fresh install |
+| A computer | the PC's commands switch the screen to *Connected to a computer*; the installer and the dev loop run as without the menu |
+| Untouched | on battery the headset powers off after 10 minutes (`overpressure.menuidle`); on the cable it waits |
+
+The keys are three input devices, found by the keys they report: `pm8941_resin` (volume up), `gpio-keys` (volume down)
+and `pm8941_pwrkey` (power).
+
 ## Recovery behaviour
 
 * **Watchdog.** `recovery-watch`, independent of the USB setup, reboots into fastboot after 300 s
   (`overpressure.autoreboot`) unless a packet from the PC arrived on the USB network or a login shell started (SSH,
   telnet or serial: the profile creates `/run/overpressure/no-autoreboot`). Enumeration and carrier alone do not
-  count.
+  count. While the menu shows, before a test run's PC proves its endpoint, the menu's own rule replaces this:
+  nothing returns to fastboot, and an untouched menu on battery powers off.
 * **Test images** use the runner's deadlines instead: SSH authentication within the connection deadline and
   a maximum runtime, also when the image disables the watchdog
   ([hardware-testing.md](../develop/hardware-testing.md#device-deadlines)).

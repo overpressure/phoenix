@@ -22,7 +22,8 @@ headset_snapshot() {
     mkdir -p "$1/initramfs/etc/overpressure" "$1/prebuilt/aarch64"
     cp -r "$source_dir/src" "$1/"
     cp "$source_dir/initramfs/etc/overpressure/headset" "$1/initramfs/etc/overpressure/"
-    cp "$source_dir/prebuilt/aarch64/pico4-reboot" "$source_dir/prebuilt/aarch64/pico4-splash" "$1/prebuilt/aarch64/"
+    cp "$source_dir/prebuilt/aarch64/pico4-reboot" "$source_dir/prebuilt/aarch64/pico4-splash" \
+        "$source_dir/prebuilt/aarch64/pico4-recovery-ui" "$1/prebuilt/aarch64/"
 }
 
 # headset_files: the runtime's values, the prebuilt programs, the links to PICO OS's files and the GPU's firmware
@@ -31,7 +32,8 @@ headset_files() {
     # The values overpressure's runtime sources, as the recovery has them. The rest of the PICO 4's files are the
     # project's packages (pico4-base, -power, -audio, -xr, -session, -checks).
     overlay "$project/initramfs/etc/overpressure/headset" "$T/etc/overpressure/headset"
-    for f in pico4-reboot pico4-splash; do
+    # pico4-recovery-ui: preinit's early hook asks it whether volume up is held, the way into the recovery.
+    for f in pico4-reboot pico4-splash pico4-recovery-ui; do
         install -o 0 -g 0 -m 0755 "$project/prebuilt/aarch64/$f" "$T/usr/bin/$f"
     done
     # PICO OS's files are not in the image (docs/internals/installed-system.md#pico-oss-files): links point to where they

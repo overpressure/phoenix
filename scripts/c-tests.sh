@@ -19,4 +19,7 @@ test_c() { # NAME FLAGS... : compile into the work folder and run
 # The boot indication's picture (pico4-splash's drawing, without the display).
 cd splash
 test_c test_pico4_splash -std=gnu11 test_pico4_splash.c
+# The recovery menu's screens (pico4-recovery-ui's layout, without the display).
+cd ../recovery-ui
+test_c test_pico4_recovery_ui -std=gnu11 test_pico4_recovery_ui.c
 echo "c tests: passed"

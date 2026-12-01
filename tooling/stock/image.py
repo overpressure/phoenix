@@ -124,7 +124,11 @@ INTERESTING_CONFIG = [
 SPEC = recovery_ramdisk.Spec(
     overlay=OVERLAY,
     packages=PACKAGES,
-    files={"usr/sbin/pico4-reboot": PREBUILT / "pico4-reboot"},
+    files={
+        "usr/sbin/pico4-reboot": PREBUILT / "pico4-reboot",
+        # The recovery menu's screen program (OP_UI in the overlay's etc/overpressure/headset).
+        "usr/bin/pico4-recovery-ui": PREBUILT / "pico4-recovery-ui",
+    },
 )
 
 
