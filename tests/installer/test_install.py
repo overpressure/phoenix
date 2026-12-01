@@ -379,7 +379,9 @@ class PlanTests(unittest.TestCase):
         first_probe = next(i for i, t in enumerate(texts) if "sys.pxr.init.status" in t)
         self.assertLess(first_probe, next(i for i, t in enumerate(texts) if t.endswith("reboot edl")))
         notes = [e["text"] for e in ui.events if e["event"] == "note"]
-        self.assertEqual(sum("lens and fan controller" in n for n in notes), 1)  # said once
+        self.assertFalse([n for n in notes if "lens and fan controller" in n])  # the task's progress, not a note
+        shown = [e.get("text", "") for e in ui.events if e["event"] == "progress"]
+        self.assertIn("PICO OS checks its lens and fan controller", shown)
 
     def test_a_headset_adb_does_not_reach_is_not_taken_for_an_mcu_check(self):
         # After a failed EDL entry: adb's own answer, every time, is no MCU check in progress.
@@ -398,8 +400,11 @@ class PlanTests(unittest.TestCase):
         self.mcu = ["error: device offline\n", "adb: device unauthorized.\n", "0\n", "1\n"]
         ui = self.run_stages(("connect", "prepare"), self.yes("plug-in", "consent"))
         self.assertEqual(ui.finished()["status"], "done", ui.finished())
+        # The real check is the task's progress, not a note: there is nothing for the owner to do.
         notes = [e["text"] for e in ui.events if e["event"] == "note"]
-        self.assertEqual(sum("lens and fan controller" in n for n in notes), 1)  # the real check, said once
+        self.assertFalse([n for n in notes if "lens and fan controller" in n])
+        shown = [e.get("text", "") for e in ui.events if e["event"] == "progress"]
+        self.assertIn("PICO OS checks its lens and fan controller", shown)
 
     def test_a_failed_mcu_update_keeps_the_headset_in_pico_os(self):
         self.mcu = ["1\n11-13 10:00:00.000  901  944 E PxrInitService: FW/OTA FAILED BECAUSE OF SYSTEM SUSPEND!\n"]
@@ -632,7 +637,6 @@ class PlanTests(unittest.TestCase):
         argv, data = ssh[0]
         self.assertIn(wifi.FILE, argv[-1])
         self.assertIn(f"psk={PASSWORD}".encode(), data or b"")
-        self.assertIn(texts.READY, [e["text"] for e in ui.events if e["event"] == "note"])
 
     def test_the_doctor_ignores_what_the_installer_provides(self):
         self.checks = [
@@ -974,10 +978,14 @@ class WorkflowTests(unittest.TestCase):
         )
         with self.assertRaises(plan.Failed) as failed:
             self.plan.pico_os_setup(ctx)
-        self.assertEqual(ctx.instruct_until.call_args.args[0].id, "pico-os-first-start")
-        ctx.ask.assert_not_called()  # PICO OS's setup is waited out: its end shows on adb
+        # The debug start answers by itself: no instruction, no question, no note, only the task's progress.
+        ctx.instruct_until.assert_not_called()
+        ctx.ask.assert_not_called()
+        ctx.note.assert_not_called()
         self.assertIn("timed out waiting for PICO OS's check", str(failed.exception))
-        self.assertIn("keep the headset on your head", ctx.note.call_args.args[0].lower())
+        shown = [c.args[1] for c in ctx.progress.call_args_list]
+        self.assertEqual(shown[0], "PICO OS starts")
+        self.assertIn("PICO OS checks its lens and fan controller", shown)
 
     def restore_ctx(
         self, choices: dict[str, str], adb: str = "device", *, stores: bool = True, booting: int = 0
@@ -1034,7 +1042,7 @@ class WorkflowTests(unittest.TestCase):
         ctx, shell = self.restore_ctx({})
         self.plan.restored(ctx)
         self.assertEqual(shell, [debugstart.SWITCH_OFF])
-        self.assertEqual([c.args[0] for c in ctx.note.call_args_list], [texts.DEBUGGING_OFF, texts.RESTORED])
+        ctx.note.assert_not_called()  # as chosen: the finished page says the end
         # PICO OS without adb at the end (its setting off already): nothing to switch.
         ctx, shell = self.restore_ctx({}, adb="")
         self.plan.restored(ctx)
@@ -1117,7 +1125,7 @@ class WorkflowTests(unittest.TestCase):
         ctx, shell = self.restore_ctx({"consent": plan.KEEP_DEBUGGING})
         self.plan.restored(ctx)
         self.assertEqual(shell, [])  # kept on: nothing switched
-        self.assertEqual(ctx.note.call_args_list[0].args[0], texts.DEBUGGING_KEPT)
+        ctx.note.assert_not_called()  # as chosen
         # It did not stay on: the owner is told how to turn it on.
         ctx, _ = self.restore_ctx({"consent": plan.KEEP_DEBUGGING}, adb="")
         self.plan.restored(ctx)

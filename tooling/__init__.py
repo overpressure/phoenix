@@ -566,8 +566,14 @@ class Phoenix(Headset):
         if workflow == RESTORE:
             return AfterInstall(
                 "Back on PICO OS",
-                "Your headset runs PICO OS with the system and bootloader from your backup; its bootloader stays "
-                "unlocked. Keep the backup: the installer can install the system again from here.",
+                "Put the headset on and go through PICO OS's setup: it starts fresh. Its bootloader stays unlocked, "
+                "and your backup stays on this computer.",
+            )
+        if workflow == RESCUE:
+            return AfterInstall(
+                "PICO OS is back",
+                "Put the headset on and go through PICO OS's setup. To install the system again, turn on developer "
+                "mode and USB debugging there.",
             )
         return self.after_install()
 

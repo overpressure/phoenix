@@ -66,11 +66,7 @@ FACTORY_RESET = Ask(
     "prompt: the installer goes on by itself once it sees the headset.",
 )
 #: What the restore says before it writes the whole backup over EDL.
-EDL_RESTORE = (
-    "Your headset is in EDL mode. Every partition of its backup goes back over EDL, its boot chain and stock "
-    "bootloader too, each one read back and compared; its data starts fresh. That takes about 15 minutes; keep the "
-    "cable in."
-)
+EDL_RESTORE = "The whole backup goes back over EDL, each partition read back: about 15 minutes."
 STUCK = (
     "The headset does not start PICO OS: it comes back to its bootloader. Its stock bootloader goes back from your "
     "backup first, through EDL mode; then PICO OS starts."
@@ -91,10 +87,6 @@ RESCUE_CONSENT = Ask(
     "PICO OS is written back over whatever is on the headset. Its calibration stays.",
     consent="I agree to have my headset and all its data erased.",
 )
-RESCUED = (
-    "PICO OS starts its first-time setup; the first start takes a few minutes. Turn on developer mode and USB "
-    "debugging again in its settings to install from here."
-)
 #: The install's engineering bootloader from PICO's stock bootloader in fastboot (Plan.stage_abl).
 STOCK_FASTBOOT = (
     "The headset waits in its bootloader (fastboot) with PICO's own bootloader, which cannot be replaced from "
@@ -105,12 +97,6 @@ STOCK_FASTBOOT = (
 STOPPED_EARLY = (
     "The install stopped before it replaced anything of PICO OS: its system is still on the headset. Only the "
     "bootloader goes back. If the headset waits in its bootloader, it starts PICO OS now."
-)
-READY = (
-    "Unplug the headset and put it on. Sign in to Steam, pair the controllers and set up your room in the "
-    "headset. If you skipped Wi-Fi, join a network in its settings first. The installer can check that everything "
-    "works (Check the headset; overpressure install --workflow check), upgrade the system later, take the headset "
-    "back to PICO OS, or collect the logs for a bug report."
 )
 #: The check workflow: a few minutes with the headset left alone, a checklist of what runs.
 PUT_DOWN = Ask(
@@ -126,14 +112,12 @@ CHECK_WHERE = (
     "Nothing was changed: the system stays installed. Save logs has what the checks found; you can run them "
     "again any time."
 )
-CHECKED = "The checks are done: you can pick the headset up, unplug it and put it on."
 UPGRADE_PLUG_IN = Ask(
     "plug-in",
     "action",
     "Connect your headset",
     "Switch the headset on and plug it in with a USB-C data cable.",
 )
-UPGRADED = "Upgraded. Unplug the headset and put it on: your account, games, settings and Wi-Fi are as you left them."
 RESTORE_CONSENT = Ask(
     "consent",
     "confirm",
@@ -170,15 +154,6 @@ DOWNLOADS = Ask(
     fields=(Field("here", "Download on this computer first and keep it", choice=True),),
 )
 DOWNLOADS_ON_HEADSET = "The headset downloads its packages itself, through this computer's connection."
-#: PICO OS's first start after the restore wrote its system: the debug start, which the installer goes on from.
-PICO_OS_FIRST_START = Ask(
-    "pico-os-first-start",
-    "action",
-    "PICO OS starts",
-    "PICO OS has started on the headset. Keep the cable in and leave the headset as it is: this first start may "
-    "update the headset's lens and fan controller, and the installer goes on by itself to put PICO OS's own "
-    "bootloader back, which restarts it. Its setup comes once the restore has finished.",
-)
 PICO_OS_SETUP = Ask(
     "pico-os",
     "action",
@@ -191,15 +166,6 @@ PICO_OS_SETUP = Ask(
 )
 #: How long the install takes, as its consent says.
 INSTALL_TIME = "About 20 minutes."
-RESTORED = (
-    "Your headset runs PICO OS again, with the system and the bootloader from your backup. Put it on and go through "
-    "PICO OS's setup now: it starts fresh. If the headset has switched itself off, hold its power button to start it. "
-    "Its bootloader stays unlocked, as the install left it. Keep your backup: the installer can install the system "
-    "again from here."
-)
-#: The end of the restore, by the owner's choice of USB debugging.
-DEBUGGING_KEPT = "USB debugging stays on in PICO OS: turn it off in Developer settings when you no longer need it."
-DEBUGGING_OFF = "USB debugging is off in PICO OS, as a fresh setup has it."
 DEBUGGING_UNSWITCHED = (
     "PICO OS did not store USB debugging: it is likely off after the restore. Turn it on in Developer settings then."
 )
