@@ -45,7 +45,9 @@ one as `out/dev/owner-key.pub` and names it there. `dev install` writes both, wi
 install ID, from overpressure's recovery onto the data partition (`pico4-install keys`):
 `/root/.ssh/authorized_keys` (`/root` is on the data partition) and `/etc/overpressure/install-id` in the `/etc`
 overlay's upper layer. They are never in the system image, a boot image or anything the project
-publishes, and no two headsets share one. A lost key: `dev recovery`, then `dev install`, which skips
+publishes, and no two headsets share one. Another computer reaches the installed system with the owner's own
+private key, which its Settings name by location only (never read or copied); its recovery takes the installing
+computer's key alone. A lost key: `dev recovery`, then `dev install`, which skips
 partitions that already hold their image and writes the keys again. The host keys are made on the first
 boot (`sshdgenkeys.service`) and stay in the `/etc` overlay.
 

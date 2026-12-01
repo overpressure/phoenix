@@ -17,7 +17,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from overpressure.api.v2 import backup, qualcomm, recovery, ssh, usblink, wifi
+from overpressure.api.v2 import backup, look, qualcomm, recovery, roles, ssh, usblink, wifi
 from overpressure.api.v2 import headset as headsets
 from overpressure.api.v2 import install as engine
 from overpressure.api.v2.headset import (
@@ -423,7 +423,8 @@ class Phoenix(Headset):
         The latest look (@p found) leaves out the connection it shows already: for the install PICO OS answering
         adb (USB debugging on and allowed) or this computer's recovery answering (an install that goes on),
         for the upgrade and the restore the headset there in any state the look can read. A consent and the forms are
-        always asked.
+        always asked. A restore of our system that takes no key of this computer's (another computer installed it)
+        asks first how it reaches the headset: with the owner's own private key, or in EDL mode by hand.
         """
         state = found.state if found is not None else ""
         answering = state == headsets.MAKER and bool(found and found.facts)  # adb lists it, its properties read
@@ -431,6 +432,8 @@ class Phoenix(Headset):
         ours = state == headsets.OVERPRESSURE and bool(found and found.facts)
         there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
         flavour = engine.flavour_ask(self.flavours())  # SteamOS, or another system (headset.json)
+        # Our system that takes no key of this computer's: the restore asks how it reaches it (a key, or by hand).
+        keyless = state == headsets.OVERPRESSURE and bool(found and found.note == look.NO_KEY)
         asked = {
             INSTALL: (
                 *(() if answering or ours else (texts.PLUG_IN,)),
@@ -441,7 +444,12 @@ class Phoenix(Headset):
                 ssh.PUBLIC_KEY,
             ),
             UPGRADE: (texts.DOWNLOADS, *(() if there else (texts.UPGRADE_PLUG_IN,))),
-            RESTORE: (texts.RESTORE_CONSENT, texts.USB_DEBUGGING, *(() if there else (texts.RESTORE_PLUG_IN,))),
+            RESTORE: (
+                *((roles.reach_ask(),) if keyless else ()),
+                texts.RESTORE_CONSENT,
+                texts.USB_DEBUGGING,
+                *(() if there else (texts.RESTORE_PLUG_IN,)),
+            ),
             RESCUE: (texts.RESCUE_CONSENT,),
             CHECK: (texts.PUT_DOWN,),
         }
