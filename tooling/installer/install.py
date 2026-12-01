@@ -65,6 +65,7 @@ from overpressure.api.v2 import (
 )
 from overpressure.api.v2 import backup as backups
 from overpressure.api.v2 import recovery_ramdisk as recovery_ramdisk_build
+from overpressure.api.v2.headset import INSTALL
 from overpressure.api.v2.install import Context, Failed, NoBackup, Stage, Task
 
 from . import texts
@@ -192,15 +193,29 @@ class Plan(roles.Roles[Settings]):
         return devloop.Dev(ctx.settings(Settings), self.work)
 
     def step_values(self, ctx: Context, key: str) -> dict[str, str]:
-        """Return the step's values: the firmware of .env; where the install's downloads come from."""
+        """Return the step's values: the firmware of .env; where the install's downloads come from; the system.
+
+        The system is the one the install's owner chose (recorded by prefetch); the upgrade names none, and
+        builds the one this computer installed.
+        """
         step = self.steps[key]
         values = {"firmware": ctx.settings(Settings).firmware} if any(p.name == "firmware" for p in step.params) else {}
         if key == "install":
             values["download_on_headset"] = "0" if ctx.recall("prefetch") == DOWNLOAD_HERE else "1"
+        if key in ("install", "prefetch"):
+            values[install.FLAVOUR] = ctx.recall(install.FLAVOUR)
         return values
 
     def prefetch(self, ctx: Context) -> None:
-        """Download everything the headset's build needs on this computer, when the owner chose so (recorded)."""
+        """Download everything the headset's build needs on this computer, when the owner chose so (recorded).
+
+        The install records the system the owner chose first: its downloads are that system's, and so is the
+        build.
+        """
+        flavour = install.flavour_ask(self.headset.flavours())
+        if ctx.engine.workflow == INSTALL and flavour is not None:
+            chosen = install.chosen_flavour(self.headset.flavours(), ctx.ask(flavour))
+            ctx.remember(chosen, key=install.FLAVOUR)
         here = ctx.ask(texts.DOWNLOADS).get("here") == "1"
         ctx.remember(DOWNLOAD_HERE if here else "")
         if not here:

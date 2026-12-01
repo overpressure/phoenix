@@ -110,8 +110,9 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 1. Download [the overpressure app](https://github.com/overpressure/overpressure#quick-start) for your computer
    and start it.
 2. Accept the disclaimer, add the PICO 4 with **+** and open it.
-3. Click **Install** and follow the app. It checks your computer and the headset, backs the headset up, then
-   installs. In between you switch on developer mode and USB debugging in PICO OS; the headset builds its new
+3. Click **Install** and follow the app. It asks which system the headset gets (SteamOS; overpressure OS, a
+   Steam-free system with open-source VR, is listed but not available yet), checks your computer and the headset,
+   backs the headset up, then installs. In between you switch on developer mode and USB debugging in PICO OS; the headset builds its new
    system itself, over your computer's internet connection (or from what your computer downloaded first, if you
    tick that before the start).
 4. When the app says so, unplug the headset and put it on.

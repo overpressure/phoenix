@@ -1028,6 +1028,28 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(install.command({"download_on_headset": "1"})[-1], "--download-on-headset")
         self.assertNotIn("--download-on-headset", install.command({"download_on_headset": "0"}))
 
+    def test_the_install_builds_the_system_the_owner_chose_and_the_upgrade_the_one_installed(self):
+        self.assertEqual([f.key for f in HEADSET.flavours()], ["steamos", "overpressure-os"])
+        self.assertEqual([f.available for f in HEADSET.flavours()], [True, False])  # overpressure OS: not yet
+        steps = {s.key: s for s in HEADSET.steps()}
+        for workflow, asked, chosen in (
+            ("install", ["flavour", "downloads"], "steamos"),
+            ("upgrade", ["downloads"], ""),
+        ):
+            ctx = mock.Mock()
+            ctx.engine.workflow = workflow
+            ctx.ask.side_effect = lambda ask: {"flavour": "steamos"} if ask.id == "flavour" else {"here": ""}
+            with mock.patch.object(self.plan, "run_step"):
+                self.plan.prefetch(ctx)
+            self.assertEqual([c.args[0].id for c in ctx.ask.call_args_list], asked)
+            kept = {c.kwargs.get("key", ""): c.args[0] for c in ctx.remember.call_args_list}
+            self.assertEqual(kept.get("flavour", ""), chosen)
+            ctx.recall.side_effect = lambda task, kept=kept: kept.get(task, "")
+            for key in ("prefetch", "install"):
+                words = steps[key].command(self.plan.step_values(ctx, key))
+                # The upgrade names none: dev install and dev prefetch take the one this computer installed.
+                self.assertEqual(words[-2:] == ["--flavour", "steamos"], bool(chosen), (workflow, key, words))
+
     def test_the_upgrade_asks_for_the_cable_only_when_the_headset_does_not_answer(self):
         ctx = mock.Mock()
         link = mock.Mock()

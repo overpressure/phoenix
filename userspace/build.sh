@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: Unlicense
 # The PICO 4's part of overpressure's build/build-userspace.sh, sourced by it: its prefix, the units and ELF
-# dependencies it leaves out besides the common ones, and its adaptation of the image root $T (docs/userspace.md).
+# dependencies it leaves out besides the common ones, and its adaptation of the image root $T (docs/userspace.md),
+# in every flavour; userspace/flavours/FLAVOUR.sh adds a flavour's own.
 # The image holds no file of PICO OS's: links to where they are on the headset (the data partition's copy, which the
 # install writes from the headset's own backup, and PICO OS's modem, dsp and bluetooth partitions, mounted read-only
 # at boot: userspace/stock-links.txt, docs/install.md#pico-oss-files). The headset's own factory data is read from
@@ -24,8 +25,8 @@ headset_snapshot() {
     cp "$source_dir/prebuilt/aarch64/pico4-reboot" "$source_dir/prebuilt/aarch64/pico4-splash" "$1/prebuilt/aarch64/"
 }
 
-# headset_files: the runtime's values, the prebuilt programs, the controllers' remapping, the links to PICO OS's
-# files and the GPU's firmware paths, before the session user.
+# headset_files: the runtime's values, the prebuilt programs, the links to PICO OS's files and the GPU's firmware
+# paths, before the session user. SteamOS's own parts are in userspace/flavours/steamos.sh.
 headset_files() {
     # The values overpressure's runtime sources, as the recovery has them. The rest of the PICO 4's files are the
     # project's packages (pico4-base, -power, -audio, -xr, -session, -checks).
@@ -33,19 +34,6 @@ headset_files() {
     for f in pico4-reboot pico4-splash; do
         install -o 0 -g 0 -m 0755 "$project/prebuilt/aarch64/$f" "$T/usr/bin/$f"
     done
-    # SteamVR reads its own remapping for pico_controller, whatever the profile names: the Frame
-    # controller's layout (pico4-session's /usr/share/pico4/frame-controller-remapping.json) joins Valve's
-    # layouts there.
-    python3 - "$T/opt/steamvr/resources/input/default_pico_controller_remapping.json" \
-        "$T/usr/share/pico4/frame-controller-remapping.json" <<'EOF'
-import json, sys
-path, ours = sys.argv[1], json.load(open(sys.argv[2]))
-remapping = json.load(open(path))
-remapping["layouts"] = [l for l in remapping["layouts"]
-                        if l.get("from_controller_type") != ours["from_controller_type"]] + [ours]
-with open(path, "w") as f:
-    json.dump(remapping, f, indent=2)
-EOF
     # PICO OS's files are not in the image (docs/install.md#pico-oss-files): links point to where they
     # are on the headset (userspace/stock-links.txt), the data partition's copy that the install writes
     # from the headset's own backup (/var/lib/pico4-stock) and PICO OS's modem, dsp and bluetooth
@@ -72,14 +60,4 @@ headset_system() {
     # the Frame's configuration instead.
     mkdir -p "$T/etc/systemd/system-generators"
     ln -sfn /dev/null "$T/etc/systemd/system-generators/zram-generator"
-}
-
-# headset_session: Steam Link's compatibility layer for the PICO 4's controllers.
-headset_session() {
-    # Steam Link's client takes the PICO 4's controllers for the Frame's through pico4-vrlink's
-    # compatibility layer (docs/session.md#steam-link), preloaded by its launcher only.
-    vrlink_run=$T/opt/steamvr/tools/vrlink/bin/linuxarm64/run_vrlink.sh
-    grep -qx '\./vrlink "\$@" &' "$vrlink_run" ||
-        { echo "$vrlink_run does not start vrlink as expected; check pico4-vrlink's preload" >&2; exit 1; }
-    sed -i 's|^\./vrlink "\$@" &$|LD_PRELOAD=/usr/lib/libpico4-vrlink-compat.so${LD_PRELOAD:+:$LD_PRELOAD} ./vrlink "$@" \&|' "$vrlink_run"
 }

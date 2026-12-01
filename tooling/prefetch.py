@@ -27,9 +27,11 @@ EXTRA = (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),)
 __all__ = ["HOST", "MANIFEST", "PACKAGE_CACHE", "local"]
 
 
-def prefetcher() -> prefetch.Prefetch:
-    """Return the PICO 4's prefetch (overpressure's, with its pins, its cache and its extra file)."""
-    return prefetch.Prefetch(codename="phoenix", cache=CACHE, pin=PIN, build_host=BUILD_HOST, extra=EXTRA)
+def prefetcher(flavour: str = "") -> prefetch.Prefetch:
+    """Return the PICO 4's prefetch for @p flavour (overpressure's, with its pins, its cache and its extra file)."""
+    return prefetch.Prefetch(
+        codename="phoenix", flavour=flavour, cache=CACHE, pin=PIN, build_host=BUILD_HOST, extra=EXTRA
+    )
 
 
 def manifest(cache: Path = CACHE) -> list[str]:

@@ -23,7 +23,7 @@ files come from the owner's own headset. This is a description of how the projec
 | Engineering ABL | PICO, in a public PICO Neo 3 OTA | URL and hash (`tooling/development/unlockfiles.py`) | `overpressure device fetch-unlock-files` | unlocking, development mode |
 | Firehose loader | PICO, in a public PICO Neo 3 package | URL and hash (`tooling/development/unlockfiles.py`) | the same command | EDL backups and restores |
 | The headset's calibration | the owner's headset | no | read from `persist`, on the headset, at run time | tracking, displays |
-| Holo Core and the Frame's packages, Steam's client, SteamVR | Valve, public package repositories without signatures | names and hashes (overpressure/packages' `headsets/phoenix/packages.lock`) | the system build, on their headset | the userspace, Valve's session |
+| Holo Core and the Frame's packages, Steam's client, SteamVR | Valve, public package repositories without signatures | names and hashes (overpressure/packages' `headsets/phoenix/steamos/packages.lock`) | the system build, on their headset | the userspace, Valve's session |
 | Valve's kernel | Valve, its public GPL source package; the project's changes in [overpressure/linux](https://github.com/overpressure/linux) | the pinned release (`kernel.json`) | the release's `Image.gz` and device tree, checked by hash, or built from its commit (`kernel build`) | the kernel |
 | The Steam client's updates, games | Valve, with the owner's own Steam account | no | Steam, on the headset | Steam |
 | Open source projects | their upstreams | recipes, pins and patches ([overpressure/packages](https://github.com/overpressure/packages)) | the packages release the system build downloads, or built from the recipes | Monado, gamescope and others |
