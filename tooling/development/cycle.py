@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from devices.phoenix.tooling import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, NO_DEBUGGING, USB_MODES, localconfig
-from overpressure.api.v2 import REPO, android, edl, qualcomm, usbaccess
+from overpressure.api.v2 import REPO, android, edl, progress, qualcomm, usbaccess
 from overpressure.api.v2 import backup as backups
 from overpressure.api.v2.fastboot import NOT_IN_FASTBOOT
 from overpressure.api.v2.process import Final
@@ -50,6 +50,12 @@ EDL_FROM_FASTBOOT = (
 ENGINEERING_LOCK = re.compile(
     r"^\s*(?:\(bootloader\)\s*)?Device unlocked\s*:\s*(?:yes|no|true|false)\s*$", re.IGNORECASE | re.MULTILINE
 )
+
+
+def pass_progress(line: str) -> None:
+    """Print a child's progress line as it comes (the installer reads them); its other lines stay in its log."""
+    if line.startswith(progress.PREFIX):
+        print(line, flush=True)
 
 
 class StoppedError(RuntimeError, Final):
@@ -441,6 +447,7 @@ class Cycle(Headset):
             ],
             4 * 3600,
             log=self.folder / "restore-all.log",
+            on_line=pass_progress,  # each partition as it goes: the installer shows how far it is
         )
         self.edl("reset", "--mode", "Reset", log="reset-final")
         self.drain()  # Linux: the loader resets only once its last message is read

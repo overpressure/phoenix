@@ -104,6 +104,7 @@ class HeadsetFixture(unittest.TestCase):
             firmware="test",
         )
         self.calls = []
+        self.streamed: list[tuple[list[str], Callable[[str], None] | None]] = []  # each call and its on_line
         self.edl = 0
         self.readback = self.boot
         self.edl_output = "Serial Number: EDL1"
@@ -133,10 +134,12 @@ class HeadsetFixture(unittest.TestCase):
         stdin: int | IO[bytes] | None = None,
         check: bool = True,  # noqa: ARG002  # process.run's keyword
         log: Path | None = None,
+        on_line: Callable[[str], None] | None = None,
     ) -> str:
         drain(stdin)  # a writer feeding the child waits for it to read
         words = [str(a) for a in argv]
         self.calls.append(words)
+        self.streamed.append((words, on_line))
         text = " ".join(words)
         output = ""
         if "reboot edl" in text:
@@ -246,6 +249,13 @@ class CycleTests(HeadsetFixture):
         self.assertEqual(command[command.index("--confirm-device") + 1], "ADB1")
         self.assertIn("--execute", command)
         self.assertNotIn("--partition", command)
+        # Its progress reaches the installer as each partition goes back, not only the evidence log.
+        self.assertIs(next(f for w, f in self.streamed if "restore-all" in w), cycle.pass_progress)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cycle.pass_progress("progress 42.0%: writing super (LUN 0)")
+            cycle.pass_progress("edl-ng: 12345 sectors written")
+        self.assertEqual(out.getvalue().splitlines(), ["progress 42.0%: writing super (LUN 0)"])
 
     def test_the_whole_backup_waits_for_the_headset_in_edl_and_writes_nothing_without_it(self):
         self.edl = 0
