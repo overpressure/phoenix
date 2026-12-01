@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from devices.phoenix.tooling import ADB_MODE, EDL_RESTART, FASTBOOT_MODE, NO_DEBUGGING, USB_MODES, localconfig
+from devices.phoenix.tooling.stock import debugstart
 from overpressure.api.v2 import REPO, android, edl, progress, qualcomm, usbaccess
 from overpressure.api.v2 import backup as backups
 from overpressure.api.v2.fastboot import NOT_IN_FASTBOOT
@@ -409,8 +410,12 @@ class Cycle(Headset):
 
         return self.until("PICO OS", seconds + settle, up)
 
-    def restore_all(self) -> None:
+    def restore_all(self, *, debug_start: bool = False) -> None:
         """Write the whole backup back over EDL (device restore-all), then reset the headset into PICO OS's first setup.
+
+        With @p debug_start the boot partition gets PICO OS's debug start instead of the backup's boot image
+        (tooling/stock/debugstart.py): its first start answers adb with USB debugging on, as after the restore
+        through overpressure's recovery, and the restore's bootloader step writes the backup's boot back.
 
         For a headset no bootloader starts any more, in EDL mode entered by hand. The device command opens the
         first session after that, whose handshake names the serial, and checks it before anything is written:
@@ -420,6 +425,12 @@ class Cycle(Headset):
         """
         self.s.require("adb_serial", "edl_serial")
         print(">> the whole backup written back over EDL", flush=True)
+        images: list[str | Path] = []
+        if debug_start:
+            stock, _boot = backups.verified_partition(self.s.path("backup"), "boot")
+            first = debugstart.build(self.s.path("backup"), stock, self.folder / debugstart.IMAGE)
+            images = ["--image", f"boot={first}"]
+            print(">> PICO OS's first start: its debug start, USB debugging on", flush=True)
         if self.edl_count() != 1:
             msg = (
                 "the headset is not the one device in EDL mode: hold both volume buttons while plugging USB into "
@@ -444,6 +455,7 @@ class Cycle(Headset):
                 "--execute",
                 "--confirm-device",
                 self.s.adb_serial,
+                *images,
             ],
             4 * 3600,
             log=self.folder / "restore-all.log",
@@ -466,6 +478,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument(
         "--restore-all", action="store_true", help="the whole backup written back over EDL, the headset in EDL mode"
     )
+    ap.add_argument(
+        "--debug-start",
+        action="store_true",
+        help="with --restore-all: PICO OS's first start a debug start, USB debugging on (its boot goes back with "
+        "--restore-only)",
+    )
     args = ap.parse_args(argv)
     settings = localconfig.load()
     folder = ROOT / "out" / ("cycle-" + dt.datetime.now(dt.UTC).astimezone().strftime("%Y%m%d-%H%M%S"))
@@ -474,7 +492,7 @@ def main(argv: list[str] | None = None) -> int:
     code = 0
     try:
         if args.restore_all:
-            cycle.restore_all()
+            cycle.restore_all(debug_start=args.debug_start)
             print(f"PASSED: evidence in {folder}", flush=True)
             return 0
         if not args.restore_only:

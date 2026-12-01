@@ -257,6 +257,24 @@ class CycleTests(HeadsetFixture):
             cycle.pass_progress("edl-ng: 12345 sectors written")
         self.assertEqual(out.getvalue().splitlines(), ["progress 42.0%: writing super (LUN 0)"])
 
+    def test_the_whole_backup_can_start_pico_os_with_its_debug_start(self):
+        self.edl = 1
+        first = self.folder / "first-start-boot.img"
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(cycle.backups, "verified_partition", return_value=(self.folder / "boot.bin", b"boot")),
+            patch.object(cycle.debugstart, "build", return_value=first) as build,
+        ):
+            self.make().restore_all(debug_start=True)
+        build.assert_called_once()
+        command = next(w for w in self.calls if "restore-all" in w)
+        self.assertEqual(command[command.index("--image") + 1], f"boot={first}")
+        self.calls.clear()
+        self.edl = 1  # the reset took it out of EDL mode
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.make().restore_all()
+        self.assertNotIn("--image", next(w for w in self.calls if "restore-all" in w))  # the backup's own boot
+
     def test_the_whole_backup_waits_for_the_headset_in_edl_and_writes_nothing_without_it(self):
         self.edl = 0
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "nothing was written"):
@@ -266,7 +284,7 @@ class CycleTests(HeadsetFixture):
         with (
             patch.object(cycle, "ROOT", self.root),
             patch.object(cycle.localconfig, "load", return_value=self.settings),
-            patch.object(cycle.Cycle, "restore_all", lambda _c: restored.append(True)),
+            patch.object(cycle.Cycle, "restore_all", lambda _c, **_kw: restored.append(True)),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(cycle.main(["--restore-all"]), 0)
