@@ -1,0 +1,172 @@
+# Using the headset
+
+**TL;DR.** The PICO 4 starts straight into Valve's VR session, as the Steam Frame does: SteamVR with the Steam
+client's library, store and games, without a PC. The first start asks for the language, the time zone, Wi-Fi and the
+controllers; then you sign in to Steam. Overpressure Settings, a tab in SteamVR's dashboard, sets the lens distance
+and pairs controllers. How each part works is in [the internals](../internals/README.md).
+
+## Starting and standby
+
+- **Switching it on.** The system starts by itself; the start picture shows about 5 seconds into the start, and the
+  VR session is there when you pick the headset up, with nothing to press.
+- **Taking it off.** The lenses go dark when you take the headset off and come back at once, without flicker, when
+  you put it on again. The microphone is muted while the headset is off your head.
+- **A session that stops** starts again by itself after a few seconds. Quitting a game keeps the session.
+- **Plugged in while off,** the headset starts in charger mode: the lenses show the battery while it charges.
+
+## The first start
+
+Before the first sign-in a panel in front of you sets the headset up, in the Steam client's 31 languages
+([how it works](../internals/onboarding.md)):
+
+1. **Welcome**, with the controllers' state. **Skip** here leaves the setup for good.
+2. **Language**: the Steam client's languages, by their own names.
+3. **Time zone**: the Steam client's zones.
+4. **Network**: the Wi-Fi networks, strongest first. A password page with SteamVR's keyboard; a refused password
+   shows the reason and the password page again. A hidden network's name comes first.
+5. **Controllers**: see [pairing](#pairing-a-controller).
+6. **Lens distance**: see [the lens distance](#the-lens-distance).
+
+**Done** on the last page starts the Steam client. Its first start unpacks it on the headset, then it downloads its
+current version (about 650 MB), installs it and restarts, once per release. Then you sign in with your Steam account.
+The Steam Frame's own guided tour does not run on the PICO 4.
+
+## Controllers
+
+The controllers are PICO's own, tracked in 6DoF by their light rings. Buttons, sticks, triggers, touch and vibration
+work; their battery shows in SteamVR in steps of 20 %.
+
+| Button | What it does |
+| --- | --- |
+| PICO button (right), menu button (left) | opens or closes the dashboard |
+| the same, pressed twice | turns the room view on or off |
+| PICO button, held | recentres the view |
+| Capture button (right) | takes a screenshot, as on PICO OS |
+
+The controller's beam is a mouse in the dashboard and on the desktop; one controller is enough:
+
+| Input | Beam |
+| --- | --- |
+| Trigger | left click |
+| Joystick click | right click |
+| Grip | middle click |
+| A or X | home (no effect, as on the Steam Frame) |
+| B or Y | back |
+| Joystick | scroll |
+
+In games the controllers are SteamVR's PICO 4 controllers: a game gets its own bindings for them, or those of the
+Touch, Index or Vive controllers remapped.
+
+### Pairing a controller
+
+Controllers paired under PICO OS connect as they are. A new controller, one paired to another headset, or one you
+unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
+
+- **In the first-run setup**, with no controller connected, the headset listens for one controller after the other,
+  a minute each: hold the **Trigger** and the **PICO button** together for about 6 seconds. With one controller
+  connected, point it at **Pair** to pair the other.
+- **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a missing one. With
+  no controller connected 20 seconds after the start, this page comes up in front of you by itself and listens for
+  one controller after the other; it goes once both are connected.
+
+After a short sleep of the headset the controllers reconnect by themselves; after hours asleep or off, press a
+button on each.
+
+## The lens distance
+
+The lenses have no wheel: a motor moves them. **Overpressure Settings → Lens distance** moves them with a slider and
+±0.5 mm buttons, from 58 to 72 mm, as on PICO OS; the picture follows. Four presets keep your distances: press one to
+move to it, hold it for a second to store the current distance. Closer than 62 mm goes only once you tick the box of
+the warning that the lenses can press on your nose; the PICO 4 is made for 62 to 72 mm. The first-run setup's lens
+page works the same way ([how it works](../internals/xr/lenses.md)).
+
+## The room, the play area and the room view
+
+- **Tracking** is PICO OS's own head tracker: it needs light and a room with something to see.
+- **Rooms.** The headset keeps each room it has seen, with your play area, on the headset itself. It recognises a
+  known room about a second after it starts; a room it does not recognise within 10 seconds is a new room, until it
+  recognises the saved one. Rooms stay through restarts and upgrades.
+- **The play area.** When a game starts in a new room, SteamVR asks you to set up the play area, and finds the floor
+  by itself; SteamVR's **Space Setup** does it at any time.
+- **Recentring** (PICO button held) turns only the seated view; the play area stays.
+- **The room view** shows the room in colour around you (the dashboard's camera button, or the system button pressed
+  twice). It is SteamVR's own room view, fed from the headset's cameras ([how it works](../internals/xr/room-view.md)).
+
+## Steam and games
+
+- **The library and the store** are the Steam client's, as on the Steam Frame. Updates of the client come by
+  themselves at every start.
+- **Windows games** run through Proton and FEX. Heavy games are limited by the headset's GPU; SteamVR's reprojection
+  keeps the picture at the display's rate when a game runs slower. Beat Saber is playable. For games where Valve
+  recommends Proton Experimental, which crashes on this GPU, the headset picks Proton's stable version; your own
+  choice of Proton for a game stays.
+- **Android games** (games with an Android build, such as Cubism) start like any other game, through Valve's Lepton,
+  as on the Steam Frame.
+- **Refresh rate.** Apps start at 72 Hz, the Steam Frame's default; SteamVR's settings and a game can switch to
+  90 Hz. A switch shows a short black fade.
+- **Large games** use compressed memory when the headset's 8 GB run out. A game that needs more than the headset has
+  runs slowly or is closed; PC games that large are better streamed from a PC.
+- **Steam's performance overlay** shows over games in the lenses, not over Steam's own panel and not in screenshots.
+
+## Steam Link
+
+PC VR streams to the headset through Steam Link, from SteamVR's menu, as on the Steam Frame. The PC sees PICO 4
+controllers. The picture comes about 12 seconds after the start; ending Steam Link returns to the headset's own
+session. Tested over Wi-Fi from a PC with an NVIDIA graphics card: picture, sound, head tracking and controllers,
+about 22 minutes at 90 frames per second in one run ([how it works](../internals/steam-link.md)).
+
+## The desktop
+
+Steam's **+ → Launch Program → Desktop** opens KDE Plasma in a window in VR, as on the Steam Frame; one controller is
+the whole mouse. **Return to Gaming Mode** on the desktop closes it. Start it only once at a time: a second Desktop
+while one runs leaves Plasma black. Apps from Flathub install through Discover and stay through upgrades
+([how it works](../internals/desktop.md)).
+
+## Wi-Fi, Bluetooth and the USB cable
+
+- **Wi-Fi** is set up in the first-run setup, later in the Steam client's settings, which also have proxies and
+  captive portals. A saved network reconnects by itself within a minute after a restart.
+- **Bluetooth** devices pair in the Steam client's settings: a Steam Controller pairs there, and a Nintendo Switch
+  Pro controller pairs; headphones are not tested yet.
+- **Internet over the USB cable.** A computer can share its internet connection with the headset over the cable
+  ([how](../internals/network.md#internet-over-usb)).
+- **Docks.** A USB-C dock with a charger charges the headset; its USB devices and Ethernet work. A monitor on it is
+  detected, but nothing shows on it yet.
+
+## Sound
+
+The speakers play as loud as on PICO OS, with the volume keys; as on PICO OS there is no volume cap. The microphone
+records at PICO OS's level and is muted while the headset is off your head. Steam's own screen reader can be turned
+on in its settings ([how it works](../internals/audio.md)).
+
+## Sleep and battery
+
+- **Sleep.** Steam puts the headset to sleep; the power key wakes it, and the session goes on where it was.
+- **Battery.** SteamVR shows the headset's battery level and whether it charges.
+- **Charging.** USB-C PD chargers charge at up to 9 V. A computer's standard USB port gives too little: the battery
+  drains during a session even with the cable in.
+- **Low battery.** The headset switches itself off below 1 %, also while it charges, and at 4 % or less when it is
+  not charging and the lenses have been dark for a minute, as PICO OS does. Plugged in while off, it starts in
+  charger mode and charges.
+- **How long a charge lasts** is not measured yet.
+
+## The fan and heat
+
+The fan runs as on PICO OS: at 30 % up to 70 °C, then at 45, 60 and 75 % from 70, 85 and 90 °C, and at full speed
+when any sensor reaches 95 °C. About 10 minutes of a demanding game stay below 80 °C; much longer sessions are not measured
+yet. The headset switches itself off when the fan has stopped or does not answer and it stays very hot, and when the
+battery is above 59 °C, as PICO OS does ([the limits](../internals/cooling.md#hardware-limits)).
+
+## Passwords and your data
+
+- **No password** is set at the start. Steam's **Developer → Set user password**, or a terminal on the desktop, sets
+  one for the `steamos` user; administrator tasks then ask for it. The system itself stays read-only, as on SteamOS
+  ([security](../internals/security.md)).
+- **Your data** (the Steam login, games, Wi-Fi passwords) is on the headset unencrypted. Before you sell or return
+  it, go back to PICO OS ([installing](install.md#back-to-pico-os)).
+
+## Updates
+
+The system is updated from the overpressure app on a computer (**Upgrade**), which keeps your data, Wi-Fi, rooms and
+Steam sign-in. Steam's own system update says the system is up to date. The Steam client, its games, Proton and the
+Android runtime update through Steam; SteamVR updates only with a new system.

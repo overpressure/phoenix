@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4's downloads, on this computer before the install writes the headset (docs/install.md#downloads-first).
+"""The PICO 4's downloads, made before the install writes the headset (docs/internals/installed-system.md).
 
     overpressure --device phoenix dev prefetch    into cache/headset/phoenix, each file checked
 

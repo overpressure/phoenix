@@ -20,7 +20,7 @@ freestanding and link no library.
 
 The build downloads and builds other projects (Valve's packages, Alpine's packages and others) and
 overpressure's host tools fetch adb, fastboot and edl-ng. None of them is in the repository or published by
-the project. Where each vendor file comes from is in [docs/distribution.md](docs/distribution.md).
+the project. Where each vendor file comes from is in [docs/internals/distribution.md](docs/internals/distribution.md).
 
 ## The packages
 

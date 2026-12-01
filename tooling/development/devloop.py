@@ -23,7 +23,7 @@ results live in out/dev/.
   overpressure dev normal            from overpressure's recovery into the installed system
   overpressure dev installed         connect to the running installed system
   overpressure dev check             the acceptance checks on the installed system
-  overpressure dev release-check     the automated part of docs/release-checklist.md
+  overpressure dev release-check     the automated part of docs/develop/releasing.md#release-checklist
   overpressure dev support-bundle    logs for a bug report, identifiers masked
   overpressure dev ssh COMMAND...    run a command on the headset
   overpressure dev reboot            what misc and boot select, also from fastboot
@@ -136,13 +136,14 @@ def source_date_epoch() -> int:
     return int(found) if found.isdigit() else int((HERE / "headset.json").stat().st_mtime)
 
 
-#: A release boots to the graphical target within this (docs/release-checklist.md; 10 to 11 s measured).
+#: A release boots to the graphical target within this (docs/develop/releasing.md#release-checklist; 10 to 11 s
+#: measured).
 MAX_BOOT_SECONDS = 13.0
 #: pico4-suspend-check's result on the headset; SSH over USB drops at the wake, so the check runs detached.
 SUSPEND_RESULT = "/run/pico4-suspend-check.json"
 #: The check takes about a minute (two tones, a 20 s suspend); the link comes back within seconds.
 SUSPEND_DEADLINE_SECONDS = 240
-#: The still gate runs on a session that has been up this long (docs/release-checklist.md): the
+#: The still gate runs on a session that has been up this long (docs/develop/releasing.md#release-checklist): the
 #: acceptance check restarts SteamVR, and a tracker just started still settles.
 SETTLED_SECONDS = 120
 #: Seconds since SteamVR became active, on the headset.
@@ -367,7 +368,7 @@ class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
         return {"kernel": f"Linux version {release} "}
 
     def boot_image(self) -> Path:
-        """Build the installed system's boot image from what the steps before made (docs/install.md).
+        """Build the installed system's boot image from what the steps before made (docs/internals/installed-system.md).
 
         Valve's kernel, its device tree and the command line that starts the system image in super:
         no recovery, no keys and no firmware (the system image holds them).
@@ -391,7 +392,7 @@ class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
         return out
 
     def release_check(self, *, attended: bool = False) -> int:
-        """Run the automated checks of docs/release-checklist.md on the installed system with a session up.
+        """Run the release checklist's automated checks, with a session up (docs/develop/releasing.md).
 
         Each runs whatever the others found, and the result file is the release's record.
         """
@@ -428,7 +429,7 @@ class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
         (folder / "result.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
         failed = [k for k, v in results.items() if v == "failed" or (isinstance(v, dict) and v["status"] == "failed")]
         print(f"{folder / 'result.json'}: " + (f"FAILED {', '.join(failed)}" if failed else "automated checks passed"))
-        print("The worn checks stay yours: docs/release-checklist.md")
+        print("The worn checks stay yours: docs/develop/releasing.md#release-checklist")
         return 1 if failed else 0
 
     def wait_settled(self) -> None:
@@ -442,7 +443,7 @@ class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
             self.clock.sleep(SETTLED_SECONDS - age)
 
     def suspend_check(self) -> dict:
-        """Run pico4-suspend-check detached and wait for its result file (docs/hardware-testing.md).
+        """Run pico4-suspend-check detached and wait for its result file (docs/develop/hardware-testing.md).
 
         SSH over USB drops at the wake, which would end a check run in the SSH session itself.
         """
@@ -555,7 +556,9 @@ class Commands(devcli.DevCommands):
         sub.add_parser(
             "boot-image", help="out/kernel/valve-boot.img from out/kernel, out/dev and the backup's recovery"
         )
-        release = sub.add_parser("release-check", help="the automated part of docs/release-checklist.md")
+        release = sub.add_parser(
+            "release-check", help="the automated part of the release checklist (docs/develop/releasing.md)"
+        )
         release.add_argument("--attended", action="store_true", help="also what needs someone near: tones, a suspend")
         bundle = sub.add_parser("support-bundle", help="logs for a bug report, identifiers masked, into out/support")
         bundle.add_argument("--output", type=Path)

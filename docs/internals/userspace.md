@@ -3,12 +3,14 @@
 | | |
 | --- | --- |
 | What | The Steam Frame's ARM64 SteamOS userspace (systemd 257.7, SteamOS services, gamescope, PipeWire, NetworkManager, the Steam client, SteamVR) with the PICO 4's adaptations, on Valve's kernel ([kernel.md](kernel.md)) |
-| How | Packages from Valve's Holo Core aarch64 preview and the Frame's hotfix repository plus the project's own, locked by SHA-256, installed into a reproducible image root on the headset; its file system is made straight in `super`, read-only, with data in `userdata` ([install.md](install.md)) |
-| Code | [userspace/packages.json](../userspace/packages.json), [overpressure's build/build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh), [overpressure's build/build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
-| State | Reaches `running` with no failed units on the headset; the XR stack ([xr.md](xr.md)) and Valve's VR session ([session.md](session.md)) run in it |
+| How | Packages from Valve's Holo Core aarch64 preview and the Frame's hotfix repository plus the project's own, locked by SHA-256, installed into a reproducible image root on the headset; its file system is made straight in `super`, read-only, with data in `userdata` ([installed-system.md](installed-system.md)) |
+| Code | [userspace/packages.json](../../userspace/packages.json), [overpressure's build/build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh), [overpressure's build/build-system-image.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-system-image.sh); the image's definition (`packages.txt`, `pacman.conf`, `packages.lock`) and the project's packages in [overpressure/packages](https://github.com/overpressure/packages), at the release `userspace/packages.json` pins |
+| State | Reaches `running` with no failed units on the headset; the XR stack ([xr/README.md](xr/README.md)) and Valve's VR session ([session.md](session.md)) run in it |
 
 The recovery initramfs ([recovery.md](recovery.md)) is overpressure's recovery in `recovery`, where the system is
 installed and rescued. Flash storage stays read-only, except the installed system's data partition.
+
+Audio is in [audio.md](audio.md), the network over USB and Wi-Fi in [network.md](network.md).
 
 ## Where the packages come from
 
@@ -66,7 +68,7 @@ repository moves on and nothing is signed. SteamVR is one of these packages, so 
 package's current file. A release rebuilds only while every locked hotfix package is still published, or from a build
 root whose package cache (`BUILD_ROOT/packages/environment/var/cache/pico4-pkgs`) and databases still hold them. Otherwise a clean
 build fails the lock until the lock moves to what Valve publishes
-([releasing.md](releasing.md#moving-to-new-upstream-versions)). There is no mirror: Valve's packages
+([releasing.md](../develop/releasing.md#moving-to-new-upstream-versions)). There is no mirror: Valve's packages
 may not be redistributed.
 
 **What updates by itself.** The system image is read-only and Valve's updater is not installed (`atomupd-manager` is a
@@ -142,20 +144,20 @@ here.
 | Package | Content | Details |
 | --- | --- | --- |
 | `pico4-graphics-tests` | the native Vulkan test | [graphics.md](graphics.md) |
-| `sm8250-hexagonrpc` | hexagonrpcd with the project's patches, for the DSPs | [xr.md](xr.md) |
-| `pico4-monado` | Monado 25.1.0 with the PICO 4 driver and `pico4-cam` | [xr.md](xr.md) |
-| `pico4-basalt` | Basalt for Monado's VIT interface, built for `armv8.2-a` | [xr.md](xr.md) |
+| `sm8250-hexagonrpc` | hexagonrpcd with the project's patches, for the DSPs | [xr/imu.md](xr/imu.md) |
+| `pico4-monado` | Monado 25.1.0 with the PICO 4 driver and `pico4-cam` | [xr/README.md](xr/README.md) |
+| `pico4-basalt` | Basalt for Monado's VIT interface, built for `armv8.2-a` | [xr/head-tracking.md](xr/head-tracking.md#basalt) |
 | `pico4-swapchain-usage` | the stock path's frame pacing and compressed scanout in SteamVR's compositor | [session.md](session.md) |
-| `overpressure-gamescope` | the Frame's gamescope 3.16.28 with a fix for a crash when a game starts, and the laser's click as the left button for windows that are not Steam's | [session.md](session.md#the-desktop) |
+| `overpressure-gamescope` | the Frame's gamescope 3.16.28 with a fix for a crash when a game starts, and the laser's click as the left button for windows that are not Steam's | [desktop.md](desktop.md) |
 | `pico4-vrlink` | `vrlink` support for Steam Link | [session.md](session.md) |
-| `pico4-power` | fan control, the battery guard and the power key, as on PICO OS; its preset enables their services | [cooling.md](cooling.md), [install.md](install.md#power-key) |
-| `overpressure-spa-alsa` | PipeWire's ALSA plugin at Valve's 1.6.8 with the capture fix of [Audio](#audio), installed over `pipewire-audio`'s by its pacman hook | this document |
+| `pico4-power` | fan control, the battery guard and the power key, as on PICO OS; its preset enables their services | [cooling.md](cooling.md), [installed-system.md](installed-system.md#power-key) |
+| `overpressure-spa-alsa` | PipeWire's ALSA plugin at Valve's 1.6.8 with the capture fix of [Audio](audio.md), installed over `pipewire-audio`'s by its pacman hook | [audio.md](audio.md) |
 | `overpressure-gtk2` | GTK 2 for the Steam client | [session.md](session.md) |
 | `overpressure-mangohud` | MangoHud's mangoapp, the client's performance overlay | [session.md](session.md) |
 | `overpressure-libdisplay-info` | libdisplay-info 0.1 for Valve's Mesa | [kernel.md](kernel.md#valves-mesa) |
 
 External sources are pinned by commit or hash; patches lie next to each PKGBUILD, the project's own sources in
-[src/](../src/).
+[src/](../../src).
 
 ## How the installed system starts
 
@@ -170,14 +172,14 @@ systemd   257.7: udev devnode rules, read-only sweep, overpressure-usb-link (USB
 ```
 
 [`preinit`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/preinit) runs as PID 1 until it executes systemd;
-[install.md](install.md#how-it-starts) has its steps; it is overpressure's ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#how-it-starts)), with the
+[installed-system.md](installed-system.md#how-it-starts) has its steps; it is overpressure's ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#how-it-starts)), with the
 PICO 4's hooks from `pico4-base` (charger mode; PICO OS's firmware partitions, the head tracker's root and the boot
 indication). A failure before systemd reboots into `recovery`. systemd's
 device monitor listens to udev only when `/dev` is a devtmpfs or udev already runs; the stock kernel has no devtmpfs,
 so the system runs only on Valve's kernel.
 
 Apps the owner adds come from Flathub through Discover in Desktop mode, as on SteamOS
-([session.md](session.md#the-desktop)), or as containers through Podman; the system image stays read-only.
+([desktop.md](desktop.md)), or as containers through Podman; the system image stays read-only.
 
 What the system keeps:
 
@@ -193,7 +195,7 @@ What the system keeps:
   units and reboot to fastboot after 30 s (`overpressure.emergency_delay`). A crashed PID 1 reboots (`CrashAction=reboot`);
   stop timeouts are 15 s. systemd arms the SoC's watchdog (30 s; its bark panics, so a stopped PID 1 restarts the
   headset after about 33 s). The third boot in a row that never reached the graphical target goes to overpressure's
-  recovery ([boot attempts](install.md#boot-attempts)).
+  recovery ([boot attempts](installed-system.md#boot-attempts)).
 - **Kernel panics.** `panic=5`; the firmware refuses the warm reset, and the tree's PS_HOLD reset restarts the
   headset, about 40 s from a forced panic to SSH.
 - **Logs.** `systemd-pstore.service` is masked, so pstore logs stay for overpressure's recovery to export. preinit
@@ -208,19 +210,19 @@ What the system keeps:
 ## Flavours
 
 The install asks which system the headset gets, a flavour
-([overpressure's flavours](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#flavours)),
+([overpressure's flavours](https://github.com/overpressure/overpressure/blob/main/docs/develop/adding-a-headset.md)),
 listed in `headset.json`:
 
 | Flavour | What it is | State |
 | --- | --- | --- |
-| SteamOS (`steamos`) | this document: Valve's SteamOS userspace with the PICO 4's adaptations | the default |
-| overpressure OS (`overpressure-os`) | Linux with open-source VR in place of Steam and SteamVR ([overpressure/overpressure#40](https://github.com/overpressure/overpressure/issues/40)) | shown, not available yet |
+| SteamOS (`steamos`) | this page: Valve's SteamOS userspace with the PICO 4's adaptations | the default |
+| overpressure OS (`overpressure-os`) | Linux with open-source VR in place of Steam and SteamVR ([its issue](https://github.com/overpressure/overpressure/issues/40)) | shown, not available yet |
 
 Every flavour shares the kernel, overpressure's recovery and the PICO 4's packages for its hardware. A flavour's
 image definition is overpressure/packages' `headsets/phoenix/<flavour>/` (a release before flavours has SteamOS's
 in `headsets/phoenix/`), its part of the build overpressure's `build/flavours/<flavour>.sh`, and the PICO 4's own
-part [userspace/flavours/steamos.sh](../userspace/flavours/steamos.sh) (SteamVR's controller remapping and Steam
-Link's layer); [userspace/build.sh](../userspace/build.sh) is every flavour's. The installed system records its
+part [userspace/flavours/steamos.sh](../../userspace/flavours/steamos.sh) (SteamVR's controller remapping and Steam
+Link's layer); [userspace/build.sh](../../userspace/build.sh) is every flavour's. The installed system records its
 flavour (`flavour=` in `/usr/share/pico4/version`); an upgrade builds the same one, and another one means
 installing again.
 
@@ -233,7 +235,7 @@ installing again.
   `basic.target` after 90 s. The image replaces it with a self-bind of `/home` on the data partition, which keeps the
   offload bind mounts (`steamos-offload.target`) working; their source directories are created in the image.
 - **USB.** `overpressure-usb-link.service` sets up the same gadget as overpressure's recovery
-  ([install.md](install.md#how-it-starts)); `/tmp/usb_gadget_block` makes the Frame's Type-C plug handler leave it
+  ([installed-system.md](installed-system.md#how-it-starts)); `/tmp/usb_gadget_block` makes the Frame's Type-C plug handler leave it
   alone. systemd-networkd configures the USB link, NetworkManager every other interface.
 - **Masked units.** `systemd-firstboot` (would wait for console input), `systemd-pstore`, `systemd-boot-update`,
   `systemd-repart`, `steamos-dump-info` (needs the Frame's EEPROM and EFI boot configuration),
@@ -253,8 +255,8 @@ installing again.
 
 ## Build
 
-The headset builds it itself ([install.md](install.md#built-on-the-headset)), in a build host that runs the same
-script. In the build container, as root ([docs/tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#linux-root-steps)), it checks the packages and
+The headset builds it itself ([installed-system.md](installed-system.md#built-on-the-headset)), in a build host that runs the same
+script. In the build container, as root ([Linux-root steps](https://github.com/overpressure/overpressure/blob/main/docs/internals/steps.md)), it checks the packages and
 writes the manifest (`make userspace` runs the same with the defaults):
 
 ```sh
@@ -263,7 +265,7 @@ overpressure container run -- bash overpressure/build/build-userspace.sh devices
 ```
 
 `build-userspace.sh BUILD_ROOT OUTPUT_DIR [OPTIONS]`. The image holds no file of PICO OS's, only links to where
-they are on the headset ([install.md](install.md#pico-oss-files)):
+they are on the headset ([installed-system.md](installed-system.md#pico-oss-files)):
 
 | Option | Effect |
 | --- | --- |
@@ -305,7 +307,7 @@ The outputs are the image root in `BUILD_ROOT` (the overlay's upper layer over t
 overpressure/packages release (tag and commit) or local checkout it was built from, the SHA-256 of every repository
 database, package, GPU firmware and sensor-data file, and the installed package versions; the hardware runner selects its checks from it. Its SHA-256 names the build: the
 image carries it in `/usr/share/pico4/userspace-build.sha256`. Keep the output private. Build hosts and
-timings are in [development.md](development.md).
+timings are in [development.md](../develop/development.md).
 
 ### Reproducible builds
 
@@ -329,7 +331,7 @@ so its image differs from a clean build's in them.
 ## Run
 
 The headset builds the system and makes it the read-only file system in `super`, with data in `userdata`
-([install.md](install.md)):
+([installed-system.md](installed-system.md)):
 
 ```sh
 overpressure dev recovery
@@ -355,8 +357,8 @@ JSON, exit status 0 when it passed. It waits up to 180 s for the boot to settle,
 
 `devices.phoenix.tooling.userspace.validate_check` validates the JSON on the host. After a failure the device-side
 deadlines return overpressure's recovery to fastboot, and `overpressure dev reboot` starts it again
-([hardware-testing.md](hardware-testing.md#development-mode)). `hwtest flash-run` and `cycle` verify the recovery and the
-way back on the stock kernel ([hardware-testing.md](hardware-testing.md)).
+([hardware-testing.md](../develop/hardware-testing.md#development-mode)). `hwtest flash-run` and `cycle` verify the recovery and the
+way back on the stock kernel ([hardware-testing.md](../develop/hardware-testing.md)).
 
 ## The headset's own data
 
@@ -379,111 +381,6 @@ The files belong to Android's `system` user, uid 1000, which is `steamos` here, 
 them. Nothing is written: the sensors process rewrites its registry at every start (each group to `temp.json`,
 renamed over the group), and `sm8250-hexagonrpc`' `hexagonrpcd` takes those writes and drops them, so the IMU comes in
 about 1 s and the DSP runs from the registry in persist.
-
-## Internet over USB
-
-[`overpressure-usb-internet.service`](https://github.com/overpressure/packages/blob/main/common/overpressure-base/overpressure-usb-internet.service) adds the PC's end
-of the link (`overpressure.host_ip=`, default 172.16.42.2) to the USB link's network file (`50-overpressure-usb.network`) as default
-gateway and DNS server, at route metric 2048, below NetworkManager's Wi-Fi and Ethernet routes. Without sharing on the
-PC that route leads nowhere. `systemd-timesyncd` corrects the clock once a time server answers.
-
-On Windows, internet connection sharing (ICS) shares one connection with the headset's adapter ("UsbNcm Host
-Device"). ICS renumbers the shared adapter to 192.168.137.1 unless its `ScopeAddress` keeps it at 172.16.42.2, which
-overpressure's script sets. In an elevated PowerShell 7, with the headset's link up:
-
-```sh
-pwsh -File overpressure/windows-share-internet.ps1            # share the default route's adapter
-pwsh -File overpressure/windows-share-internet.ps1 -Off       # sharing off, 192.168.137.1 restored
-```
-
-[`windows-share-internet.ps1`](https://github.com/overpressure/overpressure/blob/main/overpressure/windows-share-internet.ps1) turns off any existing sharing (ICS shares one
-connection per PC), sets `ScopeAddress` and shares the default route's adapter (or `-Internet NAME`). Sharing survives
-the headset's reboots and the NCM initialization of a recovery on the stock kernel. ICS's DNS proxy does not answer EDNS0, so
-`systemd-resolved` falls back to plain UDP only about 30 s after boot; lookups are quick after that.
-
-## Wi-Fi
-
-The kernel's ath11k drives the QCA6390 with PICO OS's firmware and board data from PICO's public package (modem and
-bluetooth partitions); only the addresses are the headset's, from `persist`. NetworkManager uses the Frame's iwd
-backend. ath11k's first probe, while the kernel starts, finds no firmware;
-[`wlan-probe`](https://github.com/overpressure/packages/blob/main/sm8250/sm8250-base/wlan-probe) probes the chip again once the system image is
-mounted ([install.md](install.md#how-it-starts)), and [`wlan-address`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-base/wlan-address)
-sets `wlan0`'s address before NetworkManager starts. WPA2 and WPA3 networks join and reconnect after a reboot
-([kernel.md](kernel.md#results)).
-
-## Audio
-
-The card `PICO4` is mainline's SM8250 machine driver with the PICO's routing in the device tree
-([kernel.md](kernel.md)): two WSA8810 speakers on the WSA macro's SoundWire (units 1 and 2), the WCD9380 on the RX and
-TX SoundWire buses (units 4 and 3), the LPASS macros and the DSP's APR services (AFE, ASM, ADM). Bring-up:
-
-1. `pico4-adsp` boots the ADSP through remoteproc (`remoteproc-boot`).
-2. `pico4-audiopd` starts the audio process on upstream FastRPC ([`audiopd`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-audio/audiopd),
-   `/dev/fastrpc-adsp`): `hexagonrpcd -P` creates it with `FASTRPC_IOCTL_INIT_CREATE_STATIC`, backed by the stock
-   remote heap (12 MiB of CMA), which the driver gives to the DSP's VMs (LPASS, ADSP heap) as the stock tree does.
-3. [`lpass-macros`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-audio/lpass-macros) probes the VA macro again once the audio
-   process runs: its probe votes the LPASS hardware through the AFE, which refuses until then, and a failed probe is
-   final. The driver has no bind file, so it uses the platform bus's `drivers_probe`. The other macros, the SoundWire
-   buses and the card follow.
-
-The UCM profile ([`ucm2/conf.d/sm8250/PICO4.conf`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-audio/PICO4.conf))
-has PICO OS's routes and levels under mainline's control names. Playback is on MultiMedia1 (PCM 0), capture on
-MultiMedia2 (PCM 1): mainline's ASM front end runs one stream at a time. Speaker voltage and current sense stays off.
-PICO OS's speaker protection is off too (`speaker.prot.enable=false`), and PICO OS has no volume cap
-([cooling.md](cooling.md#hardware-limits)).
-
-**Calibration.** PICO OS's calibration reaches the ADSP through the PICO's q6 calibration driver
-([`q6calibration-pico4.c`](https://github.com/overpressure/linux/blob/phoenix/7.2/sound/soc/qcom/qdsp6/q6calibration-pico4.c), the kernel commit “ASoC: qcom: q6: PICO OS's audio calibration”), which does what the
-stock kernel does with the blocks PICO OS's HAL hands it:
-
-1. At image build, `pico4-audiocal export` reads PICO OS's calibration database and writes
-   `/usr/lib/firmware/qcom/sm8250/pico4/audio-calibration.bin`: the custom topologies, and per path its AFE port, ADM
-   topology and parameters (processing blocks and the volume table's step 0). The speakers (WSA_CODEC_DMA_RX_0) get
-   topology 0x11000003 with 1376 bytes of parameters, the microphone (TX_CODEC_DMA_TX_3) 0x10010315 with 728.
-2. The driver maps a buffer through the audio SMMU stream and registers the custom topologies with the ADSP core
-   (earlier ones dropped first, as the stock driver does). The ADSP accepts it only once PICO OS's audio process runs
-   and on some boots a while later, so `pico4-lpass-macros` probes the driver again every 2 s once the card is up, for
-   up to a minute. Without it the sound has none of PICO's processing.
-3. q6routing opens each calibrated path with its topology and sends its parameters in band after the open. A path
-   without calibration, or whose topology the ADSP refuses, keeps the null topology.
-
-**The card as the stock kernel runs it.** Every device path, with PICO's processing, runs at 16 bits (the kernel commit “ASoC: qcom: the DSP's stream and port as the stock kernel runs them”; the
-stock back end reads S16_LE although PICO OS's platform configuration names 24 for the speakers). The ADSP's 24-bit
-PCM has its samples in the top 24 bits of a 32-bit word, so the front end offers it as S32_LE (the kernel commit “ASoC: qcom: the DSP's 24-bit PCM by its name”), which
-PipeWire picks for both directions. The amplifiers and the WSA macro run with the registers the stock kernel has
-during playback (the kernel commit “ASoC: the speakers' amplifiers and codec path as the stock kernel runs them”): the compander sets the amplifier's gain over its COMP port, with its boost, over-current
-and path settings. The DSP's stream and port get the stock topologies (the kernel commit “ASoC: qcom: the DSP's stream and port as the stock kernel runs them”), the speakers' SoundWire bus its
-synchronization period and port offsets (the kernel commit “soundwire: qcom: the frame's sync points and the port offsets as the stock kernel programs them”).
-
-**Levels.** The profile's verb sets PICO OS's levels (`WSA_RXn Digital Volume` 84, 0 dB; `TX_DEC0 Volume` 84;
-`ADC1 Volume` 12), the boost level and the routes each time the card opens; ALSA's saved state, restored at boot after
-the card's boot sequence, would otherwise keep whatever it holds. Around a playback the WSA macro's driver moves the
-digital volume by 2 steps (its gain offset) and keeps it there.
-
-**Do not change on a running system:** `VISENSE` on (as the stock kernel has it) adds the sense port to the playback
-stream: thousands of bus clashes in seconds. `COMP` off leaves that port's enable set in the active bus bank: no
-sound and white noise on the right channel, with no kernel error. Switching back, with the PCM closed and the path
-powered down, recovers both.
-
-Speakers and microphone together, the same sounds on the same headset at the same settings:
-
-| Sound | Stock kernel | This kernel |
-| --- | --- | --- |
-| 1 kHz from full scale fading 15 dB/s, volume 0.6, per 250 ms from its peak | −41 −43 −47 −51 −55 dBFS | −41.4 −45.1 −48.9 −52.6 −56.4 dBFS |
-| Steam's volume sound, volume 0.52 | repeats alike within 1 dB, into the room's noise | the same shape, repeats alike |
-
-So they are as loud as on the stock kernel with PICO's levels. Speech at a normal distance records at about −34 to
-−40 dBFS. PICO OS processes recordings no further for apps (its `audio_effects.xml` adds echo cancellation and noise
-suppression to voice calls only, no gain).
-
-### Capture through a suspend
-
-PipeWire restarts a capture stream that runs through a suspend at the wake. Upstream, its timer path takes the time
-from the planned wakeup, not the clock, so before data comes its next timeout is already over: the real-time thread
-spins until the kernel's RT watchdog kills it at 200 ms (`RT Watchdog Timeout (hard): data-loop.0`). The recording
-ends, and Steam's interface keeps a dead connection and stays silent until a restart. `overpressure-spa-alsa` takes that
-timeout from the clock: PipeWire survives, the burst is 0 or 1 tick of 10 ms, and the recording goes on. Interrupt
-scheduling (`api.alsa.disable-tsched`) is no alternative: its recordings stay empty.
 
 ## Memory
 

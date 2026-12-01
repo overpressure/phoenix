@@ -13,7 +13,7 @@ to PICO OS is part of it.
 | --- | --- |
 | **Status** | Beta: for owners who are fine with an early release and can report what they find |
 | **Newest release** | [2026.12.0 beta 0](https://github.com/overpressure/phoenix/releases) |
-| **Your headset** | The original PICO 4, not the PICO 4 Pro or Ultra; PICO OS global build 5.13.3, 5.13.7 or 5.13.8, not a China build ([why](docs/device-preparation.md#other-pico-os-builds)) |
+| **Your headset** | The original PICO 4, not the PICO 4 Pro or Ultra; PICO OS global build 5.13.3, 5.13.7 or 5.13.8, not a China build ([why](docs/internals/device-preparation.md#other-pico-os-builds)) |
 | **Your computer** | Windows ✅ · Linux ✅ · macOS ✅ |
 | **Tested on** | 1 headset |
 
@@ -105,6 +105,8 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 - A computer with Windows, Linux or macOS, an internet connection and about 10 GB free.
 - About half an hour.
 
+More on each, and what the install asks before it starts: [installing](docs/use/install.md).
+
 ## Install
 
 1. Download [the overpressure app](https://github.com/overpressure/overpressure#quick-start) for your computer
@@ -112,23 +114,25 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 2. Accept the disclaimer, add the PICO 4 with **+** and open it.
 3. Click **Install** and follow the app. It asks which system the headset gets (SteamOS; overpressure OS, a
    Steam-free system with open-source VR, is listed but not available yet), checks your computer and the headset,
-   backs the headset up, then installs. In between you switch on developer mode and USB debugging in PICO OS; the headset builds its new
-   system itself, over your computer's internet connection (or from what your computer downloaded first, if you
-   tick that before the start).
+   backs the headset up, then installs. In between you switch on developer mode and USB debugging in PICO OS. The
+   headset builds its new system itself, over your computer's internet connection, or from what your computer
+   downloaded first if you tick that before the start.
 4. When the app says so, unplug the headset and put it on.
 
 **Upgrade** installs a newer release and keeps your data. **Restore to stock** brings PICO OS back from the
-backup and finishes by itself; keep the headset on the cable, as PICO OS's first start may update the lens and fan
-controller. Tick *Keep USB debugging on in PICO OS* before the start to reach PICO OS over USB right away. Without a backup, **Rescue PICO OS** brings it back from PICO's own downloads
-([docs/install.md](docs/install.md#without-a-backup-the-rescue)).
+backup and finishes by itself; keep the headset on the cable, as PICO OS's first start may update the controller of
+the lenses and the fan. Tick *Keep USB debugging on in PICO OS* before the start to reach PICO OS over USB right
+away. Without a backup, **Rescue PICO OS** brings PICO OS back from PICO's own downloads
+([without a backup](docs/use/install.md#without-a-backup)). Every step in detail: [installing](docs/use/install.md).
 
 ## If something goes wrong
 
 The app says what state the headset is in and what to do next; starting it again goes on where it stopped. If
 the headset doesn't answer, hold its power button for about 10 seconds until PICO OS or the system starts, then
-start the app again. To report a problem, click **Save logs** on the PICO 4's page in the app and attach
-the file to [an issue](https://github.com/overpressure/phoenix/issues/new/choose); it leaves out your headset's
-serial numbers.
+start the app again. Most install problems are the cable or the USB port: use a cable that carries data and a port
+directly on the computer. More: [troubleshooting](docs/use/troubleshooting.md). To report a problem, click
+**Save logs** on the PICO 4's page in the app and attach the file to
+[an issue](https://github.com/overpressure/phoenix/issues/new/choose); it leaves out your headset's serial numbers.
 
 Questions and quick help: the [PICO 4 room](https://matrix.to/#/#overpressure-phoenix:matrix.org) and the
 [Help room](https://matrix.to/#/#overpressure-help:matrix.org) of the project's Matrix space.
@@ -136,4 +140,4 @@ Questions and quick help: the [PICO 4 room](https://matrix.to/#/#overpressure-ph
 ## For developers
 
 How it works, how it is built and how it is tested: [docs/](docs/), starting with
-[docs/development.md](docs/development.md).
+[docs/develop/development.md](docs/develop/development.md).

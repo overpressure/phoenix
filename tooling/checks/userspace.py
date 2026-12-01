@@ -10,7 +10,7 @@ from .graphics import validate_vulkan
 SYSTEMD_MAX_MAJOR = 257  # the Frame's systemd, pinned
 
 
-SESSION_USER = "steamos"  # the Frame's session user, logged in by pico4-session.service (docs/session.md)
+SESSION_USER = "steamos"  # the Frame's session user, logged in by pico4-session.service (docs/internals/session.md)
 # Valve's session's processes that still run for seconds after pico4-session.service stopped
 # (its user manager stops them), and how long the runner waits for them.
 SESSION_PROCESSES = "vrserver|vrcompositor|vrwebhelper|gamescope-wl|steam|steamwebhelper"
@@ -80,7 +80,7 @@ def _session_up(session: dict) -> bool:
     """Tell whether Valve's session target runs, or the first-run setup's session in its place.
 
     Until the setup is finished or skipped, the Steam client waits for it and the target cannot
-    become active; SteamVR, gamescope and the setup's panel run (docs/session.md#first-run-setup).
+    become active; SteamVR, gamescope and the setup's panel run (docs/internals/onboarding.md#first-run-setup).
     """
     if session.get("target_state") == "active":
         return True
@@ -102,11 +102,11 @@ def _validate_session(session: dict) -> None:
         raise ValueError(msg)
 
 
-#: What an MCU that answers only F1 means, and its repair (docs/cooling.md#an-mcu-that-answers-f1).
+#: What an MCU that answers only F1 means, and its repair (docs/internals/cooling.md#an-mcu-that-answers-f1).
 MCU_WITHOUT_PROGRAM = (
     "The headset's lens and fan controller (its MCU) answers only F1: PICO OS's update of it did not finish, so "
-    "the fan does not run (docs/cooling.md#an-mcu-that-answers-f1). Restore PICO OS, keep the headset on your head "
-    "with the cable in through its first start until the installer goes on, then install again."
+    "the fan does not run (docs/internals/cooling.md#an-mcu-that-answers-f1). Restore PICO OS, keep the headset on "
+    "your head with the cable in through its first start until the installer goes on, then install again."
 )
 
 
@@ -121,17 +121,17 @@ def _validate_fan(fan: dict) -> None:
     """Refuse a fan service that does not run, or a duty the MCU has not acknowledged."""
     service = fan.get("service")
     if service != "active":
-        msg = f"The fan service is not running (docs/cooling.md): {service}"
+        msg = f"The fan service is not running (docs/internals/cooling.md): {service}"
         raise ValueError(msg)
     state = fan.get("state")
     if not isinstance(state, dict):
         msg = "The fan daemon writes no state"
         raise ValueError(msg)  # noqa: TRY004  # a failed check like every other: the runner catches ValueError
     if state.get("error"):
-        msg = mcu_fault(fan) or f"The lens MCU fails the fan (docs/cooling.md): {state['error']}"
+        msg = mcu_fault(fan) or f"The lens MCU fails the fan (docs/internals/cooling.md): {state['error']}"
         raise ValueError(msg)
     if type(state.get("duty")) is not int:
-        msg = "The lens MCU has not acknowledged a fan duty (docs/cooling.md)"
+        msg = "The lens MCU has not acknowledged a fan duty (docs/internals/cooling.md)"
         raise ValueError(msg)
 
 
@@ -145,7 +145,7 @@ def power_warnings(power: object) -> list[str]:
     The charger limits its input by BC1.2 detection: a standard port (SDP, real_type USB)
     gives it about 0.5 A at 4.7 V, less than a session draws, so a tethered headset drains
     its battery there; a charging port (CDP) gives 1.5 A, about what Valve's session draws while
-    it renders, and a wall charger keeps up (docs/development.md). The charger reports
+    it renders, and a wall charger keeps up (docs/develop/development.md). The charger reports
     "Charging" also while the battery drains, so the battery's current decides.
     """
     if not isinstance(power, dict) or not power.get("usb_online"):
@@ -228,11 +228,11 @@ DISPLAY_HZ = 90.0
 #: The panels' refresh rates: SteamVR picks one (the Frame's default per-app rate is 72 Hz).
 DISPLAY_RATES = (DISPLAY_HZ, 72.0)
 
-VALVE_SESSION_SECONDS = 30  # bounded: the session heats the headset quickly (docs/cooling.md)
+VALVE_SESSION_SECONDS = 30  # bounded: the session heats the headset quickly (docs/internals/cooling.md)
 VALVE_SESSION_START_C = 70.0  # the hottest thermal zone before the session starts...
 VALVE_SESSION_COOLDOWN_SECONDS = 180  # ...or this long a wait for it
 # Integration only needs SteamVR's compositor to present; the check's performance
-# verdict (session-performance, docs/session.md) holds it to the display rate.
+# verdict (session-performance, docs/internals/session.md) holds it to the display rate.
 VALVE_SESSION_MIN_HZ = 0.4 * DISPLAY_HZ
 #: The panels' vblank rate may differ from one of the display rates by this fraction.
 VBLANK_TOLERANCE = 0.01

@@ -113,7 +113,8 @@ NO_DEBUG_START = "no-debug-start"
 #: restore's) means the stock boot went back over EDL and the owner turns USB debugging on.
 DEBUG_START = "debug-start"
 #: How long the headset's build takes, with sending it: the first one downloads about 2.2 GB and builds for about
-#: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
+#: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes
+#: (docs/internals/installed-system.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 14 min"
 UPGRADE_ESTIMATE = "about 7 min"
 

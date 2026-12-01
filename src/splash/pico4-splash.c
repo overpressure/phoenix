@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSL-1.0
 /*
- * pico4-splash: a sign of life in the lenses while the headset starts (docs/install.md).
+ * pico4-splash: a sign of life in the lenses while the headset starts (docs/internals/installed-system.md).
  *
  * Shows the logo's headset, the name and a moving bar in the middle of both eyes
  * (pico4-splash-draw.h) until a compositor takes the display. It sets the panels' native 90 Hz

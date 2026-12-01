@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""PICO OS's files on the headset itself, not in the system image (docs/install.md#pico-oss-files).
+"""PICO OS's files on the headset itself, not in the system image (docs/internals/installed-system.md#pico-oss-files).
 
     overpressure stock-files [--backup DIR] [--assets DIR] OUTPUT.tar.gz
 

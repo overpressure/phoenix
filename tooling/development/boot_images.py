@@ -16,7 +16,7 @@ that (a panic, a deadline, a hard reset) starts the installed system from boot a
         KERNEL_OUT STOCK_RECOVERY [DEV_RECOVERY] OUT
 
 --direct has no recovery: no ramdisk, and the kernel mounts the system image in super read-only as
-its root and starts its preinit (docs/install.md). In recovery, a failed start reboots plainly
+its root and starts its preinit (docs/internals/installed-system.md). In recovery, a failed start reboots plainly
 (overpressure.failover=reboot), since a reboot into recovery would start this image again. With --boot
 it is the boot partition's image of the installed system instead: no AVB footer, the dtbo
 partition's overlay, and preinit's reboot into recovery after a failed start reaches the dev

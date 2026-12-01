@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 EDL = "EDL (development mode, way back)"
 FIRMWARE_VERSION = FIRMWARE.split("-")[0]
-BACKUP_FIX = "overpressure device backup (docs/device-preparation.md)"
+BACKUP_FIX = "overpressure device backup (docs/internals/device-preparation.md)"
 #: What the Windows NCM initialization is needed for: the acceptance runner's the recovery on the stock kernel alone.
 STOCK_KERNEL_LINK = "the USB link of a recovery on the stock kernel on Windows (acceptance runner)"
 
@@ -55,12 +55,13 @@ def settings_checks(host: Host, settings: Settings | None = None, root: Path = R
                 HEADSET,
                 MISSING,
                 str(exc)[:120],
-                "overpressure device probe (docs/device-preparation.md)",
+                "overpressure device probe (docs/internals/device-preparation.md)",
                 doctor.INSTALLER,
             )
         )
     checks.append(backup_check(s.path("backup")))
-    checks.append(doctor.loader_check(s, EDL, "the headset's signed Firehose loader (docs/device-preparation.md)"))
+    loader = "the headset's signed Firehose loader (docs/internals/device-preparation.md)"
+    checks.append(doctor.loader_check(s, EDL, loader))
     checks.append(engineering_abl_check(s))
     checks.append(doctor.edl_tool_check(host, s, EDL))
     return checks
@@ -70,7 +71,8 @@ def engineering_abl_check(s: Settings) -> Check:
     """Check the engineering ABL, which the installer downloads with the unlock files, against its pinned hash."""
     abl = s.path("engineering_abl")
     if not abl.is_file():
-        return Check("engineering ABL", EDL, MISSING, f"no {abl}", "docs/device-preparation.md", doctor.INSTALLER)
+        fix = "docs/internals/device-preparation.md"
+        return Check("engineering ABL", EDL, MISSING, f"no {abl}", fix, doctor.INSTALLER)
     if s.engineering_abl_sha256 and backup.digest(abl)["sha256"] != s.engineering_abl_sha256.lower():
         return Check(
             "engineering ABL",

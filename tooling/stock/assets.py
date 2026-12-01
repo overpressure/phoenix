@@ -7,7 +7,7 @@ Each KIND (all by default) from the headset's EDL backup (default: the one .env 
 ASSETS/KIND-VERSION (VERSION: the backup's firmware number, 5.13.7), each into a fresh folder
 that replaces the old one only when it is complete. stock-files packs the same kinds for the
 install (tooling/stock/stockfiles.py). Python on any system: the images are read by
-overpressure's ext4 and FAT readers (docs/development.md#stock-firmware). Each folder holds a
+overpressure's ext4 and FAT readers (docs/develop/building.md#stock-firmware). Each folder holds a
 manifest.json with its sources and every file's SHA-256, which overpressure's build/build-userspace.sh reads:
 
   graphics-firmware  a650_gmu.bin, a650_sqe.fw, a650_zap.mdt and .b00-.b02 (vendor /firmware),
@@ -73,7 +73,7 @@ VENUS = ("venus.*",)
 SENSOR_DSP = ("slpi*",)
 LENS_CONFIG = "/system/etc/pxrconfig/config/SDK_Lens_ConfigFile.txt"
 #: PICO OS's table of lens batches: the lens profile by the lens's serial number for an eye whose factory
-#: file carries no polynomial (docs/xr.md#lens-distortion-and-ipd). Taken where the firmware has it: without it,
+#: file carries no polynomial (docs/internals/xr/lenses.md). Taken where the firmware has it: without it,
 #: such an eye gets the lens configuration's generic profile, as without this file.
 LENS_BATCHES = "/system/etc/pxrconfig/rule/SDK_Lens_Distortion_MatchConfigFile.txt"
 LED_LIBRARY = "/system/lib64/libpico_controller_tracking.pxr.so"
@@ -114,7 +114,7 @@ SLAM_LIBRARIES = (
     "libtianti_shm_dynamic.so",
     "libc++_shared.so",
 )
-#: The see-through's depth mesh (docs/xr.md#passthrough) and its CVP and DSP network backends.
+#: The see-through's depth mesh (docs/internals/xr/room-view.md) and its CVP and DSP network backends.
 DEPTH_MESH_LIBRARIES = (
     "libphotoid.so",
     "libSNPE.so",
@@ -148,7 +148,7 @@ def _require(path: Path, what: str) -> None:
 
 # -- the kinds ----------------------------------------------------------------------------------
 def graphics_firmware(s: StockFolder, out: Path, log: Log) -> None:
-    """Extract the GPU firmware the kernel loads (docs/graphics.md) and the video codec's (Venus)."""
+    """Extract the GPU firmware the kernel loads (docs/internals/graphics.md) and the video codec's (Venus)."""
     log(">> vendor: GPU firmware")
     vendor = s.ext4("vendor.img")
     for name in GPU_FIRMWARE:
@@ -159,7 +159,7 @@ def graphics_firmware(s: StockFolder, out: Path, log: Log) -> None:
 
 
 def sensor_data(s: StockFolder, out: Path, log: Log) -> None:
-    """Extract the head-IMU sensor stack, the lens and controller data (docs/xr.md) and the RGB camera's table."""
+    """Extract the head-IMU sensor stack, the lens and controller data (docs/internals/xr/), the RGB camera's table."""
     vendor, system = s.ext4("vendor.img"), s.ext4("system.img")
     for folder in ("firmware", "sensors", "calibration/pxrconfig", "calibration/controllers", "camera"):
         (out / folder).mkdir(parents=True, exist_ok=True)
@@ -229,7 +229,7 @@ def wlan(s: StockFolder, out: Path, log: Log) -> None:
 
 
 def audio(s: StockFolder, out: Path, log: Log) -> None:
-    """Extract the audio DSP's image, the audio process's files and the calibration (docs/userspace.md#audio)."""
+    """Extract the audio DSP's image, the audio process's files and the calibration (docs/internals/audio.md)."""
     for folder in ("firmware", "audiopd/acdb", "audiopd/dsp/adsp", "calibration"):
         (out / folder).mkdir(parents=True)
     vendor = s.ext4("vendor.img")
@@ -256,7 +256,7 @@ def audio(s: StockFolder, out: Path, log: Log) -> None:
 
 
 def stock_slam(s: StockFolder, out: Path, log: Log) -> None:
-    """Extract PICO OS's head tracker and the Compute DSP it runs on (docs/xr.md#head-tracking)."""
+    """Extract PICO OS's head tracker and the Compute DSP it runs on (docs/internals/xr/head-tracking.md)."""
     root = out / "root"
     for folder in ("firmware", "root/vendor/dsp", "root/system/bin/bootstrap", "root/system/lib64/bootstrap"):
         (out / folder).mkdir(parents=True)
@@ -280,7 +280,7 @@ def stock_slam(s: StockFolder, out: Path, log: Log) -> None:
     dump(system, "/system/etc/pvr/config", root / "system/etc/pvr")
     _require(root / "system/etc/pvr/config/config_lscLH.txt", "config_lscLH.txt in /system/etc/pvr/config")
 
-    log(">> system: the see-through's depth mesh (docs/xr.md#passthrough), its libraries and configuration")
+    log(">> system: the see-through's depth mesh (docs/internals/xr/room-view.md), its libraries and configuration")
     for name in DEPTH_MESH_LIBRARIES:
         dump(system, f"/system/lib64/{name}", root / "system/lib64" / name)
     (root / "system/etc/pxr").mkdir(parents=True)
