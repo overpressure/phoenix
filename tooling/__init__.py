@@ -371,9 +371,18 @@ class Phoenix(Headset):
                 "restore-all",
                 "Back to stock: the whole backup over EDL",
                 "Headset",
-                ("cycle", "--restore-all"),
+                ("cycle", "--restore-all", "{debug_start}"),
                 "For a headset in EDL mode that no bootloader starts: every partition of its backup written back and "
                 "read back, then PICO OS's first setup.",
+                (
+                    Param(
+                        "debug_start",
+                        "PICO OS's first start with USB debugging on",
+                        "0",
+                        "flag",
+                        option="--debug-start",
+                    ),
+                ),
                 writes=True,
             ),
             Step(

@@ -108,6 +108,10 @@ KEEP_DEBUGGING = "keep-usb-debugging"
 #: The restore's record that PICO OS's boot image has no debug start (debugstart.supported): the owner turns USB
 #: debugging on in its first start.
 NO_DEBUG_START = "no-debug-start"
+#: The restore's record that the whole backup over EDL wrote PICO OS's debug start (restore_everything): its first
+#: start answers adb, and the bootloader step writes the backup's boot back. A record without it (an earlier
+#: restore's) means the stock boot went back over EDL and the owner turns USB debugging on.
+DEBUG_START = "debug-start"
 #: How long the headset's build takes, with sending it: the first one downloads about 2.2 GB and builds for about
 #: 9 minutes, an upgrade's build is incremental, 3 to 4 minutes (docs/install.md#built-on-the-headset).
 INSTALL_ESTIMATE = "about 14 min"
@@ -204,6 +208,8 @@ class Plan(roles.Roles[Settings]):
             values["download_on_headset"] = "0" if ctx.recall("prefetch") == DOWNLOAD_HERE else "1"
         if key in ("install", "prefetch"):
             values[install.FLAVOUR] = ctx.recall(install.FLAVOUR)
+        if key == "restore-all":  # PICO OS's first start a debug start where its boot has one (restore_everything)
+            values["debug_start"] = "1" if ctx.recall("restore-all") == DEBUG_START else "0"
         return values
 
     def prefetch(self, ctx: Context) -> None:
@@ -726,10 +732,12 @@ class Plan(roles.Roles[Settings]):
                         where="The headset is in its bootloader or overpressure's recovery, or the system still runs; "
                         "nothing was written. " + texts.AGAIN,
                     ),
-                    self.step_task(
+                    Task(
                         "restore-all",
                         "Write your backup over EDL",
+                        self.restore_everything,
                         "about 15 min",
+                        self.steps["restore-all"].writes,
                         done=lambda ctx: (
                             ctx.recall(roles.START_RECOVERY) != roles.EDL_ONLY or ctx.completed("restore-all")
                         ),
@@ -797,9 +805,14 @@ class Plan(roles.Roles[Settings]):
                         "restore-abl",
                         "Write the stock bootloader",
                         "about 10 min",
+                        # The whole backup over EDL wrote the stock bootloader too; only its debug start's boot
+                        # is left to go back.
                         done=lambda ctx: (
                             ctx.recall("bootloader-first") == roles.BOOTLOADER_WRITTEN
-                            or ctx.recall(roles.START_RECOVERY) == roles.EDL_ONLY
+                            or (
+                                ctx.recall(roles.START_RECOVERY) == roles.EDL_ONLY
+                                and ctx.recall("restore-all") != DEBUG_START
+                            )
                         ),
                         where="PICO OS runs; its bootloader may still be the engineering one. " + written,
                     ),
@@ -810,9 +823,28 @@ class Plan(roles.Roles[Settings]):
 
     @staticmethod
     def debug_started(ctx: Context) -> bool:
-        """Tell whether this restore wrote PICO OS's system, whose first start is the debug start (debugstart)."""
-        wrote = ctx.recall(roles.START_RECOVERY) not in (roles.STOCK_RAN, roles.STOCK_STUCK, roles.EDL_ONLY)
-        return wrote and ctx.recall("system") != NO_DEBUG_START
+        """Tell whether this restore wrote PICO OS's system, whose first start is the debug start (debugstart).
+
+        Through overpressure's recovery unless its boot image had none; over EDL when it recorded one.
+        """
+        route = ctx.recall(roles.START_RECOVERY)
+        if route == roles.EDL_ONLY:
+            return ctx.recall("restore-all") == DEBUG_START
+        return route not in (roles.STOCK_RAN, roles.STOCK_STUCK) and ctx.recall("system") != NO_DEBUG_START
+
+    def restore_everything(self, ctx: Context) -> None:
+        """Write the whole backup over EDL, PICO OS's first start a debug start where its boot image has one.
+
+        As through overpressure's recovery (restore_system): PICO OS's first start answers adb by itself, the
+        owner's USB debugging choice is stored then, and the bootloader step writes the backup's boot back. A boot
+        image without one starts PICO OS the stock way, recorded, and the owner turns USB debugging on.
+        """
+        _path, boot = backups.verified_partition(ctx.settings(Settings).path("backup"), "boot")
+        debug = debugstart.supported(boot)
+        if not debug:
+            ctx.note(texts.NO_DEBUG_START, "warning")
+        ctx.remember(DEBUG_START if debug else NO_DEBUG_START)
+        self.run_step(ctx, "restore-all")
 
     def restore_system(self, ctx: Context) -> None:
         """Write PICO OS's system back, its first start a debug start where its boot image has one (debugstart).

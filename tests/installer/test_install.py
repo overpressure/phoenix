@@ -884,12 +884,40 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(done["restore-all"])
         for key in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"):
             self.assertTrue(done[key], key)
-        self.assertEqual(restore.steps["restore-all"].argv, ("cycle", "--restore-all"))
+        self.assertEqual(restore.steps["restore-all"].argv, ("cycle", "--restore-all", "{debug_start}"))
         # Any other headset skips it.
         ctx.recall.side_effect = lambda _task: ""
         check = tasks["restore-all"].done
         assert check is not None
         self.assertTrue(check(ctx))
+
+    def test_the_whole_backup_over_edl_starts_pico_os_with_usb_debugging_as_the_normal_restore_does(self):
+        # Its first start is the debug start too: it answers adb, the owner's USB debugging choice is stored, and the
+        # bootloader step writes the backup's boot back. An earlier restore's record (none) wrote the stock boot.
+        restore = self.plan
+        tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
+        for supported, recorded, flag in (
+            (True, plan.DEBUG_START, ["--debug-start"]),
+            (False, plan.NO_DEBUG_START, []),
+        ):
+            ctx = mock.Mock()
+            kept: dict[str, str] = {roles.START_RECOVERY: roles.EDL_ONLY}
+            ctx.remember.side_effect = lambda choice, key="", kept=kept: kept.__setitem__(key or "restore-all", choice)
+            ctx.recall.side_effect = lambda task, kept=kept: kept.get(task, "")
+            with (
+                mock.patch.object(plan.backups, "verified_partition", return_value=(Path("boot.img"), b"boot")),
+                mock.patch.object(plan.debugstart, "supported", return_value=supported),
+            ):
+                tasks["restore-all"].run(ctx)
+            self.assertEqual(kept["restore-all"], recorded)
+            self.assertEqual(ctx.run.call_args.args[0][-1:] == ["--debug-start"], bool(flag), supported)
+            self.assertEqual(restore.debug_started(ctx), supported)
+            ctx.completed.return_value = False
+            check = tasks["restore-abl"].done
+            assert check is not None
+            self.assertEqual(check(ctx), not supported)  # the debug start's boot goes back; the stock one is there
+        ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == roles.START_RECOVERY else ""
+        self.assertFalse(restore.debug_started(ctx))  # an earlier restore over EDL: the owner turns USB debugging on
 
     def test_a_headset_that_boots_back_into_fastboot_gets_its_stock_bootloader_first_from_edl(self):
         # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure's
