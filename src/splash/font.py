@@ -2,6 +2,7 @@
 """Write pico4-splash-font.h: the outlines of the characters pico4-splash draws, from Inter.
 
     python src/splash/font.py InterVariable.ttf src/splash/pico4-splash-font.h
+    python src/splash/font.py InterVariable.ttf src/recovery-ui/pico4-recovery-ui-font.h --ascii
 
 The font is Inter 4.1's InterVariable.ttf (github.com/rsms/inter, docs/font-files/ at the commit
 below; SIL Open Font License 1.1, OFL.txt here). A variable TrueType font keeps its default instance,
@@ -24,6 +25,9 @@ SOURCE = "https://github.com/rsms/inter/blob/e3a3d4c57d5ecc01453a575621882a384c1
 SHA256 = "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf"
 #: What pico4-splash writes: the boot indication's name and charger mode's level.
 CHARS = "overpressure0123456789%"
+#: What pico4-recovery-ui writes (--ascii): every printable ASCII character, for the screens' words and a failure's
+#: reason.
+ASCII = "".join(chr(code) for code in range(0x20, 0x7F))
 #: The path's operations in the header.
 MOVE, LINE, QUAD, CLOSE = 0, 1, 2, 3
 #: Composite glyph flags (the glyf table's specification).
@@ -89,7 +93,7 @@ class Font:
         ranges_at = starts_at + 4 * segments
         ranges = struct.unpack_from(f">{segments}H", self.data, ranges_at)
         found = {}
-        for code in map(ord, CHARS):
+        for code in map(ord, dict.fromkeys(CHARS + ASCII)):
             for i in range(segments):
                 if starts[i] <= code <= ends[i]:
                     if ranges[i] == 0:
@@ -233,15 +237,16 @@ def path(contours: list[list[tuple[float, float, bool]]]) -> list[int]:
     return out
 
 
-def header(font: Font) -> str:
-    """Return pico4-splash-font.h's text for @p font."""
+def header(font: Font, chars: str = CHARS, guard: str = "PICO4_SPLASH_FONT_H") -> str:
+    """Return the header's text for @p font with the outlines of @p chars, guarded by @p guard."""
     ops: list[int] = []
     rows = []
-    for char in dict.fromkeys(CHARS):
+    for char in dict.fromkeys(chars):
         glyph = font.glyph(char)
         start = len(ops)
         ops += path(glyph.contours)
-        rows.append(f"\t{{'{char}', {glyph.advance}, {start}, {len(ops) - start}}},")
+        literal = "\\" + char if char in "\\'" else char  # C's character literal
+        rows.append(f"\t{{'{literal}', {glyph.advance}, {start}, {len(ops) - start}}},")
     body = "\n".join(f"\t{line}" for line in _split(",".join(str(v) for v in ops)))
     return f"""// SPDX-License-Identifier: OFL-1.1
 /*
@@ -252,8 +257,8 @@ def header(font: Font) -> str:
  * Each glyph's outline in font units (y up): FONT_MOVE x y, FONT_LINE x y, FONT_QUAD cx cy x y, FONT_CLOSE.
  */
 
-#ifndef PICO4_SPLASH_FONT_H
-#define PICO4_SPLASH_FONT_H
+#ifndef {guard}
+#define {guard}
 
 #define FONT_UNITS {font.units}
 #define FONT_X_HEIGHT {font.x_height}
@@ -291,15 +296,17 @@ def _split(numbers: str, width: int = 104) -> list[str]:
 
 def main(argv: list[str]) -> int:
     """Write the header from the pinned font."""
-    if len(argv) != 2:  # noqa: PLR2004  # FONT and OUTPUT
-        print("usage: font.py InterVariable.ttf pico4-splash-font.h", file=sys.stderr)
+    ascii_only = argv[2:] == ["--ascii"]
+    if len(argv) != 2 and not ascii_only:  # noqa: PLR2004  # FONT and OUTPUT
+        print("usage: font.py InterVariable.ttf OUTPUT.h [--ascii]", file=sys.stderr)
         return 2
     data = Path(argv[0]).read_bytes()
     if hashlib.sha256(data).hexdigest() != SHA256:
         print(f"error: {argv[0]} is not the pinned InterVariable.ttf ({SOURCE})", file=sys.stderr)
         return 1
     try:
-        text = header(Font(data))
+        guard = "".join(c if c.isalnum() else "_" for c in Path(argv[1]).name).upper()
+        text = header(Font(data), ASCII if ascii_only else CHARS, guard)
     except FontError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

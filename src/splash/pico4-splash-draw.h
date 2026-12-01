@@ -15,8 +15,11 @@
 
 /* -- layout, in panel pixels -------------------------------------------------------------- */
 
+/* The canvas: pico4-recovery-ui, which draws its screens with the same filler and text, sets its own size first. */
+#ifndef CANVAS_W
 #define CANVAS_W 600
 #define CANVAS_H 260
+#endif
 #define MARK_W 320.0f      /* the headset's width: about a seventh of an eye */
 #define NAME_BASELINE 236.0f /* the name's baseline in the canvas */
 #define NAME_SIZE 48.0f    /* the name's size, pixels to the em */
@@ -337,7 +340,12 @@ static void headset(void)
 
 /* -- text, in Inter (pico4-splash-font.h) ------------------------------------------------------- */
 
+/* PICO4_FONT: another font header (pico4-recovery-ui's, every printable ASCII character). */
+#ifdef PICO4_FONT
+#include PICO4_FONT
+#else
 #include "pico4-splash-font.h"
+#endif
 
 /* Along the quadratic curve from the pen through the control (X1, Y1) to (X2, Y2), in 10 lines. */
 static void quad(float x1, float y1, float x2, float y2)

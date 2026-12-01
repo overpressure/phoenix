@@ -375,8 +375,10 @@ which writes only these:
 | `pico4-install keys --size --id` (stdin: `authorized_keys`) | `/root/.ssh/authorized_keys` and `/etc/overpressure/install-id` in the `/etc` overlay's upper layer on the data partition | the backup's size, the `pico4-data` label, at least one public key |
 | `pico4-install wipe userdata\|metadata --size` | zeros over the first 64 MiB | the backup's size; a readback |
 | `pico4-install bootmode recovery\|normal` | the 2 KiB bootloader message in `misc` | a readback |
+| `pico4-install wipe-data [--size]` (the recovery menu's factory reset) | the owner's data on the data partition: `home`, `var`, `etc/upper`, `root` and the first-boot marker; PICO OS's files, `authorized_keys` and the install ID stay | the `pico4-data` label; the kept paths moved aside within the partition |
+| `pico4-install busy` | nothing | `idle`, or which command holds the writer |
 
-Each partition is writable for its write only, with its disk on Valve's kernel, which counts the disk's read-only flag for its partitions (the disk's other partitions keep their own); a data mount that BusyBox falls back to read-only is a failure. `dev install` skips a partition that holds its image already (by
+One writing command runs at a time: another one, from the PC or the recovery menu, ends with status 75, and the PC's session waits while the menu's holds it. Each partition is writable for its write only, with its disk on Valve's kernel, which counts the disk's read-only flag for its partitions (the disk's other partitions keep their own); a data mount that BusyBox falls back to read-only is a failure. `dev install` skips a partition that holds its image already (by
 readback hash), formats `userdata` only when it holds no `pico4-data` file system (or with `--format-data`), and
 writes the keys and install ID ([security.md](security.md#logins)). An update is the same command: the headset
 builds again, `super` gets the new build, `boot` is written only when it differs, the keys again; the data stays.
