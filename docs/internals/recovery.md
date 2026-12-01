@@ -279,13 +279,16 @@ pstore's `pmsg` (survives a warm reboot); services log to `/run/overpressure/svc
 
 overpressure's recovery draws [its menu](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#the-recovery-menu)
 in both lenses through `pico4-recovery-ui` (`OP_UI` in [the PICO 4's values](../../initramfs/etc/overpressure/headset)):
-black text on white in Inter, the selected item inverted.
+dark, as the splash before it: the logo's headset on top, *overpressure recovery* and the headset's name, the items
+with line icons in a centred column, the selected one bright on a faint panel, the key hint at the bottom, in Inter.
+The dial's orange only where a screen warns (the factory reset's question and its run).
 
 | | |
 | --- | --- |
-| Way in | holding volume up while switching the headset on: the installed system's earliest hook (overpressure/packages' `pico4-base`, `early.d`) asks `pico4-recovery-ui --held volume-up` and restarts into `recovery`; charger mode is left alone. The PC's ways in stay (`dev recovery`, the installer) |
-| Keys | volume up and down move, a short press of power (under 1 s) selects; a long press stays the PMIC's (off at 7 s in the installed system, a reset at about 9 s) |
-| Items | *Reboot system now*, *Reboot to bootloader*, *Apply update* (a staged update; none yet), *Wipe data (factory reset)*, *Power off* |
+| Way in | holding volume up while switching the headset on: the installed system's earliest hook (overpressure/packages' `pico4-base`, `early.d`) asks `pico4-recovery-ui --held volume-up` and restarts into `recovery`; charger mode is left alone. The kernel's
+`pm8941-pwrkey` reports a key already held when it starts (overpressure/linux), else volume up would read as released. The PC's ways in stay (`dev recovery`, the installer) |
+| Keys | volume up and down move, from the last item on to the first and back, a short press of power (under 1 s) selects; a long press stays the PMIC's (off at 7 s in the installed system, a reset at about 9 s) |
+| Items | *Reboot system*, *Reboot to bootloader*, *Apply update* (a staged update; none yet), *Factory reset*, *Power off*; leaving clears a bootloader message in misc first |
 | Factory reset | `pico4-install wipe-data`: the owner's data goes; PICO OS's files (`/var/lib/pico4-stock`), the SSH keys and the install ID stay, and the system starts as after a fresh install |
 | A computer | the PC's commands switch the screen to *Connected to a computer*; the installer and the dev loop run as without the menu |
 | Untouched | on battery the headset powers off after 10 minutes (`overpressure.menuidle`); on the cable it waits |
