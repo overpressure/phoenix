@@ -1,6 +1,6 @@
 # Native graphics
 
-Step 3 ([README](../README.md)), on Valve's kernel ([kernel.md](kernel.md)):
+The PICO 4's graphics on Valve's kernel ([kernel.md](kernel.md)):
 
 | | |
 | --- | --- |
@@ -30,12 +30,12 @@ DRM properties show:
 
 Six files from `/firmware` of the stock `vendor` partition: `a650_gmu.bin`, `a650_sqe.fw`, `a650_zap.mdt`
 and `a650_zap.b00` to `.b02`. The install writes them to the data partition from the headset's own backup;
-the image links `/usr/lib/firmware/a650_*` to them ([install.md](install.md#pico-oss-files)), and msm loads them
+the image links `/usr/lib/firmware/a650_*` to them ([installed-system.md](installed-system.md#pico-oss-files)), and msm loads them
 at the first open of the GPU's node. The project distributes no vendor files.
 
 ## Run the test
 
-In [development mode](hardware-testing.md#development-mode) `overpressure dev check` runs it
+In [development mode](../develop/hardware-testing.md#development-mode) `overpressure dev check` runs it
 in stage 2, from `pico4-userspace-check` with the system's Turnip ICD selected (`VK_DRIVER_FILES`).
 `pico4-vulkan-test` requires the Turnip driver and an integrated GPU, renders a full-screen triangle into
 a 256 x 256 image with four colour quadrants, copies it back and verifies all 65,536 pixels. It is no

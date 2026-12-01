@@ -42,14 +42,14 @@ def unlock_token(number: int) -> str:
     return "pico" + format(number & 0xF7F3F37F, "x").translate(str.maketrans("0123456789abcdef", "0XD9J6FB3ATQIHNM"))
 
 
-#: The PICO OS builds the install accepts (docs/device-preparation.md#other-pico-os-builds), as (version,
+#: The PICO OS builds the install accepts (docs/internals/device-preparation.md#other-pico-os-builds), as (version,
 #: region, ro.oem.state, "true" for seko and "" for sek): the one the whole path has run on, and the ones that
 #: run the same code before the kernel by `overpressure bootchain` (the boot chain re-signed, the
 #: board overlay the same). A sek build is its seko twin built again with another AVB key and ro.oem.state
 #: empty, which only picks PICO's update track; the install keeps the headset's own vbmeta and writes its
 #: recovery with the headset's own stock recovery's vbmeta, so the key does not matter. Everything of PICO
 #: OS's the system runs is the headset's own build's: its partitions and its backup
-#: (docs/install.md#pico-oss-files).
+#: (docs/internals/installed-system.md#pico-oss-files).
 VERIFIED_FIRMWARES = {("5.13.7", "global", "true")}
 SAME_CODE_FIRMWARES = {
     ("5.13.3", "global", "true"),
@@ -96,7 +96,7 @@ def check_firmware(version: str, oem_state: str, region: str = "global") -> str:
     accepted = ", ".join(sorted({v for v, _r, _s in VERIFIED_FIRMWARES | SAME_CODE_FIRMWARES}))
     msg = (
         f"PICO OS {version} ({region}, ro.oem.state {oem_state}) is not supported: {why}. Supported: the global "
-        f"builds {accepted}, seko and sek. Nothing was changed (docs/device-preparation.md)"
+        f"builds {accepted}, seko and sek. Nothing was changed (docs/use/install.md#what-you-need)"
     )
     raise ValueError(msg)
 
@@ -113,7 +113,7 @@ def check_model(identity: dict) -> None:
             msg = (
                 f"PICO OS reports {MODEL_PROPERTIES[key]} as {said}, not the original PICO 4's {verified}: the "
                 "PICO 4 Pro and Enterprise are not verified (their LPDDR5 memory needs another loader and setup); "
-                "nothing was changed (docs/device-preparation.md)"
+                "nothing was changed (docs/use/install.md#what-you-need)"
             )
             raise ValueError(msg)
 
@@ -126,12 +126,15 @@ def check_panel(cmdline: str) -> str:
     """
     found = re.search(r"\bmsm_drm\.dsi_display0=qcom,mdss_dsi_([a-z0-9_]+?)_\d+_(?:video|cmd)\b", cmdline)
     if not found:
-        msg = "The kernel command line names no panel: refusing to install (docs/device-preparation.md)"
+        msg = (
+            "The kernel command line names no panel: refusing to install "
+            "(docs/internals/device-preparation.md#verified-hardware)"
+        )
         raise ValueError(msg)
     if found.group(1) not in VERIFIED_PANELS:
         msg = (
             f"Panel {found.group(1)} is not verified, only {', '.join(VERIFIED_PANELS)}: "
-            "refusing to install (docs/device-preparation.md)"
+            "refusing to install (docs/internals/device-preparation.md#verified-hardware)"
         )
         raise ValueError(msg)
     return found.group(1)
@@ -160,14 +163,17 @@ def check_panel_in_pico_os(output: str) -> str:
     else:
         shown = re.search(r'\(HWC display 0\).*?displayName="([^"]*)"', output)
         if not shown or not shown.group(1):
-            msg = "PICO OS names no display panel: refusing to install (docs/device-preparation.md)"
+            msg = (
+                "PICO OS names no display panel: refusing to install "
+                "(docs/internals/device-preparation.md#verified-hardware)"
+            )
             raise ValueError(msg)
         short = {panel.replace("_", " ")[:13]: panel for panel in VERIFIED_PANELS}
         name = short.get(shown.group(1), shown.group(1).replace(" ", "_"))
     if name not in VERIFIED_PANELS:
         msg = (
             f"Panel {name} is not verified, only {', '.join(VERIFIED_PANELS)}: "
-            "refusing to install (docs/device-preparation.md)"
+            "refusing to install (docs/internals/device-preparation.md#verified-hardware)"
         )
         raise ValueError(msg)
     return name
@@ -175,7 +181,7 @@ def check_panel_in_pico_os(output: str) -> str:
 
 #: PICO OS's init service (PxrInitService in libpxrinit.so) checks the lens and fan MCU on every start and updates
 #: it when its version differs from the file PICO OS carries (/system/etc/mcubin/); once that is over, whether an
-#: update ran, finished or failed, it sets this property to 1 (docs/cooling.md#an-mcu-that-answers-f1).
+#: update ran, finished or failed, it sets this property to 1 (docs/internals/cooling.md#an-mcu-that-answers-f1).
 MCU_DONE = "sys.pxr.init.status"
 #: The service's log lines for an update that failed in this start.
 MCU_FAILED = "FW/OTA FAILED|FW_OTA_FAILED"
@@ -235,7 +241,7 @@ def wait_mcu(  # noqa: PLR0913  # adb and the serial, the runner and the clock; 
 
     Every way out of PICO OS (into EDL or the bootloader) waits here first: PICO OS's first start
     after a restore or a reset may update the MCU, and an update cut short leaves it answering
-    only F1 (docs/cooling.md#an-mcu-that-answers-f1). The log may no longer hold the lines of a
+    only F1 (docs/internals/cooling.md#an-mcu-that-answers-f1). The log may no longer hold the lines of a
     long setup; the acceptance check on the installed system names such an MCU too. adb's own answer for a
     headset it does not reach (ADB_ERROR) is no check in progress: it stops the wait once it stayed so for
     ADB_SECONDS, saying what to do.
@@ -366,7 +372,7 @@ class Commands(devicecli.DeviceCommands):
         android.check_unlock(args.fastboot, serial, critical=True, runner=devicecli.run)
         print(
             "Normal and critical unlock confirmed after bootloader reboot. "
-            "See docs/device-preparation.md for reset, RAM testing and stock ABL restoration."
+            "See docs/internals/device-preparation.md for reset, RAM testing and stock ABL restoration."
         )
         return True
 

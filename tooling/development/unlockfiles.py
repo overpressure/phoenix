@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Unlicense
 """The two files the unlock needs, from PICO's own public downloads for the PICO Neo 3.
 
-They stay out of the repository (docs/distribution.md): each owner fetches them. Only the two members
+They stay out of the repository (docs/internals/distribution.md): each owner fetches them. Only the two members
 are read from the archives over HTTP ranges, a few MB out of about 5 GB, and checked by hash.
 """
 

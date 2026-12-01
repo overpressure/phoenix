@@ -1,10 +1,10 @@
 # Device preparation
 
-**TL;DR.** `overpressure device` ([tooling/development/device.py](../tooling/development/device.py), the PICO 4's words on overpressure's
+**TL;DR.** `overpressure device` ([tooling/development/device.py](../../tooling/development/device.py), the PICO 4's words on overpressure's
 [device commands](https://github.com/overpressure/overpressure/blob/main/overpressure/devicecli.py)) makes an original PICO 4
 recoverable and unlocked, and returns it to stock: identity, a verified EDL backup, the engineering ABL, the
 unlock, and later the stock ABL, or, after an EDL accident, the whole backup. The installer (`overpressure install`,
-[install.md](install.md#the-installer)) runs these steps itself; `dev stage-abl` and `cycle` run `stage` and `restore-abl` unattended
+[installer.md](installer.md#the-installer)) runs these steps itself; `dev stage-abl` and `cycle` run `stage` and `restore-abl` unattended
 ([Development mode](#development-mode)). `backup`, `stage`, `unlock`, `restore-abl` and `restore-all` only print
 their external commands unless `--execute` is given. Every command that touches the headset (`probe`,
 `check-unlocked`, `backup`, `stage`, `unlock`, `restore-abl`, `restore-all`) first asks the disclaimer
@@ -16,7 +16,7 @@ their external commands unless `--execute` is given. Every command that touches 
 | 2. Backup | `device backup`, `device verify-backup` | EDL |
 | 3. Engineering ABL | `device stage` | EDL |
 | 4. Unlock | `device unlock` | fastboot, engineering ABL |
-| 5. Factory reset (only for PICO OS), the recovery | PICO OS recovery; `dev flash` ([recovery.md](recovery.md), [hardware-testing.md](hardware-testing.md)) | fastboot, then development mode |
+| 5. Factory reset (only for PICO OS), the recovery | PICO OS recovery; `dev flash` ([recovery.md](recovery.md), [hardware-testing.md](../develop/hardware-testing.md)) | fastboot, then development mode |
 | 6. Stock ABL, when leaving development | `device restore-abl` | EDL |
 | 7. The whole backup, when no bootloader starts | `device restore-all` | EDL |
 
@@ -95,7 +95,7 @@ the other value, so it picks the headset's update track. The region is the finge
 **What the headset's own build decides.** The installed system runs the headset's own build's files: DSP
 images, Wi-Fi and Bluetooth firmware from its `modem`, `dsp` and `bluetooth` partitions; GPU firmware, PICO's
 tracker and libraries, sensor and audio configuration from its backup's `super`
-([install.md](install.md#pico-oss-files)); `persist`. Only on 5.13.7 `global-seko` have they run; on the other
+([installed-system.md](installed-system.md#pico-oss-files)); `persist`. Only on 5.13.7 `global-seko` have they run; on the other
 accepted builds they are that build's, untested. The stock recovery under overpressure's recovery comes from the
 headset's own backup (its `recovery` partition). The headset's own build also stays in what runs before the kernel and is never
 written: the boot chain (XBL and its configuration, AOP,
@@ -208,7 +208,7 @@ non-skipped file of each rawprogram map must have exactly the advertised sector 
 that a manual LUN list is complete. The example dumps the small firmware LUNs before LUN 0, which commonly holds
 userdata. `stage` and `restore-abl` take the same client. The way back and the write
 checks read this backup (maps, sizes, hashes); building an image does not need it
-([development.md](development.md#stock-firmware)).
+([building.md](../develop/building.md#stock-firmware)).
 
 ### A stopped backup
 
@@ -315,7 +315,7 @@ Keep the engineering ABL active while working with the recovery:
   unlock bits persist.
 * It rejects `fastboot boot`, so the recovery is written to a partition: the dev loop keeps it in `recovery` as the
   overpressure's recovery, with the installed system in `boot`, until `dev restore`; the runner restores stock boot
-  after its run ([recovery.md](recovery.md), [hardware-testing.md](hardware-testing.md)).
+  after its run ([recovery.md](recovery.md), [hardware-testing.md](../develop/hardware-testing.md)).
 * Writing `boot` needs its per-session authorization `fastboot oem <token> unlock` (`device token` prints it);
   the runner, `dev flash` and `dev restore` send it.
 
@@ -342,7 +342,7 @@ normal PICO OS boot after restoring the ABL (`cycle` waits for it). The manual b
 
 A headset that no bootloader starts any more (an EDL accident: a broken boot chain or partition table) gets every
 partition of its verified backup back from EDL, which the chip's ROM always answers. `overpressure cycle
---restore-all` does it unattended from EDL entered by hand ([install.md](install.md#the-whole-backup-over-edl)), the
+--restore-all` does it unattended from EDL entered by hand ([installer.md](installer.md#the-whole-backup-over-edl)), the
 installer's *Restore to stock* when it finds the headset in EDL:
 
 ```sh
@@ -365,7 +365,7 @@ and 2 2048 each, LUN 3 8192, LUN 4 524288, LUN 5 8192, as the backup's GPTs reco
 
 `dev stage-abl` and `cycle` wrap `stage` and `restore-abl` with the edl-ng backend, without buttons: the first
 enters development mode, in which the headset stays between tasks; the second returns it to stock
-([hardware-testing.md](hardware-testing.md#development-mode)).
+([hardware-testing.md](../develop/hardware-testing.md#development-mode)).
 
 | Command | Steps |
 | --- | --- |
@@ -373,12 +373,12 @@ enters development mode, in which the headset stays between tasks; the second re
 | `overpressure cycle` | the same staging (`--skip-stage` skips it; a locked headset stops it), `hwtest flash-run`, then EDL, a readback of `boot` that must match the backup and come from `PICO4_EDL_SERIAL`, `device restore-abl` with readback, EDL reset, PICO OS. `--keep-abl` stops before the ABL restore; `--restore-only` runs only the readback, the restore and the reset; `--restore-all` the [whole backup](#7-the-whole-backup) from EDL, then the reset into PICO OS's first setup |
 
 Both read `.env` at the overpressure checkout's root (a new one starts with this repository's
-[env.example](../env.example)); the keys are in
-[hardware-testing.md](hardware-testing.md#settings-for-cycle-and-dev).
+[env.example](../../env.example)); the keys are in
+[hardware-testing.md](../develop/hardware-testing.md#settings-for-cycle-and-dev).
 
 ## Host tests
 
-`python -m unittest` runs [tests/development/test_device.py](../tests/development/test_device.py) with simulated tools: the identity's
+`python -m unittest` runs [tests/development/test_device.py](../../tests/development/test_device.py) with simulated tools: the identity's
 checks (verified builds and models, panels), the unlock, its token and its persistence, and the unlock files.
 overpressure's [tests/test_devicecli.py](https://github.com/overpressure/overpressure/blob/main/tests/test_devicecli.py) covers the device commands themselves: tool
 failures, ambiguous or unauthorized devices, backup tampering, previews, write and readback, and the whole backup

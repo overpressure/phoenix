@@ -326,7 +326,7 @@ class Phoenix(Headset):
                 "Release checks",
                 "Headset",
                 ("dev", "release-check"),
-                "Everything automated of docs/release-checklist.md, with a result file in out/release.",
+                "The release checklist's automated part (docs/develop/releasing.md), a result file in out/release.",
             ),
             Step(
                 "support-bundle",

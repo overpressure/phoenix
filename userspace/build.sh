@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # SPDX-License-Identifier: Unlicense
 # The PICO 4's part of overpressure's build/build-userspace.sh, sourced by it: its prefix, the units and ELF
-# dependencies it leaves out besides the common ones, and its adaptation of the image root $T (docs/userspace.md),
-# in every flavour; userspace/flavours/FLAVOUR.sh adds a flavour's own.
+# dependencies it leaves out besides the common ones, and its adaptation of the image root $T
+# (docs/internals/userspace.md), in every flavour; userspace/flavours/FLAVOUR.sh adds a flavour's own.
 # The image holds no file of PICO OS's: links to where they are on the headset (the data partition's copy, which the
 # install writes from the headset's own backup, and PICO OS's modem, dsp and bluetooth partitions, mounted read-only
-# at boot: userspace/stock-links.txt, docs/install.md#pico-oss-files). The headset's own factory data is read from
+# at boot: userspace/stock-links.txt, docs/internals/installed-system.md#pico-oss-files). The headset's own factory data is read from
 # persist at boot.
 # shellcheck disable=SC2034,SC2154  # build-userspace.sh reads the settings; the hooks use its source_dir, project and T
 PREFIX=pico4
@@ -34,7 +34,7 @@ headset_files() {
     for f in pico4-reboot pico4-splash; do
         install -o 0 -g 0 -m 0755 "$project/prebuilt/aarch64/$f" "$T/usr/bin/$f"
     done
-    # PICO OS's files are not in the image (docs/install.md#pico-oss-files): links point to where they
+    # PICO OS's files are not in the image (docs/internals/installed-system.md#pico-oss-files): links point to where they
     # are on the headset (userspace/stock-links.txt), the data partition's copy that the install writes
     # from the headset's own backup (/var/lib/pico4-stock) and PICO OS's modem, dsp and bluetooth
     # partitions, which preinit mounts read-only (/run/pico4/firmware).

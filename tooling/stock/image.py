@@ -255,7 +255,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         json.dump(summary, f, indent=2)
     log(f">> wrote {paths['image']} ({len(image) / 1e6:.1f} MB)")
     log(f"   sha256 {summary['image_sha256']}")
-    log("   on the headset: overpressure dev image, then dev flash (devices/phoenix/docs/hardware-testing.md)")
+    log("   on the headset: overpressure dev image, then dev flash (devices/phoenix/docs/develop/hardware-testing.md)")
     return 0
 
 

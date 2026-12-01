@@ -1,17 +1,19 @@
 # Valve's VR session
 
-Step 6 ([README](../README.md)): the Steam Frame's VR session on the PICO 4, on Valve's
-Steam Frame 7.2 kernel.
+The Steam Frame's VR session on the PICO 4, on Valve's Steam Frame 7.2 kernel.
 
 | | |
 | --- | --- |
 | Works (worn) | 90 frames/s on both panels; the Steam client signs in and runs its library: x86 games through Proton and FEX, Android apps through Lepton; Steam Link from a PC |
-| How | Valve's `gamescope-session.target`: gamescope (OpenVR backend) and SteamVR 2.17.10, whose compositor drives the panels in direct mode through Turnip's display WSI on msm; `driver_monado` supplies the headset and both controllers in 6DoF from the PICO 4 driver of [xr.md](xr.md) |
+| How | Valve's `gamescope-session.target`: gamescope (OpenVR backend) and SteamVR 2.17.10, whose compositor drives the panels in direct mode through Turnip's display WSI on msm; `driver_monado` supplies the headset and both controllers in 6DoF from the PICO 4 driver of [xr/README.md](xr/README.md) |
 | Code | units, drop-ins, scripts and SteamVR files in [`pico4-session`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-session), the checks in [`pico4-checks`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-checks); `pico4-monado`, `overpressure-gamescope`, `overpressure-mangohud`, `pico4-swapchain-usage` in [overpressure/packages](https://github.com/overpressure/packages); setup panel in [pico4-monado's tools](https://github.com/overpressure/packages/tree/main/phoenix/pico4-monado) |
 | Results | [kernel.md](kernel.md#results) |
 
 Valve's packages come from the Frame's public repository ([userspace.md](userspace.md)); the build
 output stays private.
+
+What the owner meets first, the first-run setup and Overpressure Settings, is in [onboarding.md](onboarding.md);
+Steam Link in [steam-link.md](steam-link.md); the desktop in [desktop.md](desktop.md).
 
 ## What the Frame runs
 
@@ -40,7 +42,7 @@ system: dsp_service, steamvr-program-ble (controller radio firmware), deckard-fp
 | Frame | PICO 4 |
 | --- | --- |
 | sddm autologin | `pico4-session.service`: a logind session for `steamos` through PAM, whose user manager starts the session target |
-| `driver_cv`, `dsp_service`, FPGA, radio firmware | `driver_monado` with the PICO 4 driver of [xr.md](xr.md) in `vrserver` |
+| `driver_cv`, `dsp_service`, FPGA, radio firmware | `driver_monado` with the PICO 4 driver of [xr/README.md](xr/README.md) in `vrserver` |
 | Direct mode through Valve's Turnip on `msm` | the same, paced by `pico4-swapchain-usage` (four images, one frame ahead, vblanks signalled 5 ms early) |
 | DRM syncobjs, System V semaphores | the same; the kernel provides them |
 | `driver_frame_hmd`'s SteamVR settings | the session user's `steamvr.vrsettings` ([below](#steamvr-configuration)) |
@@ -64,7 +66,7 @@ The script waits up to 10 s for the user manager, waits until a previous session
 resets the user units' failure counters (`systemctl --user reset-failed`) and execs Valve's
 `start-gamescope-session` with the target `session-switch` recorded: the one `/etc/overpressure/session.conf`
 names (`PICO4_SESSION_TARGET=...`), else the one sddm's autologin names, as on the Frame. That is
-`gamescope-session.target`, or `plasma-session.target` in [desktop mode](#the-desktop). SteamVR's first
+`gamescope-session.target`, or `plasma-session.target` in [desktop mode](desktop.md). SteamVR's first
 start links it as the OpenXR runtime. There is no session without SteamVR.
 
 Restarts:
@@ -144,7 +146,7 @@ Further adaptations:
 | | `STEAM_EXTRA_ARGS=-cef-use-vulkan` | the web helper composites on ANGLE's Vulkan backend; on its OpenGL backend the UI flickers ([The Steam client](#the-steam-client)) |
 | | `STEAM_LAUNCH_WRAPPER_AFFINITY_LIST`, `STEAM_DESKTOP_APP_AFFINITY_LIST` `0xf0` | games on cores 4–7 ([The Steam client](#the-steam-client)) |
 | | `STEAM_ENABLE_VOLUME_HANDLER=1` | without it Steam shows the volume keys' popup but leaves the volume alone |
-| | `ExecStartPre` `steam-proton-mapping`; `wait-first-run` (`55-pico4-first-run.conf`) | Proton stable instead of Experimental; the [first-run setup](#first-run-setup) |
+| | `ExecStartPre` `steam-proton-mapping`; `wait-first-run` (`55-pico4-first-run.conf`) | Proton stable instead of Experimental; the [first-run setup](onboarding.md#first-run-setup) |
 | [`steamvr.service` drop-in](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steamvr.service.d-50-pico4.conf) | `XRT_COMPOSITOR_SCALE_PERCENTAGE=100` | `driver_monado` recommends the panel's render size, not Monado's 140 % |
 | | `PICO4_FRAMES_AHEAD=1`, `PICO4_VSYNC_LEAD_US=5000` | the pacing of [SteamVR's display](#steamvrs-display) |
 | | `ExecStartPre` `steamvr-settings` | the image's SteamVR settings into the user's file ([below](#steamvr-configuration)) |
@@ -172,7 +174,7 @@ Further adaptations:
   factory image) exists. An empty data partition therefore goes straight to the sign-in, which writes
   both keys. Force OOBE (`ForceOOBE`) runs it only in test mode. On the factory image the recovery is welcome,
   language, time zone, network and update; stage 2, after the login, Steam Controller pairing and
-  firmware, controller pairing, underscan and audio. The [first-run setup](#first-run-setup) covers it.
+  firmware, controller pairing, underscan and audio. The [first-run setup](onboarding.md#first-run-setup) covers it.
 - **Time zone.** The client's setting runs `/usr/bin/steamos-polkit-helpers/steamos-set-timezone ZONE`
   (one of its 62 zones). The image's
   [own helper](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steamos-set-timezone) has timedated set
@@ -235,139 +237,10 @@ Further adaptations:
   as on the Frame: no repository ships them. `steam-runtime-launcher-service` is not packaged for arm64;
   the client disables it.
 
-### Onboarding
-
-What a new owner meets, from an empty data partition:
-
-| Part | Covers | Here |
-| --- | --- | --- |
-| Steam's OOBE ([the client](#the-steam-client)) | welcome, language, time zone, network, update, sign-in; stage 2: Steam Controller, underscan, audio | does not run: only on Valve's factory image |
-| [First-run setup](#first-run-setup) | welcome, language, time zone, Wi-Fi, controllers, lens distance | before the first sign-in, once |
-| The Frame's guided tour | pairing, health, playspace, laser mouse, system button, PC pairing | does not run (device type 541) |
-| SteamVR | playspace setup for a new room ([xr.md](xr.md#room-setup)) | when a game starts in a new room, or from Space Setup |
-| [Overpressure Settings](#settings) | the lens distance, the controllers' pairing | SteamVR's dashboard; the controllers' page in front when none is connected |
-
-The setup is [`pico4-onboarding`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-onboarding.cpp)
-([`pico4-onboarding.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-onboarding.service), part of
-`steamvr.service`), SteamVR's scene application: a panel 1.3 m in front of the wearer, level, over other
-overlays. It comes back in front when the headset is put on and a second after it left the view (more
-than 30 degrees aside, or 0.3 m above or below the eyes); while looked at it stays. Once the setup is
-done, or someone signed in (`CompletedOOBE` in `~/.steam/registry.vdf`), it exits at once.
-
-- **Controllers.** With no controller connected 20 s after the start, the station listens for one
-  controller after the other, 60 s each, through the driver's pairing socket
-  ([xr.md](xr.md#pairing)), while the panel says what to press (trigger and PICO button together for
-  about 6 s, PICO OS's instruction). With one controller connected, its laser pairs the other from the
-  panel's Pair button. After the setup, [Overpressure Settings](#settings) does the same.
-- **Not covered:** the Frame tour's PC pairing; Steam Link is in the menu ([Steam Link](#steam-link)).
-
-### First-run setup
-
-Before the first sign-in the panel replaces the client's own setup. The client unpacks itself first (the
-panel shows its texts and fonts), then waits in
-[`wait-first-run`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/wait-first-run) (`ExecStartPre` of
-`steam.service`) until the setup is finished or skipped, someone signed in before, or the panel's service
-failed for good. Until then `gamescope-session.target` stays in its start job, and the checks
-(`pico4-userspace-check`, `pico4-valve-session-check`) take SteamVR, gamescope and the setup's panel for
-the session (`wait-first-run --pending`). During the setup:
-
-- **Scene application.** It submits a frame to both eyes at every SteamVR frame, an even dark room, which
-  the room view covers.
-- **No wait for Steam.** `/settings/dashboard/expectSteam` is off; with it on, the system UI shows a
-  spinner until Steam's UI is up and after 120 s the error whose only button restarts the headset.
-- **Dashboard closed.** The system UI opens its dashboard at start, over the panel; the setup closes it
-  as the system button does (`hide_dashboard_requested` to the mailbox `vrwebui_dashboard`). The system
-  button still opens it.
-- **Keyboard started.** SteamVR's keyboard starts on the first message to the mailbox
-  `keyboard_vrwebui/main`, which the system UI sends only while its dashboard is fully visible; without it
-  "Rejecting ShowKeyboard call because no keyboard implementation exists". The setup sends that message
-  itself. At its first showing the keyboard loads its layout and passes no key ("render layout==null"),
-  so the setup shows it once, 2 s after starting it, for 2 s. SteamVR's English layout
-  (`layout_english_overlay.json`) has no underscore on any of its three planes: its shift plane repeats
-  the number row and its symbols plane has two tildes, so an underscore can be typed nowhere the keyboard
-  is shown. The image build puts the underscore in the second tilde's place
-  ([build-userspace.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-userspace.sh)); a layout of Valve's that has an underscore
-  stays as it is.
-- **Room view on** (the compositor's `set_camera_roomview_enabled`, [xr.md](xr.md#passthrough)); the dark
-  room shows only while the cameras have no image. The system UI sets the room view as it starts, so the
-  setup waits for its overlay (`system.systemui`) and 5 s more for its mailboxes.
-
-SteamVR refuses most settings and messages from a scene application, so a short background application,
-[`pico4-steamvr-switch`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-steamvr-switch.cpp), throws these switches. Messages go through
-vrclient's `IVRMailbox_002`: its `open` takes a third string after the name and the handle, which must be
-`nullptr`; any other value crashes the caller. A settings file written before SteamVR starts does not
-work: on a first start SteamVR writes its own copy back. Steam's own path property `/steam/oobe` is not
-used: without the client the dashboard's contents it pins are SteamVR's own bar. When the setup ends the
-room view goes off, `expectSteam` on, the setup leaves its mark and exits, and the client starts.
-
-The client's own words come from its files at runtime (localization files and language-screen module in
-`~/.local/share/Steam/steamui`): its welcome, language and zone names, the network page's texts and the
-buttons. The panel's other texts are [pico4-onboarding.strings](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-onboarding.strings), in
-all 31 of the client's languages; English is the reference, the others are machine-assisted translations
-awaiting a native speaker's review. Pango lays them out in the image's Noto fonts, which cover the scripts
-of all 31 languages: Chinese, Japanese and Korean through `noto-fonts-cjk`. overpressure-base's fontconfig rules
-give each language its own face, as PICO OS does: the SC, TC, JP or KR face for the text's language, Naskh
-for Arabic, and the SC face and Naskh for CJK and Arabic text in another language's page.
-
-| The client's page | Here |
-| --- | --- |
-| Welcome | the client's welcome, the controllers' state; Skip leaves the setup for good |
-| Language | the client's 31 languages by their own names; a choice sets the client's language in `registry.vdf` ([`steam-language`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steam-language); a running client restarts, as its own setting does) and the panel's |
-| Time zone | the client's 62 zones with its names and cities, set through `steamos-set-timezone` |
-| Network | Wi-Fi networks (`nmcli`), strongest first; Wi-Fi turned on if off. A password page as in the client's settings: a field, a show switch, and SteamVR's keyboard in minimal mode, which sends each key to the panel and keeps no text. The password goes to `nmcli --ask` on its input only. A hidden network's name comes first on the same kind of page. The attempt shows a spinner, then a tick, or a cross with the reason and the password page again; a refused password's profile is deleted. Proxy and captive portals are in the client's settings |
-| Update | none: the system is updated from the installer on a computer; the client updates itself at every start |
-| Screen reader | none on the panel, which draws its pages itself; the client's own screen reader is as on the Frame: Orca (`orca.service`, started by `steamos-manager` when the client's setting turns it on), speaking through speech-dispatcher with espeak-ng |
-| Stage 2: Steam Controller | none: no Valve radio; a Steam Controller pairs over Bluetooth in the client's settings |
-| Stage 2: controller pairing | the PICO 4's controllers, as above |
-| Stage 2: underscan | none: no television |
-| Stage 2: audio | none: the headset's speakers; other devices in the client's settings |
-| (none) | the lens distance, 58 to 72 mm in 0.5 mm steps, through `pico4-lens`; closer than 62 mm once the box of the warning about the nose is ticked, as on PICO OS ([xr.md](xr.md#lens-distortion-and-ipd)) |
-
-Done on the last page, or Skip on the first, writes `~/.local/share/pico4/setup-done` and the client
-starts.
-
-The pages' logic, zones, languages and the readers of the client's files and nmcli's output are in
-[pico4_setup.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_setup.h), [pico4_onboarding.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_onboarding.h) and
-[pico4_pairing.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_pairing.h), tested on the host.
-`pico4-onboarding --render DIR [LANGUAGE]` draws every page as PNG without SteamVR.
-
-| Check | Result |
-| --- | --- |
-| Worn, after an install with both controllers off | the panel listened for the left controller hands-free; the right one connected when switched on and its laser paired the left |
-| Worn, on an installed system: room view, keyboard, Wi-Fi | the room view shows behind the panel; the password field opens the keyboard; after a refused password the retry joins |
-| The setup's pages worn, from an empty data partition | open |
-
-### Settings
-
-Overpressure Settings ([`overpressure-settings`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/overpressure-settings.cpp),
-[`overpressure-settings.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/overpressure-settings.service), part of `steamvr.service`) is
-a tab in SteamVR's dashboard for what the PICO 4 cannot do the Frame's way, laid out like SteamVR's own
-settings: a menu on the left, the chosen page on the right, in the client's language with the texts of
-pico4-onboarding.strings.
-
-| Page | Why | What |
-| --- | --- | --- |
-| Lens distance | the lenses have no wheel, and SteamVR shows the IPD but has no control that sets it | a slider, ±0.5 mm buttons and four presets, 58 to 72 mm; closer than 62 mm after PICO OS's warning ([xr.md](xr.md#lens-distortion-and-ipd)) |
-| Controllers | SteamVR cannot pair the PICO 4's controllers | each one's state, and Pair for a missing one through the driver's pairing socket ([xr.md](xr.md#pairing)) |
-
-With no controller connected 20 s after the start, and the first-run setup over (it pairs itself), the
-Controllers page comes up 1.3 m in front of the wearer as the setup's panel does, and the station
-listens hands-free for one controller after the other, 60 s each. With one connected, its laser pairs
-the other or closes the panel; with both connected the panel goes after 3 s. The layout and decisions
-are in [pico4_settings.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_settings.h), tested on the host;
-`overpressure-settings --render DIR [LANGUAGE]` draws the pages as PNG without SteamVR.
-
-| Check | Result |
-| --- | --- |
-| The pages rendered in English and German | as designed; GCC builds it without warnings |
-| Worn: the dashboard's tabs | Overpressure Settings is the only one of the project's |
-| Worn: lens distance | the slider and ±0.5 mm move the lenses; a held preset stores the distance, a pressed one moves to it |
-| Worn: both controllers switched off, then on | the Controllers page came up in front within seconds; both reconnected and it went |
-
 ### Monado as a service
 
 A development runtime outside Valve's session: the driver's OpenXR test clients (`pico4-openxr-pose`,
-`pico4-openxr-display`, [xr.md](xr.md)) run through it with the session stopped.
+`pico4-openxr-display`, [xr/README.md](xr/README.md#running-it)) run through it with the session stopped.
 [`pico4-monado.socket`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-monado.socket) listens on
 `/run/pico4-monado/monado_comp_ipc` (mode 0666); the first client starts
 [`pico4-monado.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-monado.service), which takes the
@@ -423,7 +296,7 @@ The session user's [steamvr.vrsettings](https://github.com/overpressure/packages
   the system layer in the distortion pass (2x MSAA, 1400×1400), simplified and achromatic distortion
   shaders, scanout scaling, overlay quality 1, the blue dome, 72 Hz as the default per-app refresh rate.
   Left out are only eye tracking, cameras, VR link, the CV driver and SteamOS power profiles;
-- follows the wear sensor for standby: `driver_monado` reports `/proximity` ([xr.md](xr.md)) and
+- follows the wear sensor for standby: `driver_monado` reports `/proximity` ([xr/README.md](xr/README.md)) and
   `power.pauseCompositorOnStandby` is on;
 - carries the Frame's room-setup settings: a prompt for room setup when a game starts without a play
   area (`promptForChaperoneAtGameLaunch`, `requireChaperoneAtGameLaunch` off), no floor detection at the
@@ -443,7 +316,7 @@ logs under `~/.local/share/Steam`; `steamvr_first_init.sh` keeps both files. `pi
 
 - the render target is one eye (2160×2160): OpenVR asks per eye, Monado's screen spans both;
 - the controllers' pose is the PICO 4 aim pose, the frame of their render models, which are PICO OS's
-  own (`{monado}pico4_controller_left`, `_right`, [xr.md](xr.md#controllers)), with a haptic output;
+  own (`{monado}pico4_controller_left`, `_right`, [controllers.md](xr/controllers.md#inputs-poses-and-vibration)), with a haptic output;
 - positions marked valid count, not only tracked ones, so controllers not yet acquired appear where the
   arm model places them;
 - inputs a controller lacks are left out: one profile serves both hands, A/B on the right, X/Y on the left;
@@ -456,7 +329,7 @@ SteamVR's dashboard has default bindings only for some controller types, so
 [`pico4-vrcompositor-bindings.json`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-vrcompositor-bindings.json)
 is the profile's `default_bindings` for `openvr.component.vrcompositor`: a press of `/input/system` (PICO
 button right, menu button left) toggles the dashboard, a double press the room view
-([xr.md](xr.md#passthrough)), and holding the PICO button recenters; the right controller's Capture button
+([room-view.md](xr/room-view.md)), and holding the PICO button recenters; the right controller's Capture button
 (`/input/menu`) takes a screenshot, as on PICO OS. The aim pose is the laser. Each hand has
 the whole laser mouse, as Valve binds the Touch controllers, which share the PICO 4's layout; one controller
 is enough for the desktop:
@@ -504,151 +377,19 @@ Without it those controllers stay at the origin without input.
 Measured results are in [kernel.md](kernel.md#results) and [cooling.md](cooling.md); open work in
 [the issues](https://github.com/overpressure/phoenix/issues).
 
-### Steam Link
-
-PC VR streams through SteamVR's Steam Link client, `vrlink` (`/opt/steamvr/tools/vrlink`), as on the
-Frame: the PC's SteamVR renders and encodes HEVC (NVENC); `vrlink` decodes it on the headset's video
-decoder and shows it through the local SteamVR. The PC's `driver_vrlink` knows the client as "PICO 4".
-
-- **Finding the codec.** `vrlink` asks `vrdevice_path video_decode`; the image's
-  [`vrdevice_path`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-base/vrdevice_path) answers with the node of
-  `aa00000.video-codec` whose card is `Qualcomm Venus video decoder` (or `encoder`). It opens only those
-  nodes: the Frame's `v4l2-ctl --list-devices` opens every video node, which stops head tracking.
-  `steam-video-codec-setup.service` links `/dev/video-dec0` and `/dev/video-enc0`.
-- **The decoder** is mainline's Venus (`qcom-venus-decoder`). `vrlink` picks `QC10C` for `P010` (the PC
-  sends Main10), `QC08C` otherwise, builds a `DRM_FORMAT_MOD_QCOM_COMPRESSED` image from the reported
-  pitch and its own second-plane offset, and queues its dma-buf with the reported size, so both must be
-  as iris reports them: the kernel commit “media: venus: compressed capture formats as iris reports them”. Otherwise videobuf2 refuses the dma-buf (`EFAULT`) and nothing
-  is decoded.
-- **The stream's start.** `vrlink` restarts the decoder after 800 ms without progress, also on the PC's
-  first frame, so the stream resumes mid group of pictures. The firmware starts only on a stream's
-  headers and otherwise holds every buffer; the kernel commit “media: venus: a decoder without pictures skips what comes before the headers” returns data before the headers to the client
-  while no capture queue streams.
-- **Buffers.** `vrlink` asks for 16 capture buffers; Venus would raise that to the firmware's 18. Patch
-  0027 keeps a client's 16.
-- **Controllers.** The PC sees PICO 4 controllers, as from Valve's own Steam Link client on PICO OS.
-  `vrlink` is the Frame's client: it packs input only for `Prop_ControllerType_String` `frame_controller`,
-  reads inputs by the Frame's paths and haptics through legacy actions
-  ([pico4-vrlink-bindings.json](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-vrlink-bindings.json)).
-  [`libpico4-vrlink-compat.so`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-vrlink/pico4-vrlink-compat.c),
-  preloaded into `vrlink`'s process only, changes what it reads:
-  - its input packing gets `frame_controller`, its static properties Valve's PICO 4 ones (type
-    `pico_controller`, model `PICO 4 (Left Controller)`, Valve's render model and input profile), so the PC
-    sets up its PICO 4 controller with Valve's bindings;
-  - each Frame path that fills an input slot of the PC's `pico_controller` reads our input with that slot's
-    meaning (A/X, B/Y, the left menu button as system, the joystick, trigger and grip);
-  - the pose: `vrlink` sends each device's driver pose (SteamVR's internal `IVRClientInternal`) with its
-    driver-from-head transform, for our controllers the aim pose. The layer composes PICO OS's aim-to-grip
-    and Valve's PICO 4 offset onto that transform, so the PC gets the grip pose times Valve's offset, as
-    Valve's client sends it (PICO OS's OpenXR grip pose is that same aim-to-grip).
-
-  SteamVR on the headset keeps `pico_controller` and its bindings.
-- **The codec's address fault.** About 2.5 s after the last client closes the codec, and at boot, the
-  IOMMU logs `Unhandled context fault` at address 0 for stream `0x2100` as the codec powers down.
-  Decoding after it works (a 22-minute stream, repeated decoder starts), so it is harmless; what the
-  codec reads there is unknown.
-- **Timing.** The PC's SteamVR writes each frame's times to `vrlink_aftm_*.csv` in Steam's logs.
-
-| Check | Result |
-| --- | --- |
-| `vrlink`'s path without the PC (Venus decodes into images built as `vrlink` builds them, a compute shader samples them through a YCbCr sampler) | 8-bit and Main10 at 1280×5120: image and reported size match (9,891,840 and 13,885,440 bytes), the picture is identical to FFmpeg's decode; 8-bit 1536×6144: sizes match (14,229,504 bytes) |
-| Frames before the first key frame (4, 12 and 40, Main10 at 1280×5120) | first picture 160, 261 and 438 ms after the decoder's start, no errors; without the kernel commit “media: venus: a decoder without pictures skips what comes before the headers” none within 5 s |
-| Steam Link from a PC (POOLS on an NVIDIA GPU, 1280×5120 Main10 over Wi-Fi), worn | picture, audio, head tracking and controllers work; about 22 minutes at 90 frames/s in one run |
-| Steam Link controllers, worn | the PC shows PICO 4 controllers and every control registers in SteamVR's Test Controller; the PC's models sit on the real controllers within about 6° and 2 cm, where Valve's offset puts them; the PC's pointer starts 1.7 cm to the side, at the tip of Valve's PICO 4 model |
-| The picture's start | about 12 s after `vrlink`'s start, with a decoder reset at the first video |
-| Frame times, POOLS | game frame start to illumination 73 ms median (67–78 ms, 5th–95th percentile): encode 11–22 ms, network 4 ms, decode 6 ms, decode end to illumination 30 ms. At 22 ms encode the stream runs at about 67 frames/s, at 11 ms at 90 |
-
-### The desktop
-
-KDE Plasma as on the Frame. Valve's `steamdeck-kde-presets` puts **Desktop** into Steam's
-**+ → Launch Program** (`deckard-nested-desktop.desktop`, `X-Steam-Special=Desktop`). Steam starts it like
-any other app in the running session:
-
-- `steamos-nested-desktop` gives Plasma its own runtime directory, shares the audio sockets into it, and
-  starts `startplasma-wayland` in its own D-Bus session.
-- kwin runs nested as a 1280×800 window of gamescope, without a lock screen.
-- **Return to Gaming Mode** on the desktop ends it.
-
-The package also brings Valve's Plasma defaults and look-and-feel packages, and Steam's autostart inside Plasma.
-
-- **Plasma is Holo's** (6.5.3, Qt 6.10). The Frame's own build (6.2.5) needs its private base's Qt 6.8.
-  The image adds Dolphin and Konsole, about 1.3 GiB in all: the system image is 6,432 MiB of `super`'s
-  8 GiB.
-- **Software, as on SteamOS: Discover and Flathub.** Holo's `flatpak` and `discover` (6.5.3, matching its
-  Plasma) install, update and remove Flathub apps system-wide, in `/var/lib/flatpak`, which the Frame's offload
-  binds (`var-lib-flatpak.mount`) put on the data partition; an app's own data is in `~/.var/app`. `steamos`
-  needs no password for it: flatpak's polkit rule lets the `wheel` group's active local session install. Both
-  stay through reboots and upgrades. An app starts from Plasma's menu, and in Gaming Mode from Steam's
-  + menu. The system image itself stays read-only
-  ([userspace.md](userspace.md#a-writable-system)).
-- **`plasma.desktop` is Valve's** (`start-gamescope-session plasma-session.target`), as on the Frame,
-  whose Plasma build leaves it out. Holo's `plasma-workspace` ships its own, which starts Plasma
-  without SteamVR. `build-userspace.sh` installs Valve's over it and checks the owner.
-- **Clicks.** kwin chooses its X11 backend (gamescope sets `DISPLAY`). For a window that is not Steam's,
-  gamescope sends the laser's click as a touch and sets `_STEAMOS_TOUCH_POINTER_EMULATION` on Xwayland's
-  root; Valve's Xwayland turns that touch into the pointer's click. Holo's Xwayland 24.1.9 does not, and
-  the Frame's needs its private base's libei (`ei_device_text_keysym`), so kwin got bare touches and
-  ignored them. `overpressure-gamescope`'s `gamescope-non-steam-window-click.patch` gives such windows
-  the click as the left button, as gamescope already does for game windows; hover is unchanged.
-- **One launch at a time.** `steamos-nested-desktop` first removes `$XDG_RUNTIME_DIR/nested_plasma`. A
-  second **Desktop** started while one runs removes the first one's runtime directory with kwin's
-  Wayland socket in it: kded6 fails ("Failed to create wl_display") and Plasma stays black.
-- **The laser** is the dashboard's ([SteamVR configuration](#steamvr-configuration)), one controller is
-  enough: trigger left click, joystick click right click, grip middle click, joystick scroll, B or Y
-  back. A or X is the laser's **home**, as on the Frame. SteamVR sends it as OpenVR button 1
-  (`k_EButton_ApplicationMenu`, the compositor's `VREvent_ButtonPress`, as back is button 2); the
-  Frame's Steam client acts only on button 2 (`k_EButton_Dashboard_Back`), and neither SteamVR nor
-  gamescope handle 1, so it does nothing on the Frame either.
-
-**Desktop mode** works as sddm runs it on the Frame. Steam's VR power menu does not offer **Switch to
-Desktop**, so in VR the desktop is the **Desktop** app above; desktop mode is not tried on the headset:
-
-1. Steam's **Switch to Desktop** asks steamos-manager, which writes a one-shot autologin
-   (`/etc/sddm.conf.d/zzt-steamos-temp-login.conf`, `Session=plasma.desktop`) and ends the session.
-   **Default to Desktop Mode on startup** writes `zz-steamos-autologin.conf` instead.
-2. `pico4-session.service` starts the next session after 5 s. Its `session-target` takes the target from
-   sddm's autologin, read as sddm reads it: `/usr/lib/sddm/sddm.conf.d`, then `/etc/sddm.conf.d`, then
-   `/etc/sddm.conf`, with a later setting winning. It follows that session's `start-gamescope-session TARGET`
-   line: `plasma.desktop` gives `plasma-session.target`. `PICO4_SESSION_TARGET` in
-   `/etc/overpressure/session.conf` overrides it.
-3. `plasma-session.target` is SteamVR and gamescope without the Steam client. `steamvr-nested-desktop.service`
-   runs `steamos-nested-desktop`, and Plasma floats at 1920×1080 as the overlay `valve.plasma.desktopmode`.
-   steamos-manager removes the one-shot login in the new session.
-4. **Return to Gaming Mode** (`steamosctl switch-to-game-mode`) goes back the same way.
-
-`session-switch` runs as root around each session:
-
-- At the first start of a boot, it removes a one-shot login left from before, as sddm's
-  `reset-oneshot-boot.conf` does.
-- It records the running target in `/run/pico4/session-target`.
-- A session that ends because the next one starts another target is a switch, not a crash: it resets the
-  session's start limit (`systemctl reset-failed`).
-
-`steamvr-ended` and `pico4-steamvr-failed.service` stop the running target, from
-`$GAMESCOPE_SESSION_TARGET`. The room view, Overpressure Settings and the VR CPU limits run with SteamVR,
-so they run in both sessions.
-
-`pico4-userspace-check` requires the Desktop entry, `steamos-nested-desktop`, `startplasma-wayland` and
-`kwin_wayland_wrapper`, and checks the recorded target.
-
-| Check | Result |
-| --- | --- |
-| **+ → Launch Program → Desktop**, worn | Plasma in a window of its own; hover, clicks, right click, middle click and scrolling with one controller; Dolphin opens folders and its window drags |
-| **Switch to Desktop** | not in Steam's VR power menu |
-
 ## Build
 
 The session's parts are packages of the userspace (overpressure's `build/build-userspace.sh`,
-[development.md](development.md)):
+[building.md](../develop/building.md#the-userspace-build)):
 
 | Package | Sources | Installs |
 | --- | --- | --- |
 | `pico4-swapchain-usage` | [pico4-swapchain-usage](https://github.com/overpressure/packages/tree/main/phoenix/pico4-swapchain-usage), [PKGBUILD](https://github.com/overpressure/packages/blob/main/phoenix/pico4-swapchain-usage/PKGBUILD) | `libVkLayer_PICO4_swapchain_usage.so` |
 | `overpressure-mangohud` | MangoHud 0.8.4 release archive, [PKGBUILD](https://github.com/overpressure/packages/blob/main/common/overpressure-mangohud/PKGBUILD) | `mangoapp`, `mangohud`, `mangohudctl`, the MangoHud layer |
 | `pico4-monado` | [PKGBUILD](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/PKGBUILD) and patches, [pico4-monado](https://github.com/overpressure/packages/tree/main/phoenix/pico4-monado) | `monado-service`, the OpenXR runtime, `driver_monado` |
-| `overpressure-gamescope` | upstream gamescope at `ea3579ed` and two patches (a window added once; [clicks](#the-desktop) for windows that are not Steam's) | gamescope |
+| `overpressure-gamescope` | upstream gamescope at `ea3579ed` and two patches (a window added once; [clicks](desktop.md) for windows that are not Steam's) | gamescope |
 | `deckard-steamvr-rel`, `deckard-steamvr-session` | the Frame's repository | SteamVR in `/opt/steamvr`; the session's scripts and user units |
-| `steamdeck-kde-presets`; Plasma, kwin, Dolphin, Konsole | the Frame's repository; Holo's | [the desktop](#the-desktop) |
+| `steamdeck-kde-presets`; Plasma, kwin, Dolphin, Konsole | the Frame's repository; Holo's | [the desktop](desktop.md) |
 
 [`pico4-session`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-session) adds the units, drop-ins, PAM stack, session script and the SteamVR
 files, [`pico4-xr`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-xr) the udev rules, [`pico4-checks`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-checks) `pico4-valve-session-check`.
@@ -714,7 +455,7 @@ window only:
 | hottest thermal zone at the end | at most 90 °C ([cooling.md](cooling.md)) |
 
 It also reports the window's length, GPU time per job (`gpu_ms`), the web helpers' GPU share and the
-longest gap. On the host, `validate_valve_session` in [tooling/checks/userspace.py](../tooling/checks/userspace.py)
+longest gap. On the host, `validate_valve_session` in [tooling/checks/userspace.py](../../tooling/checks/userspace.py)
 also requires frames from msm (`target` msm), at least 36 commits/s, vblanks within 1 % of 90 or 72 Hz, finite
 poses for the three devices with a position for each controller, the fan record (a state or null), and a
 passed performance verdict.
@@ -722,10 +463,10 @@ passed performance verdict.
 ### Acceptance
 
 `overpressure dev check` runs the stage-2 checks on the installed system
-([hardware-testing.md](hardware-testing.md)). After the userspace check and the head IMU, when the
+([hardware-testing.md](../develop/hardware-testing.md)). After the userspace check and the head IMU, when the
 build's manifest lists `deckard-steamvr-rel`, it stops the session (until SteamVR and the client have
 exited), waits until the hottest zone is below 70 °C (180 s at most), runs
-`pico4-valve-session-check --seconds 30` (`VALVE_SESSION_*` in [tooling/checks/userspace.py](../tooling/checks/userspace.py))
+`pico4-valve-session-check --seconds 30` (`VALVE_SESSION_*` in [tooling/checks/userspace.py](../../tooling/checks/userspace.py))
 and keeps SteamVR's logs and the session user's journal with the results. The session runs again
 afterwards, also after a failed check.
 
@@ -737,6 +478,6 @@ Current results are in [kernel.md](kernel.md#results).
 | --- | --- |
 | `vrcompositor` killed once in a running session | the session ends and a new one runs within about 25 s; the new gamescope imports Steam's panel without an error; a requested restart of `steamvr.service` keeps the session and restarts gamescope, without an error |
 
-## Next steps
+## Open work
 
 See [the issues](https://github.com/overpressure/phoenix/issues).

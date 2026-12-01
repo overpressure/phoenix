@@ -92,7 +92,7 @@ class Runner(acceptance.AcceptanceRunner):
         self.assertions("-userspace")
 
     def head_imu(self, state: dict) -> None:
-        """Step 5: stream the head IMU through the sensor DSP (docs/xr.md).
+        """Step 5: stream the head IMU through the sensor DSP (docs/internals/xr/imu.md).
 
         The check needs the headset still. The installer's check measures again while it moved, a few times,
         and a headset that never lies still is a warning: its IMU streams, it was only not checked at rest.
@@ -181,10 +181,10 @@ class Runner(acceptance.AcceptanceRunner):
         )
 
     def valve_session(self, state: dict) -> None:
-        """Step 6: Valve's VR session with gamescope and SteamVR on the panels (docs/session.md).
+        """Step 6: Valve's VR session with gamescope and SteamVR on the panels (docs/internals/session.md).
 
         The check runs gamescope-session.target briefly (it heats the headset
-        quickly, docs/cooling.md), then returns to the configured session.
+        quickly, docs/internals/cooling.md), then returns to the configured session.
         driver_monado gives SteamVR the headset and controllers.
         """
         print(">> Valve's session: gamescope and SteamVR with driver_monado", flush=True)

@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What | The fan, the thermal policy, the VR CPU limits and the hardware limits of the system on Valve's kernel, following PICO OS |
-| How | The fan hangs off the GD32 MCU that also moves the lenses and drives the backlight ([xr.md](xr.md#lens-distortion-and-ipd)); `pico4-fan` sends it PICO OS's duty frames over `/dev/ttyHS1`, from PICO OS's policy on the CPU and GPU zones. The kernel throttles at the stock trips; `pico4-battery-guard` takes PICO OS's battery decisions |
+| How | The fan hangs off the GD32 MCU that also moves the lenses and drives the backlight ([lenses.md](xr/lenses.md)); `pico4-fan` sends it PICO OS's duty frames over `/dev/ttyHS1`, from PICO OS's policy on the CPU and GPU zones. The kernel throttles at the stock trips; `pico4-battery-guard` takes PICO OS's battery decisions |
 | Code | [`pico4-fan`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/pico4-fan) and its unit, [`battery-guard`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/battery-guard) (overpressure/packages' `pico4-power`), [`vr-performance`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/vr-performance), the trips in [the device tree](https://github.com/overpressure/linux/blob/phoenix/7.2/arch/arm64/boot/dts/qcom/sm8250-pico4-phoenix.dts) |
 | State | The MCU acknowledges duties and reports the fan's speed; Valve's 30 s session check peaks at 65.5 °C, about 10 minutes of a worn game at 75.6 °C ([kernel.md](kernel.md#results)). The limit for the hottest zone is 90 °C |
 
@@ -139,7 +139,7 @@ The development headset is a standard PICO 4 of the late batch: control type 1, 
   `systemctl poweroff`. During the headset's build in its build host, where no systemd answers, it sends PID 1
   the signal it powers off on instead: SIGUSR2 to overpressure's recovery's `overpressure-init` (which stops every
   process, syncs and powers off), SIGRTMIN+4 to the installed system's systemd
-  ([install.md](install.md#built-on-the-headset)). The kernel throttles meanwhile.
+  ([installed-system.md](installed-system.md#built-on-the-headset)). The kernel throttles meanwhile.
 - **The MCU.** Frames come only from an allowlist: SetFanSpeed with a duty of 0–100, the four queries and PICO OS's
   wake (SetBrightness with level 63, `A0 05 00 3F 00 9A`). Nothing can build a lens move, calibration write, firmware
   frame or another backlight level, so nothing puts the MCU to sleep. An answer of only `F1` (asleep) is followed by
@@ -244,7 +244,7 @@ The risk is the same as on PICO OS, which runs the speakers without active prote
   −10.2 at 66, 0 at 100), and `config_safe_media_volume_enabled` is false.
 - **Here.** `WSA_RXn Digital Volume` 84 as in `mixer_paths.xml`, compander and boost on, the amplifier registers of the
   stock kernel during playback (the kernel commit “ASoC: the speakers' amplifiers and codec path as the stock kernel runs them”), PICO's calibration with its processing blocks
-  ([userspace.md](userspace.md#audio)). `VISENSE` stays off. A path whose topology the DSP refuses has none of PICO's
+  ([audio.md](audio.md)). `VISENSE` stays off. A path whose topology the DSP refuses has none of PICO's
   processing.
 
 PICO OS has no number to cap at, so the volume is not capped. That the property holds on a running PICO OS is read
@@ -260,7 +260,7 @@ from the images, not checked with `getprop`.
 ## Build
 
 [`pico4-power`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-power) puts `pico4-fan` and its unit into the userspace archive, and its preset
-enables the unit ([development.md](development.md)). Nothing about the batch is in the
+enables the unit ([building.md](../develop/building.md#the-userspace-build)). Nothing about the batch is in the
 image: the `auto` profile reads the serial number from persist at start and keeps only the batch word;
 `pico4-fan batch FILE` prints that word for a serial number file.
 
@@ -271,7 +271,7 @@ image: the `auto` profile reads the serial number from persist at start and keep
   hottest sensor and mean, MCU error). The MCU must have acknowledged a duty (the daemon's `duty` is the last
   acknowledged one) within 10 s and report no error; otherwise the check fails and names the error. Without the UART
   the section is `skipped`.
-- **The acceptance runner** requires the service (`validate_check` in [tooling/checks/userspace.py](../tooling/checks/userspace.py)),
+- **The acceptance runner** requires the service (`validate_check` in [tooling/checks/userspace.py](../../tooling/checks/userspace.py)),
   rejects a state without an acknowledged duty or with an MCU error, and keeps the `fan` object in `result.json`.
 - **`pico4-valve-session-check`** records the daemon's state before and after the session (`fan.before`,
   `fan.after_run`; null without a daemon), next to the hottest zone.
@@ -310,5 +310,5 @@ daemon's hottest CPU/GPU mean.
 | A worn game for about 10 minutes (Beat Saber through Proton and FEX) | hottest zone 75.6 °C, GPU at 587 MHz ([kernel.md](kernel.md#results)) |
 | Build: [test_fan.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_fan.py) | frames against the stock bytes and the allowlist, replies, both tables and their hysteresis, boost and failsafe, means and timing, retries, the state file, zone selection, profile choice, the batch rule on synthetic serial numbers; a UART transaction over a pty on Linux; the power-off with a silent MCU or stalled fan, and none with a cooling fan, below the limit or after the MCU answers again |
 | Build: [test_battery_guard.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_battery_guard.py) | PICO OS's levels and delay, screen on and off, charging, an unreadable battery |
-| Host: [tests/checks/test_userspace.py](../tests/checks/test_userspace.py), [tests/development/test_hardware.py](../tests/development/test_hardware.py) | the userspace check's `fan` object and the session check's `fan.before`/`fan.after_run`, through the runner into `result.json` |
+| Host: [tests/checks/test_userspace.py](../../tests/checks/test_userspace.py), [tests/development/test_hardware.py](../../tests/development/test_hardware.py) | the userspace check's `fan` object and the session check's `fan.before`/`fan.after_run`, through the runner into `result.json` |
 | Build: [test_pico4_lens.c](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/test_pico4_lens.c) | the IPD reader gives up with `-EBUSY` after a second while another descriptor holds the port lock, and goes on once it is free |

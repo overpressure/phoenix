@@ -160,7 +160,7 @@ class HarnessTests(unittest.TestCase):
             value["systemd"].update(state="degraded", failed_units=["sshd.service"])
         return json.dumps(value) + "\nEXIT=" + ("1" if value["status"] == "failed" else "0")
 
-    # `pico4-fan state` (docs/cooling.md).
+    # `pico4-fan state` (docs/internals/cooling.md).
     FAN_STATE: ClassVar[dict] = {
         "profile": "late",
         "duty": 30,

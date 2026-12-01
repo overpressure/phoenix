@@ -8,7 +8,7 @@ from typing import Any
 
 from devices.phoenix.tooling.checks import userspace
 
-# `pico4-fan state` on the headset (docs/cooling.md).
+# `pico4-fan state` on the headset (docs/internals/cooling.md).
 FAN_STATE: dict[str, Any] = {
     "profile": "late",
     "duty": 30,
@@ -58,13 +58,14 @@ PASSING: dict[str, Any] = {
 
 
 class SshAccessTests(unittest.TestCase):
-    """The keys only on the data partition (docs/security.md), never in anything the build shares."""
+    """The keys only on the data partition (docs/internals/security.md), never in anything the build shares."""
 
     ROOT = Path(__file__).resolve().parents[2]
 
     def test_the_keys_reach_the_system_only_on_its_data_partition(self):
         # overpressure-install writes them onto the data partition by its label (overpressure's
-        # tests/test_runtime.py), where /root lives (docs/security.md): the PICO 4's label, and no key in its image.
+        # tests/test_runtime.py), where /root lives (docs/internals/security.md): the PICO 4's label, and no key in
+        # its image.
         values = (self.ROOT / "initramfs/etc/overpressure/headset").read_text(encoding="utf-8")
         self.assertIn("OP_DATA_LABEL=pico4-data", values)
         self.assertNotIn("dropbear-convert", (self.ROOT / "tooling/stock/image.py").read_text(encoding="utf-8"))
@@ -136,7 +137,7 @@ class CheckValidationTests(unittest.TestCase):
     def test_an_mcu_that_answers_only_f1_is_named_with_its_repair(self):
         value = copy.deepcopy(PASSING)
         value["fan"]["state"].update(
-            duty=None, error="SetFanSpeed 30 %: the MCU still answers F1 after 50 wakes (docs/cooling.md)"
+            duty=None, error="SetFanSpeed 30 %: the MCU still answers F1 after 50 wakes (docs/internals/cooling.md)"
         )
         self.assertEqual(userspace.mcu_fault(value["fan"]), userspace.MCU_WITHOUT_PROGRAM)
         with self.assertRaisesRegex(ValueError, "Restore PICO OS"):

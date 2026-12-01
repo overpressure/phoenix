@@ -1,16 +1,16 @@
 # Hardware testing
 
 **TL;DR.** Three commands (`overpressure ...`) test a prepared headset
-([device-preparation.md](device-preparation.md)). `dev` is the everyday route: the headset stays in
+([device-preparation.md](../internals/device-preparation.md)). `dev` is the everyday route: the headset stays in
 [development mode](#development-mode), each attempt installs a system image and runs the stage-2 checks. `cycle`
 is the way back to stock, not a step of every task.
 
 | Command | Code | Writes | Ends in |
 | --- | --- | --- | --- |
-| `dev ...` | [tooling/development/devloop.py](../tooling/development/devloop.py) | `abl` (`stage-abl`), `recovery` (`flash`), `boot`, `super`, `userdata` (`install`), until `dev restore` | development mode, kept between tasks; PICO OS after `dev restore` |
-| `hwtest preflight` | [tooling/development/hardware_test.py](../tooling/development/hardware_test.py) | temporary files under `/data/local/tmp`, removed again | PICO OS, never left |
+| `dev ...` | [tooling/development/devloop.py](../../tooling/development/devloop.py) | `abl` (`stage-abl`), `recovery` (`flash`), `boot`, `super`, `userdata` (`install`), until `dev restore` | development mode, kept between tasks; PICO OS after `dev restore` |
+| `hwtest preflight` | [tooling/development/hardware_test.py](../../tooling/development/hardware_test.py) | temporary files under `/data/local/tmp`, removed again | PICO OS, never left |
 | `hwtest flash-run` | the same | `boot` (the recovery on the stock kernel), restored afterwards | the original PICO OS |
-| `cycle` | [tooling/development/cycle.py](../tooling/development/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
+| `cycle` | [tooling/development/cycle.py](../../tooling/development/cycle.py) | `abl` and `boot`, both restored and verified by EDL readback; unattended | PICO OS on stock boot and stock ABL |
 
 Every command that touches the headset first shows the disclaimer and asks y or n; `--accept-disclaimer`
 (`overpressure --accept-disclaimer dev ...`) or `OVERPRESSURE_ACCEPT_DISCLAIMER=1` accepts it for
@@ -24,7 +24,7 @@ so every acceptance boot writes `boot` and restores it.
 
 ## Requirements
 
-- **Headset** prepared as in [device-preparation.md](device-preparation.md): identity record, verified EDL
+- **Headset** prepared as in [device-preparation.md](../internals/device-preparation.md): identity record, verified EDL
   backup, unlocked bootloader, engineering ABL, Firehose loader. `hwtest`, `cycle` and `dev stage-abl`
   start from PICO OS with USB debugging authorized, `dev flash` from PICO OS or development mode, the other
   `dev` commands from development mode. `adb reboot edl` works from PICO OS, `dev edl` from our systems, and EDL needs no buttons.
@@ -35,13 +35,13 @@ so every acceptance boot writes `boot` and restores it.
   settings.
 - **Images** ([development.md](development.md)): `out/pico4-recovery-<firmware>.img` from
   `overpressure build --firmware <firmware>` (the entry `overpressure match` finds); for
-  the installed system, the images in [install.md](install.md#install-and-update).
+  the installed system, the images in [installed-system.md](../internals/installed-system.md#install-and-update).
 - **One run at a time** against one headset.
 
 ## Settings for cycle and dev
 
-`cycle` and `dev` read `.env` at the overpressure checkout's root ([tooling/localconfig.py](../tooling/localconfig.py));
-[env.example](../env.example) lists the keys. Environment variables of the same names override it.
+`cycle` and `dev` read `.env` at the overpressure checkout's root ([tooling/localconfig.py](../../tooling/localconfig.py));
+[env.example](../../env.example) lists the keys. Environment variables of the same names override it.
 Lines are `KEY=VALUE`, `#` starts a comment, quotes around a value are removed, relative paths are relative
 to the overpressure checkout's root. A command that needs an empty key stops with `set PICO4_... in .env`. `hwtest` takes
 command-line options instead; the cycle passes these settings to it.
@@ -57,7 +57,7 @@ command-line options instead; the cycle passes these settings to it.
 | `PICO4_ENGINEERING_ABL` | `assets/phoenix/engineering-abl.elf` | engineering ABL image |
 | `PICO4_ENGINEERING_ABL_SHA256` | the hash of the file `device fetch-unlock-files` fetches | its expected SHA-256; the cycle refuses an empty one |
 | `PICO4_EDL` | the fetched edl-ng, else `PATH` | edl-ng executable |
-| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/stock/firmware.json](../tooling/stock/firmware.json); selects `out/pico4-recovery-<firmware>.img` |
+| `PICO4_FIRMWARE` | `5.13.7-global-seko` | entry of [tooling/stock/firmware.json](../../tooling/stock/firmware.json); selects `out/pico4-recovery-<firmware>.img` |
 | `PICO4_SSH_PUBLIC_KEY` | empty | the owner's own public key file, enrolled on the installed system besides this PC's key |
 | `PICO4_NCM_PYTHON` | on Windows the Python that runs overpressure when it has pyusb and libusb-package | Python for the NCM initialization |
 | `PICO4_PLATFORM_TOOLS` | the fetched platform-tools, else `PATH` | folder with `adb` and `fastboot` |
@@ -67,9 +67,9 @@ command-line options instead; the cycle passes these settings to it.
 
 Between tasks the headset stays in development mode: the engineering ABL in `abl`, the dev image as the
 overpressure's recovery (Valve's kernel) in `recovery`, and the installed system on Valve's kernel in `boot`,
-`super` and `userdata` ([install.md](install.md)). `dev recovery` keeps every boot in overpressure's recovery
+`super` and `userdata` ([installed-system.md](../internals/installed-system.md)). `dev recovery` keeps every boot in overpressure's recovery
 until `dev normal`. Nothing is restored when a task ends. Enter it once, from PICO OS, with the images of
-[install.md](install.md#install-and-update) built:
+[installed-system.md](../internals/installed-system.md#install-and-update) built:
 
 ```sh
 overpressure dev stage-abl        # engineering ABL through EDL
@@ -98,7 +98,7 @@ overpressure dev installed        # after a later reboot: connect again
 ### Back to stock
 
 Only when PICO OS is needed, or to verify the way back (for example before a release). The installer's
-restore workflow (`overpressure restore`, [install.md](install.md#back-to-stock)) runs the same:
+restore workflow (`overpressure restore`, [installer.md](../internals/installer.md#back-to-stock)) runs the same:
 
 ```sh
 overpressure dev restore          # PICO OS's system, boot and recovery from the backup; the ABL stays engineering
@@ -150,7 +150,7 @@ overpressure hwtest flash-run --serial ADB_SERIAL --fastboot-serial FASTBOOT_SER
 2. **identify stock headset.** After boot completion: the fingerprint (an original PICO 4's,
    `Pico/Phoenix.../PICOA8110:10/...`), OEM state and SoC ID, the baseline for every later identity check.
 3. **verify and pin stock boot restoration image** (`flash-run`, [below](#explicit-boot-partition-test)).
-4. **userspace preflight.** Pushes `rootfs.tar` and overpressure's [preflight-device.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/preflight-device.sh) with [scripts/preflight-hook.sh](../scripts/preflight-hook.sh)
+4. **userspace preflight.** Pushes `rootfs.tar` and overpressure's [preflight-device.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/preflight-device.sh) with [scripts/preflight-hook.sh](../../scripts/preflight-hook.sh)
    to `/data/local/tmp/pico4-recovery-<run>`, runs the image's Alpine binaries on the stock kernel as the ADB
    shell user. It must exit 0 and print exactly one `PREFLIGHT: N passed, 0 failed` with N > 0
    (`preflight.txt`). The files are removed after a failure too.
@@ -237,18 +237,18 @@ the EDL backup is the other way back.
 
 ### Userspace checks
 
-`dev check` runs these on the installed system ([userspace.md](userspace.md), [xr.md](xr.md),
-[session.md](session.md)), in order, each only after the previous one passed and only when the archive the
+`dev check` runs these on the installed system ([userspace.md](../internals/userspace.md), [xr/](../internals/xr/README.md),
+[session.md](../internals/session.md)), in order, each only after the previous one passed and only when the archive the
 image was built from (found by the hash the image names, `pico4-userspace.manifest.json` beside it) contains
 what it tests:
 
 | Check | Runs when | Must hold |
 | --- | --- | --- |
-| Userspace check | always | `pico4-userspace-check --wait 240`: systemd 257 as PID 1, state `running`, no failed units; `/dev` the kernel's devtmpfs; the image read-only and `userdata` the only writable partition; the USB link up as `overpressure-usb-link` recorded it; logind's `seat0`; the `steamos` user's session, `pico4-session.service` and Valve's session target active (before the [first-run setup](session.md#first-run-setup) is through, which holds the Steam client back: SteamVR, gamescope and the setup's panel); the session user can open its devices; `pico4-fan.service` active and writing its state ([cooling.md](cooling.md#checks)); with GPU firmware, Turnip's Vulkan readback. Phase 8's shell and storage assertions hold too. |
+| Userspace check | always | `pico4-userspace-check --wait 240`: systemd 257 as PID 1, state `running`, no failed units; `/dev` the kernel's devtmpfs; the image read-only and `userdata` the only writable partition; the USB link up as `overpressure-usb-link` recorded it; logind's `seat0`; the `steamos` user's session, `pico4-session.service` and Valve's session target active (before the [first-run setup](../internals/onboarding.md#first-run-setup) is through, which holds the Steam client back: SteamVR, gamescope and the setup's panel); the session user can open its devices; `pico4-fan.service` active and writing its state ([cooling.md](../internals/cooling.md#checks)); with GPU firmware, Turnip's Vulkan readback. Phase 8's shell and storage assertions hold too. |
 | Head IMU | the manifest has sensor data | `pico4-imu stream --rate 500 --seconds 10 --check --orientation`: accelerometer and gyroscope samples with increasing timestamps at 500 Hz |
 | Valve's session | the archive has `deckard-steamvr-rel` | `pico4-valve-session-check --seconds 30`: `gamescope-session.target`, SteamVR and gamescope active, the configured session restored; SteamVR's compositor runs as a gamescope client without asserts and presents (msm's events) at ≥ 95 % of 90 Hz, at most 1 % late, no stalls, 99 % of its jobs at least 1 ms before their vblank; the headset and both controllers with finite poses, the controllers with positions |
 
-Thresholds: [tooling/checks/userspace.py](../tooling/checks/userspace.py) and the headset's
+Thresholds: [tooling/checks/userspace.py](../../tooling/checks/userspace.py) and the headset's
 [session-performance](https://github.com/overpressure/packages/blob/main/phoenix/pico4-checks/session-performance). Before Valve's session the
 runner stops the session and waits for SteamVR and the Steam client to exit; afterwards the session runs
 again, also after a failure. The cool-down reads the hottest thermal zone every 5 s (ignoring ≥ 200 °C) and
@@ -280,7 +280,7 @@ fastboot when a deadline passes:
 | Maximum runtime, from Linux start | `--boot-timeout` + `--report-timeout` + 300 s (660 s) | 3600 s from the last `dev` command | nothing in the runner image (covers a runner that died after login); each `dev` command writes `/run/overpressure/host-contact` |
 
 They apply even when the image turns off the interactive auto-reboot (`overpressure.autoreboot`,
-[recovery.md](recovery.md)). A kernel panic reboots instead of entering Qualcomm crash-dump mode (unless
+[recovery.md](../internals/recovery.md)). A kernel panic reboots instead of entering Qualcomm crash-dump mode (unless
 `overpressure.ramdump=1`), so a flashed the recovery starts again and its deadlines apply.
 
 ### Failure and timeout behavior
@@ -382,21 +382,21 @@ Evidence goes to `out/cycle-<YYYYmmdd-HHMMSS>/` (full partition readbacks: keep 
 ## Development loop
 
 `overpressure dev COMMAND` works on a headset in [development mode](#development-mode). `install`,
-`recovery`, `normal`, `installed` and `restore-partition` are in [install.md](install.md#install-and-update).
+`recovery`, `normal`, `installed` and `restore-partition` are in [installed-system.md](../internals/installed-system.md#install-and-update).
 Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `boot-image` touch the headset.
 
 | Command | Effect |
 | --- | --- |
 | `stage-abl` | engineering ABL through EDL with readback, then PICO OS (cycle step 1); logs in `out/dev/stage-abl-<time>/` |
-| `image` | builds `out/dev/dev-boot.img` (the recovery on the stock kernel) and `dev-recovery.img` (overpressure's recovery on Valve's kernel) from `out/pico4-recovery-<PICO4_FIRMWARE>.img`: a runner image with the run identifier `dev-loop`, the dev key and long deadlines ([install.md](install.md#boot-images)) |
+| `image` | builds `out/dev/dev-boot.img` (the recovery on the stock kernel) and `dev-recovery.img` (overpressure's recovery on Valve's kernel) from `out/pico4-recovery-<PICO4_FIRMWARE>.img`: a runner image with the run identifier `dev-loop`, the dev key and long deadlines ([installed-system.md](../internals/installed-system.md#boot-images)) |
 | `boot-image` | builds `out/kernel/valve-boot.img`, the installed system's boot image, from Valve's kernel and the header of `dev-recovery.img` (`boot_images.py --direct --boot`) |
 | `flash` | to fastboot (from PICO OS by ADB, from the recovery or 2 by SSH; up to 180 s), the partition checks of `flash-run` (unlocked, one non-slotted partition of the backed-up size, an image that fits), the OEM authorization, the dev image into `recovery`, then starts it |
 | `connect` | forgets the old host key and logs in within 120 s; the endpoint must report `dev-loop` and the SoC ID of `PICO4_IDENTITY` (this clears the connection deadline); the partition the recovery came from must hash (`pico4-install hash`) to `dev-boot.img` or `dev-recovery.img` |
 | `check` | the runner's [stage-2 checks](#userspace-checks) on the installed system; results in `out/dev/check-<time>/`; exit 0 only if all pass |
 | `ssh COMMAND...` | the words as one remote command (up to 600 s), output as text; the remote exit status is not passed on |
 | `reboot` | reboots over SSH, or with `fastboot reboot` from fastboot (no write); waits for another boot ID and connects to what started (overpressure's recovery while `misc` holds its request, else the installed system) |
-| `restore` | leaves development mode: with the system installed as in [install.md](install.md#back-to-stock) (`--installed` when this PC did not record the install, `--only system|data|recovery` one part of it); otherwise the backup's stock boot image, checked as in `flash`, into `boot`, and up to 300 s for PICO OS. The ABL stays engineering |
-| `release-check [--attended]` | the automated part of [release-checklist.md](release-checklist.md); `--attended` adds what needs someone near |
+| `restore` | leaves development mode: with the system installed as in [installer.md](../internals/installer.md#back-to-stock) (`--installed` when this PC did not record the install, `--only system|data|recovery` one part of it); otherwise the backup's stock boot image, checked as in `flash`, into `boot`, and up to 300 s for PICO OS. The ABL stays engineering |
+| `release-check [--attended]` | the automated part of [releasing.md](releasing.md#release-checklist); `--attended` adds what needs someone near |
 | `support-bundle [--output PATH]` | the [support bundle](#support-bundle) |
 
 - `flash` and `restore` need the engineering ABL. Unlike `flash-run` they do not compare the backup's
@@ -425,8 +425,8 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 
 `python -m unittest` (or `make test`, which adds the shell tests, overpressure's recovery policy among them)
 needs no hardware ([development.md](development.md)). With simulated devices,
-[tests/development/test_hardware.py](../tests/development/test_hardware.py) covers the PICO 4's runner (its words, its unlock token, the
-stage-2 checks of the installed system) and [tests/installer/test_headset.py](../tests/installer/test_headset.py) the cycle's own steps
+[tests/development/test_hardware.py](../../tests/development/test_hardware.py) covers the PICO 4's runner (its words, its unlock token, the
+stage-2 checks of the installed system) and [tests/installer/test_headset.py](../../tests/installer/test_headset.py) the cycle's own steps
 and refusals and the dev loop's checks. overpressure's tests cover what the runner and the loop are made of:
 [tests/test_acceptance.py](https://github.com/overpressure/overpressure/blob/main/tests/test_acceptance.py) the runner (preflight, bootloader states, SSH identity, storage,
 HTTP, tampered backups, partial writes, restores, the NCM order), [tests/test_edl.py](https://github.com/overpressure/overpressure/blob/main/tests/test_edl.py) and
@@ -444,9 +444,10 @@ network state. It works with the session down. Serials (the SoC's also in hex), 
 IDs, account and network names are masked; Steam's config and login data and the network connections are not
 read. It is plain text and the command lists its files: read it before sending it.
 
-What an owner sends is the app's *Save logs* (`overpressure support-bundle FILE`): one zip with
+What an owner sends is the app's *Save logs* (`overpressure support-bundle FILE`,
+[reporting a problem](../use/troubleshooting.md#reporting-a-problem)): one zip with
 the installer's logs, this computer's system and, from the PICO 4 (`support_files` in
-[tooling/\_\_init\_\_.py](../tooling/__init__.py)), the dev loop's state and the text files of its three newest
+[tooling/\_\_init\_\_.py](../../tooling/__init__.py)), the dev loop's state and the text files of its three newest
 `stage-abl-*` and `check-*` runs, plus this archive when the installed system answers over SSH. Nothing else of
 `out/dev` goes in: it also holds this computer's SSH key, PICO OS's files and images. Every text file in it has
 the serials, the headset's unlock token and its SoC ID masked (`support_masks`): the unlock's log holds its

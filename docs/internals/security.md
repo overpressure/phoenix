@@ -82,7 +82,7 @@ the USB link serves one PC and gives it no route.
 
 The data partition is plain ext4: Steam's login, game data and Wi-Fi passwords are not encrypted. The
 headset cannot take a passphrase at boot, and a key on the headset protects nothing while the bootloader
-is unlocked. Before selling or returning it, go back to PICO OS ([install.md](install.md#back-to-stock)),
+is unlocked. Before selling or returning it, go back to PICO OS ([installer.md](installer.md#back-to-stock)),
 which wipes the data partition's start and makes a new file system; that is no secure erase.
 
 ## Integrity

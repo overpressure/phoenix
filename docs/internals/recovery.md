@@ -6,27 +6,27 @@ the installed system is built, written and rescued: an Android boot image with V
 its stock form, the stock kernel (`4.19.81-perf+`) and device trees byte for byte with that ramdisk, which is
 the acceptance runner's boot image; `dev image` puts Valve's kernel in for `recovery`. Over USB-C it offers NCM
 networking with SSH, telnet and a status page. Every disk and partition is read-only, except what
-`pico4-install` writes on purpose ([install.md](install.md)). With no PC using it, it returns to fastboot by
+`pico4-install` writes on purpose ([installed-system.md](installed-system.md)). With no PC using it, it returns to fastboot by
 itself.
 
 | | |
 | --- | --- |
 | Build | `overpressure build --firmware 5.13.7-global-seko` → `out/pico4-recovery-<firmware>.img` |
-| Into `recovery` | `overpressure dev image`, `dev flash` ([hardware-testing.md](hardware-testing.md)) |
+| Into `recovery` | `overpressure dev image`, `dev flash` ([hardware-testing.md](../develop/hardware-testing.md)) |
 | Connect | `ssh root@172.16.42.1` or <http://172.16.42.1/> |
-| Code | [tooling/stock/image.py](../tooling/stock/image.py) on [overpressure/recovery_ramdisk.py](https://github.com/overpressure/overpressure/blob/main/overpressure/recovery_ramdisk.py) with overpressure's [headset runtime](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md); the PICO 4's overlay [initramfs/](../initramfs/) |
+| Code | [tooling/stock/image.py](../../tooling/stock/image.py) on [overpressure/recovery_ramdisk.py](https://github.com/overpressure/overpressure/blob/main/overpressure/recovery_ramdisk.py) with overpressure's [headset runtime](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md); the PICO 4's overlay [initramfs/](../../initramfs/) |
 
 The installed system (stage 2, [userspace.md](userspace.md)) starts without it: its boot image has no ramdisk
-([install.md](install.md#how-it-starts)).
+([installed-system.md](installed-system.md#how-it-starts)).
 
 ## In recovery: Valve's kernel
 
 `dev image` builds the recovery image from this image with
-[tooling/development/boot_images.py](../tooling/development/boot_images.py): the same ramdisk and command line with Valve's kernel and
+[tooling/development/boot_images.py](../../tooling/development/boot_images.py): the same ramdisk and command line with Valve's kernel and
 device tree from `out/kernel` (so `kernel fetch` comes first), the stock `recovery_dtbo`, as a whole recovery
 partition with the stock vbmeta behind it; `dev-image.json` records `recovery_kernel: valve`. The kernel is the
 installed system's, so the headset builds its system on the same kernel wherever it builds it
-([install.md](install.md#built-on-the-headset)), with the fan's MCU on `ttyHS1`; Windows 11 takes its USB link
+([installed-system.md](installed-system.md#built-on-the-headset)), with the fan's MCU on `ttyHS1`; Windows 11 takes its USB link
 without the NCM initialization, and the dev loop sends it none.
 
 | Check on Valve's kernel | Result |
@@ -46,8 +46,8 @@ A panic reboots after 5 s (`panic=5`) into the recovery again (the bootloader me
 | --- | --- |
 | Kernel and device trees | the stock image's, byte for byte, with every other header field (load addresses, page size, OS version, patch level) |
 | Kernel command line | the stock one plus `printk.devkmsg=on` (the init's `/dev/kmsg` lines are not rate-limited), `rng_core.default_quality=1000` (the hardware RNG credits entropy, so dropbear's first host key cannot block) and `console=none` (the tree's UART console at 115200 baud delayed `/init` from 1.0 s to 14 s; `dmesg` and pstore keep every message) |
-| Ramdisk | Alpine 3.24.2 aarch64: the minirootfs, the packages of `PACKAGES` in [tooling/stock/image.py](../tooling/stock/image.py) (BusyBox extras, dropbear, an SFTP server, e2fsprogs for the data partition and the check of `super`, zstd for the build host's archive, OpenSSL for fast SHA-256, curl and GNU tar for the headset's own build, exploration tools), overpressure's runtime ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#overpressures-recovery)) under the [initramfs/](../initramfs/) overlay (the PICO 4's values in `etc/overpressure/headset` and `pico4-install`; the probe, `overpressure-info`, the status page, the login profile and the QEMU self-test are the runtime's) and `pico4-reboot` |
-| PID 1 | the runtime's `overpressure-init`, which runs `/etc/inittab` like busybox init ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#overpressures-recovery)) |
+| Ramdisk | Alpine 3.24.2 aarch64: the minirootfs, the packages of `PACKAGES` in [tooling/stock/image.py](../../tooling/stock/image.py) (BusyBox extras, dropbear, an SFTP server, e2fsprogs for the data partition and the check of `super`, zstd for the build host's archive, OpenSSL for fast SHA-256, curl and GNU tar for the headset's own build, exploration tools), overpressure's runtime ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#overpressures-recovery)) under the [initramfs/](../../initramfs/) overlay (the PICO 4's values in `etc/overpressure/headset` and `pico4-install`; the probe, `overpressure-info`, the status page, the login profile and the QEMU self-test are the runtime's) and `pico4-reboot` |
+| PID 1 | the runtime's `overpressure-init`, which runs `/etc/inittab` like busybox init ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#overpressures-recovery)) |
 
 Over the USB-C cable:
 
@@ -62,7 +62,7 @@ Over the USB-C cable:
   ([device-preparation.md](device-preparation.md)). The tools refuse the Pro and Enterprise and the PICO OS
   builds outside their verified list ([device-preparation.md](device-preparation.md#verified-hardware)).
 * `adb`, `fastboot` (`overpressure tools`) and an SSH client on the PC; Python 3.12+ on Windows,
-  Linux or macOS. [development.md](development.md) lists what the other builds and the QEMU tests need.
+  Linux or macOS. [development.md](../develop/development.md) lists what the other builds and the QEMU tests need.
 
 ## Preflight on the unmodified headset
 
@@ -93,7 +93,7 @@ adb shell getprop ro.oem.state           # true = "seko" build, empty = "sek" bu
 overpressure match --fingerprint "Pico/Phoenix_ovs/..." --oem-state false
 ```
 
-[tooling/stock/firmware.json](../tooling/stock/firmware.json) lists PICO's official full OTAs: 5.13.3 (global), 5.13.7
+[tooling/stock/firmware.json](../../tooling/stock/firmware.json) lists PICO's official full OTAs: 5.13.3 (global), 5.13.7
 (global and CN) and 5.13.8 (global), each as sek and seko; the same OTA serves PICO 4, Pro and Enterprise.
 `match` returns the entry with the same fingerprint, else the one with the same version, region (`_ovs` =
 global) and OEM state, with a note that the build number (`_bNNNN_` in `ro.pvr.internal.version`) is not
@@ -147,9 +147,9 @@ warns when the image is larger than the stock partition.
 
 ### Freestanding helpers
 
-`pico4-reboot` ([source](../src/reboot/pico4-reboot.c), about 1.5 KB, no libc) passes a command string to the
+`pico4-reboot` ([source](../../src/reboot/pico4-reboot.c), about 1.5 KB, no libc) passes a command string to the
 kernel, which BusyBox's `reboot` cannot; the Qualcomm restart driver picks the next boot target (fastboot,
-recovery) from it. The system image carries the same file. `pico4-splash` ([source](../src/splash/pico4-splash.c),
+recovery) from it. The system image carries the same file. `pico4-splash` ([source](../../src/splash/pico4-splash.c),
 about 21 KB with Inter's outlines, no libm), the installed system's boot indication in the lenses, is in the system image only, so
 preinit runs it before the data partition is mounted. From `devices/phoenix/`, with any aarch64 cross
 compiler:
@@ -166,7 +166,7 @@ aarch64-linux-gnu-gcc -Os -static -nostdlib -ffreestanding -fno-stack-protector 
 
 The build container's cross compiler lacks arm64 kernel headers: in a `container run`, first
 `apt-get install linux-libc-dev-arm64-cross`. The splash picture is tested on the host
-(`test_pico4_splash.c` in [scripts/c-tests.sh](../scripts/c-tests.sh)), which writes it as a PPM when
+(`test_pico4_splash.c` in [scripts/c-tests.sh](../../scripts/c-tests.sh)), which writes it as a PPM when
 given a name. Its text is Inter's outlines in `src/splash/pico4-splash-font.h`; a change of the characters it draws
 writes that header again from the pinned font file (`python src/splash/font.py InterVariable.ttf
 src/splash/pico4-splash-font.h`, the file from Inter's repository at the commit `font.py` names, checked by its
@@ -176,9 +176,9 @@ SHA-256).
 
 The recovery boots from a partition: `overpressure dev flash` writes the dev image to `recovery` (the
 overpressure's recovery); `hwtest flash-run` and `cycle` write a test image to `boot` and restore it
-([hardware-testing.md](hardware-testing.md)). The engineering ABL rejects `fastboot boot` (unknown command
-after the transfer, even with persistent normal and critical unlock), so overpressure's RAM boot
-([tool.md](https://github.com/overpressure/overpressure/blob/main/docs/tool.md#ram-boot)) has no target on the PICO 4. `pico4-reboot bootloader` returns to
+([hardware-testing.md](../develop/hardware-testing.md)). The engineering ABL rejects `fastboot boot` (unknown command
+after the transfer, even with persistent normal and critical unlock), so overpressure's
+[RAM boot](https://github.com/overpressure/overpressure/blob/main/docs/internals/steps.md) has no target on the PICO 4. `pico4-reboot bootloader` returns to
 fastboot; `overpressure dev restore` returns to PICO OS.
 
 ### Writing boot by hand
@@ -220,9 +220,9 @@ password accepted) and `-W 4194304`: a 4 MiB receive window carries 26 to 28 MB/
 `pico4-install` hashes with OpenSSL, reads partitions with `dd` in 4 MiB blocks (about 190 MB/s with the hash;
 `head -c` reads a block device in small pieces) and writes without a hash beside the stream (`tee` held it to
 25 MB/s); the readback checks it. Runner and dev images also carry an `authorized_keys` entry for the run's or
-the loop's key ([hardware-testing.md](hardware-testing.md)).
+the loop's key ([hardware-testing.md](../develop/hardware-testing.md)).
 
-The web server is BusyBox `httpd` on port 80, with overpressure's status page (`/srv/www`, [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#overpressures-recovery)) in the PICO 4's words:
+The web server is BusyBox `httpd` on port 80, with overpressure's status page (`/srv/www`, [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#overpressures-recovery)) in the PICO 4's words:
 
 | Path | Content |
 | --- | --- |
@@ -242,7 +242,7 @@ re-reads a drive whose medium changes, which on Linux keeps udev from setting up
 
 ## What happens during boot
 
-The runtime's steps ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#overpressures-recovery)), on the PICO 4:
+The runtime's steps ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#overpressures-recovery)), on the PICO 4:
 
 | Step | What happens | Status LED |
 | --- | --- | --- |
@@ -271,7 +271,7 @@ pstore's `pmsg` (survives a warm reboot); services log to `/run/overpressure/svc
   count.
 * **Test images** use the runner's deadlines instead: SSH authentication within the connection deadline and
   a maximum runtime, also when the image disables the watchdog
-  ([hardware-testing.md](hardware-testing.md#device-deadlines)).
+  ([hardware-testing.md](../develop/hardware-testing.md#device-deadlines)).
   On the headset, a test image with a configured but unusable link returns to fastboot this way and the runner
   restores PICO OS without a button press.
 * **USB re-plug.** On a configured link with no packet from the PC for 20 s (`overpressure.usbkick`), the link
@@ -289,7 +289,7 @@ pstore's `pmsg` (survives a warm reboot); services log to `/run/overpressure/svc
 
 Add them at build time, e.g. `overpressure build --cmdline-append overpressure.autoreboot=0
 overpressure.cpugov=keep`. The runtime's words (USB functions, deadlines, addresses, storage, power, the probe)
-are in [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md#kernel-command-line-words). The PICO 4's the recovery has no ACM in the stock kernel and
+are in [runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md#kernel-command-line-words). The PICO 4's the recovery has no ACM in the stock kernel and
 NCM only. The PICO 4's own words:
 
 | Option | Meaning |
@@ -314,7 +314,7 @@ earlycon parser dereferences the missing argument and the kernel panics before a
 | `overpressure-probe` | hardware inventory into `/run/overpressure/report/` and `report.tar.gz` |
 | `overpressure-mount-ro PART [DIR]` | mount a stock partition read-only (default `/mnt/PART`): ext4 with `noload` (no journal replay), f2fs with `norecovery`, vfat; not the partitions inside `super` |
 | `pico4-reboot [bootloader\|recovery\|edl\|poweroff]` | reboot into a mode (`edl`: EDL mode, [kernel.md](kernel.md)), without argument a normal reboot; `-r STRING` passes another reason; unknown words are refused; aliases `fastboot-mode`, `android` |
-| `pico4-install write\|format-data\|keys\|stock\|stock-hash\|build\|build-file\|hash\|wipe\|bootmode\|status` | overpressure's recovery's installer (overpressure's `overpressure-install` under the PICO 4's name), the only writer of `boot`, `super`, `userdata` (its file system, the SSH keys, install ID, PICO OS's files and the headset's build on it), `metadata` and `misc`'s bootloader message, each against the backup's size and read back where it writes raw ([install.md](install.md#install-and-update)) |
+| `pico4-install write\|format-data\|keys\|stock\|stock-hash\|build\|build-file\|hash\|wipe\|bootmode\|status` | overpressure's recovery's installer (overpressure's `overpressure-install` under the PICO 4's name), the only writer of `boot`, `super`, `userdata` (its file system, the SSH keys, install ID, PICO OS's files and the headset's build on it), `metadata` and `misc`'s bootloader message, each against the backup's size and read back where it writes raw ([installed-system.md](installed-system.md#install-and-update)) |
 | `drm_info`, `modetest`, `evtest`, `i2cdetect`, `gpioinfo`, `tinymix`, `lsusb`, `lspci`, `lsblk`, `dtc`, `dmsetup`, `strace`, `htop` | exploration tools |
 
 `overpressure-probe` reads procfs, sysfs and device-tree data only. It skips debugfs GPIO and clock dumps, PCIe
@@ -325,13 +325,15 @@ banner starts with `#`, and `pico4-reboot` refuses unknown words.
 
 ## Troubleshooting
 
+What an owner meets during an install or a restore, in plain words: [troubleshooting](../use/troubleshooting.md).
+
 * **"PICO 4 Linux" appears but no network adapter (Windows).** Windows 11's in-box `UsbNcm.sys` should load
   for CDC NCM ([Microsoft](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/supported-usb-classes));
   if not: Device Manager, *Update driver → Browse my computer → Let me pick → Network adapters → Microsoft →
   UsbNcm Host Device*. Windows 10 has no NCM driver and the stock kernel no RNDIS: use Windows 11, Linux, or a Linux VM with USB passthrough.
 * **An NCM adapter, but no DHCP or SSH, and `Wrong NDP SIGN` in the kernel log.** Only the stock kernel (the
   runner's the recovery) shows it: it needs one CDC request through UsbDk after every boot, which the runner sends
-  ([hardware-testing.md](hardware-testing.md#windows-ncm-initialization)). Leave the adapter on DHCP.
+  ([hardware-testing.md](../develop/hardware-testing.md#windows-ncm-initialization)). Leave the adapter on DHCP.
 * **Nothing appears on the PC.** After 5 minutes the watchdog reboots into fastboot. The next recovery boot shows
   the previous boot's logs from pstore (`/cgi-bin/log?pstore`); under PICO OS they
   are in `/sys/fs/pstore/console-ramoops*` and `pmsg-ramoops*` (root only). Every recovery line starts with `pico4`.
@@ -413,7 +415,7 @@ report over HTTP; with 35 s of silence two re-plugs, after which DHCP and the se
 
 ### On the headset
 
-The acceptance runner ([hardware-testing.md](hardware-testing.md)) checks the recovery on a prepared headset.
+The acceptance runner ([hardware-testing.md](../develop/hardware-testing.md)) checks the recovery on a prepared headset.
 Results on the tested headset (original PICO 4, PICO OS 5.13.7, engineering ABL, Windows 11 host):
 
 | Check | Result |

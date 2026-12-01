@@ -1,11 +1,11 @@
-# The system image's links to PICO OS's files on the headset (docs/install.md#pico-oss-files): LINK TARGET,
+# The system image's links to PICO OS's files on the headset (docs/internals/installed-system.md#pico-oss-files): LINK TARGET,
 # LINK relative to the image's root. scripts/build-userspace.sh makes them; tooling/stockfiles.py reads them.
 #
 # /var/lib/pico4-stock: the data partition's copy, which the install writes from the headset's own
 # backup (pico4-install stock). /run/pico4/firmware: PICO OS's modem, dsp and bluetooth partitions,
 # which preinit mounts read-only; the kernel's firmware path is the modem partition's image folder.
 
-# The GPU's firmware (docs/graphics.md).
+# The GPU's firmware (docs/internals/graphics.md).
 usr/lib/firmware/a650_gmu.bin /var/lib/pico4-stock/usr/lib/firmware/a650_gmu.bin
 usr/lib/firmware/a650_sqe.fw /var/lib/pico4-stock/usr/lib/firmware/a650_sqe.fw
 usr/lib/firmware/a650_zap.mdt /var/lib/pico4-stock/usr/lib/firmware/a650_zap.mdt

@@ -5,10 +5,10 @@ Guidance for working on the PICO 4's headset module for overpressure, this repos
 rules): Linux and a SteamOS-compatible userspace on the original PICO 4 (2022,
 codename *phoenix*, Snapdragon XR2), on **Valve's kernel** (the Steam Frame's 7.2 with the project's
 changes in [overpressure/linux](https://github.com/overpressure/linux), pinned by `kernel.json`,
-[docs/kernel.md](docs/kernel.md)) with Valve's Mesa.
+[docs/internals/kernel.md](docs/internals/kernel.md)) with Valve's Mesa.
 overpressure's recovery in `recovery` runs on Valve's kernel too. The stock Android kernel (4.19.81-perf+,
 PICO OS 5.13.7/5.13.8) runs neither: it stays in the acceptance runner's boot image and on the way back to
-PICO OS. The headset builds its own system (docs/install.md#built-on-the-headset); the installer needs no
+PICO OS. The headset builds its own system (docs/internals/installed-system.md#built-on-the-headset); the installer needs no
 build on the PC. This repository is dropped into `devices/phoenix/` of an overpressure checkout (for
 development a clone: `git clone https://github.com/overpressure/phoenix devices/phoenix`). Paths are relative
 to this repository; commands run from the overpressure checkout's root. Commits go to this repository by pull
@@ -23,19 +23,19 @@ Each step has its own document:
 
 | Step | Status | Document |
 | --- | --- | --- |
-| 1 Recoverable device (EDL backups, engineering ABL, unlock, restore) | done | [docs/device-preparation.md](docs/device-preparation.md) |
-| 2 Linux shell (Alpine initramfs, USB NCM/SSH, read-only storage) | verified on hardware | [docs/recovery.md](docs/recovery.md), [docs/hardware-testing.md](docs/hardware-testing.md) |
-| 3 Native graphics (Valve's Mesa on msm, compressed scanout on both panels) | verified | [docs/graphics.md](docs/graphics.md) |
-| 4 SteamOS-compatible userspace (Holo Core aarch64 + Steam Frame systemd 257.7) | verified | [docs/userspace.md](docs/userspace.md) |
-| 5 XR hardware: IMU, Monado driver, lenses and IPD, cameras, controllers (inputs, vibration, positions), 6DoF (PICO OS's libSlam on the CDSP; Basalt selectable), colour room view | verified worn | [docs/xr.md](docs/xr.md) |
-| 6 Valve's VR session: gamescope + SteamVR with `driver_monado` in direct mode through Turnip's display WSI | verified worn; 90 fps on the Frame's compositor path; the Steam client signs in, its library runs games through Proton and FEX, Android apps through Lepton, Steam Link from a PC; heavy games run at what the GPU allows | [docs/session.md](docs/session.md) |
+| 1 Recoverable device (EDL backups, engineering ABL, unlock, restore) | done | [docs/internals/device-preparation.md](docs/internals/device-preparation.md) |
+| 2 Linux shell (Alpine initramfs, USB NCM/SSH, read-only storage) | verified on hardware | [docs/internals/recovery.md](docs/internals/recovery.md), [docs/develop/hardware-testing.md](docs/develop/hardware-testing.md) |
+| 3 Native graphics (Valve's Mesa on msm, compressed scanout on both panels) | verified | [docs/internals/graphics.md](docs/internals/graphics.md) |
+| 4 SteamOS-compatible userspace (Holo Core aarch64 + Steam Frame systemd 257.7) | verified | [docs/internals/userspace.md](docs/internals/userspace.md) |
+| 5 XR hardware: IMU, Monado driver, lenses and IPD, cameras, controllers (inputs, vibration, positions), 6DoF (PICO OS's libSlam on the CDSP; Basalt selectable), colour room view | verified worn | [docs/internals/xr/](docs/internals/xr/README.md) |
+| 6 Valve's VR session: gamescope + SteamVR with `driver_monado` in direct mode through Turnip's display WSI | verified worn; 90 fps on the Frame's compositor path; the Steam client signs in, its library runs games through Proton and FEX, Android apps through Lepton, Steam Link from a PC; heavy games run at what the GPU allows | [docs/internals/session.md](docs/internals/session.md) |
 
-Installed system ([docs/install.md](docs/install.md)): Valve's kernel in `boot` (no ramdisk), the
+Installed system ([docs/internals/installed-system.md](docs/internals/installed-system.md)): Valve's kernel in `boot` (no ramdisk), the
 system image read-only in `super`, data in `userdata`, overpressure's recovery in `recovery`. The
 kernel mounts `super` and starts its `preinit`, which mounts the data and executes systemd; a failure
 reboots into `recovery`. Powered off on the cable it starts in charger mode. The installer installs,
-upgrades and restores to stock ([README](README.md#install)). Cooling: [docs/cooling.md](docs/cooling.md).
-Build system, the build container, tests and the Windows environment: [docs/development.md](docs/development.md).
+upgrades and restores to stock ([docs/use/install.md](docs/use/install.md), [docs/internals/installer.md](docs/internals/installer.md)). Cooling: [docs/internals/cooling.md](docs/internals/cooling.md).
+Build system, the build container, tests and the Windows environment: [docs/develop/](docs/develop/README.md).
 
 ## Backlog
 
@@ -46,7 +46,7 @@ This repository's GitHub issues; the rules are in overpressure's CLAUDE.md.
 The PICO 4's documents are in `docs/` here, its overview in `README.md` here; overpressure's
 CLAUDE.md has the rules (facts only, no work logs). `python scripts/check-docs.py --repo devices/phoenix`
 checks the links; a link may not leave this repository, so links to overpressure are GitHub URLs. Releasing:
-[docs/releasing.md](docs/releasing.md). Keep the status in README.md current.
+[docs/develop/releasing.md](docs/develop/releasing.md). Keep the status in README.md current.
 
 ## Layout
 
@@ -64,13 +64,13 @@ checks the links; a link may not leave this repository, so links to overpressure
   command's module is named within the package, dotted in a folder (`stock.image`). These describe what to run;
   overpressure executes it. What every headset shares comes from overpressure's
   headset interface, `overpressure.api.v2`
-  ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#the-headset-interface)):
+  ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/develop/adding-a-headset.md#the-headset-interface)):
   the plans' building blocks (`roles`), overpressure's recovery's client (`recovery.QualcommRecovery`, which
   `devloop.Dev` derives from), the adb and EDL steps (`edl`), the device and dev command lines (`devicecli`,
   `devcli`), the acceptance runner (`acceptance`) and the look (`look`). Their tests are overpressure's; this
   repository's tests check only the PICO 4's own code.
 - `initramfs/`: the PICO 4's overlay on overpressure's headset runtime
-  ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/runtime.md)) in overpressure's recovery (in
+  ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md)) in overpressure's recovery (in
   `recovery`) and the base of test images: its values in `etc/overpressure/headset`
   (which the image takes too, and the tooling reads: `VALUES`, `GADGET`, `HOST`) and `pico4-install` (the
   installer's only writer: overpressure's `overpressure-install` under the PICO 4's name, which earlier
@@ -108,7 +108,7 @@ checks the links; a link may not leave this repository, so links to overpressure
   Sharing a Windows PC's internet over USB is overpressure's `windows-share-internet.ps1`. The image holds no file
   of PICO OS's, only links
   (`userspace/stock-links.txt`) to the data partition's copy, which `dev install` writes from the headset's backup,
-  and to PICO OS's modem, dsp and bluetooth partitions, mounted read-only at boot (docs/install.md#pico-oss-files).
+  and to PICO OS's modem, dsp and bluetooth partitions, mounted read-only at boot (docs/internals/installed-system.md#pico-oss-files).
   The headset's own factory data is not extracted: the image links to persist, mounted read-only at boot
   (`sm8250-persist`). `tests/`: unittest suites (the adaptation packages' tests run in their builds). `device.mk`: its Makefile targets.
 - `headset.json` (codename, name, version, the headset interface it was made for; a release zip carries
@@ -132,11 +132,11 @@ overpressure build --firmware 5.13.7-global-seko   # recovery ramdisk image -> o
 # headset builds the system itself (incremental; the project's packages from the pinned release of
 # overpressure/packages; --refresh for new Valve packages; --packages DIR takes a checkout of it and
 # builds the recipes that differ from the pinned commit's). The image holds no file of PICO OS's: dev
-# install writes them to the data partition from the headset's own backup (docs/install.md#pico-oss-files):
+# install writes them to the data partition from the headset's own backup (docs/internals/installed-system.md#pico-oss-files):
 overpressure container run -- bash overpressure/build/build-userspace.sh devices/phoenix \
     /var/tmp/pico4-userspace-build out/userspace
 # The headset stays in development mode (settings from .env). The installed system is the integration
-# test (docs/install.md). Commands that touch the headset ask the disclaimer first; unattended (an
+# test (docs/internals/installed-system.md). Commands that touch the headset ask the disclaimer first; unattended (an
 # agent, a script): overpressure --accept-disclaimer dev ..., or OVERPRESSURE_ACCEPT_DISCLAIMER=1.
 overpressure dev recovery && overpressure dev install   # the headset builds the system into super; boot, data; starts it
 overpressure dev installed && overpressure dev check    # reconnect after a reboot; check
@@ -147,7 +147,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
 
 - The userspace build snapshots its inputs at the start: the tree can be edited during a build.
 - Project packages come from the pinned release; built here, they rebuild only when their recipe folder
-  changes. Package databases change only with `--refresh`. Details and timings: docs/development.md.
+  changes. Package databases change only with `--refresh`. Details and timings: docs/develop/building.md.
 - Test on the headset. overpressure's `tests/qemu/` covers the recovery only; don't run it unless the user asks.
 
 ## Hard rules
@@ -155,7 +155,7 @@ overpressure cycle --restore-only              # verified stock boot and ABL, PI
 - **Access.** SSH takes keys only, on USB and Wi-Fi; no account has a password until its owner sets one for
   `steamos` (sudo then takes it), and an empty one authenticates nothing; keys are per PC, written
   by `dev install` to the data partition (`pico4-install keys`), never into the system image or a boot image
-  ([docs/security.md](docs/security.md)).
+  ([docs/internals/security.md](docs/internals/security.md)).
 - **Verified hardware.** The tools refuse firmware, headsets and panels the whole path hasn't run on
   (`tooling/development/device.py`); extend that list only after a run.
 - **Private data.** Never commit or redistribute device data or vendor files: `backup/`,
@@ -236,7 +236,7 @@ passed.
   runs 30 s), stop them as soon as the evidence is in, and read
   `/sys/class/thermal/thermal_zone*/temp` when in doubt.
 - **Back to stock, only when the user asks**: the installer's restore, which runs to its end unattended
-  (PICO OS's first start is a debug start with USB debugging on, docs/install.md#the-debug-start), or by hand
+  (PICO OS's first start is a debug start with USB debugging on, docs/internals/installer.md#the-debug-start), or by hand
   `dev restore --installed --debug-start`, then `cycle --restore-only`. The headset can stay off after the final
   EDL reset with stock boot and ABL verified; a hard reset brings PICO OS back. If PICO OS does not
   appear, ask the user to look at the headset rather than retrying anything.

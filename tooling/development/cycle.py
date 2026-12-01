@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""Unattended acceptance cycle that ends on stock boot and stock ABL (docs/hardware-testing.md).
+"""Unattended acceptance cycle that ends on stock boot and stock ABL (docs/develop/hardware-testing.md).
 
   overpressure cycle [--skip-stage] [--keep-abl | --restore-only | --restore-all]
 
