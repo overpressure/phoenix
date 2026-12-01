@@ -60,7 +60,7 @@ from overpressure.api.v2 import (
 from overpressure.api.v2 import (
     backup as backups,
 )
-from overpressure.api.v2.headset import manifest
+from overpressure.api.v2.headset import FLAVOURS, manifest
 from overpressure.api.v2.process import run
 
 from . import device
@@ -559,14 +559,19 @@ class Commands(devcli.DevCommands):
         release.add_argument("--attended", action="store_true", help="also what needs someone near: tones, a suspend")
         bundle = sub.add_parser("support-bundle", help="logs for a bug report, identifiers masked, into out/support")
         bundle.add_argument("--output", type=Path)
-        sub.add_parser("prefetch", help="what the headset's build downloads, into cache/headset/phoenix first")
+        fetch = sub.add_parser("prefetch", help="what the headset's build downloads, into cache/headset/phoenix first")
+        fetch.add_argument(
+            "--flavour",
+            choices=sorted(k for k, f in FLAVOURS.items() if f.available),
+            help="the system the build makes (default: the one this computer installed last, else steamos)",
+        )
 
     def before_headset(self, args: argparse.Namespace) -> int | None:
         """Fetch the downloads before the install touches the headset: no headset needed."""
         if args.command != "prefetch":
             return None
         try:
-            prefetch.prefetcher().run()
+            prefetch.prefetcher(args.flavour or recovery.installed_flavour(WORK)).run()
         except (ValueError, OSError) as exc:
             print(f"error: {exc}; nothing on the headset changed", file=sys.stderr)
             return 1

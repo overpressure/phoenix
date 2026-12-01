@@ -3,6 +3,7 @@
  "name": "PICO 4",
  "version": "2026.11.0b2.dev0",
  "api": "2.0",
+ "flavours": ["steamos", "overpressure-os"],
  "commit": "$Format:%H$",
  "date": "$Format:%ct$"
 }

@@ -868,13 +868,13 @@ class QuestionTests(unittest.TestCase):
         return [ask.id for ask in HEADSET.questions(workflow, found)]
 
     def test_without_a_look_everything_is_asked(self):
-        self.assertEqual(self.ids("install"), ["plug-in", "consent", "downloads", "wifi", "ssh-key"])
+        self.assertEqual(self.ids("install"), ["plug-in", "flavour", "consent", "downloads", "wifi", "ssh-key"])
         self.assertEqual(self.ids("upgrade"), ["downloads", "plug-in"])
         self.assertEqual(self.ids("restore"), ["consent", "usb-debugging", "plug-in"])
 
     def test_pico_os_answering_adb_needs_no_connecting(self):
         answering = Found(headsets.MAKER, "PICO OS", "5.13.8", (("Model", "PICO 4"),), ("install",))
-        self.assertEqual(self.ids("install", answering), ["consent", "downloads", "wifi", "ssh-key"])
+        self.assertEqual(self.ids("install", answering), ["flavour", "consent", "downloads", "wifi", "ssh-key"])
         # Listed but its prompt not allowed yet: the connection step says how.
         unallowed = Found(headsets.MAKER, "PICO OS", note="Allow USB debugging")
         self.assertEqual(self.ids("install", unallowed)[0], "plug-in")
@@ -884,7 +884,7 @@ class QuestionTests(unittest.TestCase):
         recovery = Found(
             headsets.OVERPRESSURE, "overpressure", "", (("Running", "overpressure's recovery"),), ("install",)
         )
-        self.assertEqual(self.ids("install", recovery), ["consent", "downloads", "wifi", "ssh-key"])
+        self.assertEqual(self.ids("install", recovery), ["flavour", "consent", "downloads", "wifi", "ssh-key"])
         # Its system answers, but not to this computer's key: nothing read, the connection step stays.
         self.assertEqual(self.ids("install", Found(headsets.OVERPRESSURE, "overpressure"))[0], "plug-in")
 

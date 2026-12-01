@@ -86,7 +86,7 @@ checks the links; a link may not leave this repository, so links to overpressure
   The kernel's source, its drivers, device tree, `pico4.config` and driver tests are in overpressure/linux.
 - `userspace/`: stage 2. `packages.json` pins the release of
   [overpressure/packages](https://github.com/overpressure/packages) the image is built from: its
-  `headsets/phoenix/` is the image's definition (`packages.txt`, `pacman.conf` with the Holo preview
+  `headsets/phoenix/steamos/` is the image's definition for SteamOS (`packages.txt`, `pacman.conf` with the Holo preview
   first and Frame packages named explicitly from `deckard-arch-hotfixes-release-0.3`, `packages.lock`),
   its layers the project's packages (Monado with the PICO 4 driver and its tools, Basalt, gamescope,
   hexagonrpc, the swapchain layer, GTK 2, MangoHud and others), each with its code and patches, and
@@ -101,7 +101,8 @@ checks the links; a link may not leave this repository, so links to overpressure
   runs PICO OS's head tracker (libSlam) in a bionic root, is a package of overpressure/packages.
 - The builds are overpressure's `overpressure/build/` scripts, run with this folder (the headset's own build,
   `kernel build`, the weekly `upgrade-check.sh`); this headset's parts of them are
-  `userspace/build.sh` (its prefix, masks, ELF exceptions and adaptation hooks) and
+  `userspace/build.sh` (its prefix, masks, ELF exceptions and adaptation hooks, every flavour's),
+  `userspace/flavours/steamos.sh` (SteamOS's: SteamVR's controller remapping, Steam Link's layer) and
   `userspace/build-on-headset-hook.sh` (the fan during the headset's own build). `scripts/`: `c-tests.sh` (the C
   tests of `src/`) and `preflight-hook.sh` (the PICO 4's checks in overpressure's preflight under PICO OS).
   Sharing a Windows PC's internet over USB is overpressure's `windows-share-internet.ps1`. The image holds no file

@@ -18,12 +18,12 @@ project builds the rest:
 | Source | Content | Used for |
 | --- | --- | --- |
 | [Holo Core aarch64 preview](https://holo-packages.steamos.cloud/holo-core-aarch64-preview/), snapshot `mash-20251118.3` | Valve and Collabora's ARM64 Arch port: `core`, `extra` and a base `system.rootfs.zst` | the build environment; resolves every dependency by default (glibc 2.42, pacman 7) |
-| [Steam Frame hotfix repository](https://steamdeck-packages.steamos.cloud/archlinux-deckard-hotfixes/release/0.3.x/) `deckard-arch-hotfixes-release-0.3` | about 400 of the Frame's own builds: systemd 257.7, gamescope 3.16.28, Mesa 26.3 (development), `steamos-customizations-deckard`, `steamos-manager`, the Steam client and SteamVR | the Frame packages named in [packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/packages.txt) |
+| [Steam Frame hotfix repository](https://steamdeck-packages.steamos.cloud/archlinux-deckard-hotfixes/release/0.3.x/) `deckard-arch-hotfixes-release-0.3` | about 400 of the Frame's own builds: systemd 257.7, gamescope 3.16.28, Mesa 26.3 (development), `steamos-customizations-deckard`, `steamos-manager`, the Steam client and SteamVR | the Frame packages named in [packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/packages.txt) |
 | [overpressure/packages](https://github.com/overpressure/packages) | the project's packages ([below](#project-packages)), in layers: `common` (any headset on the Frame's userspace), `sm8250` (the XR2), `phoenix` (the PICO 4) | the XR stack, frame pacing, patched gamescope and `vrlink` |
 
 The Frame repository holds only the Frame's hotfixes; its base is not public, and several of its libraries (ffmpeg,
 freerdp) need older libraries than the preview has. So the preview resolves everything, and
-[packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/packages.txt) names each Frame package explicitly
+[packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/packages.txt) names each Frame package explicitly
 (`deckard-arch-hotfixes-release-0.3/<name>`). A line `!name` makes dependencies on `name` count as satisfied without
 installing it: `sddm`, which `pico4-session.service` replaces ([session.md](session.md)). The Steam client gets the
 libraries it needs but does not declare ([session.md](session.md#the-steam-client)). The build environment takes the
@@ -57,7 +57,7 @@ proprietary ones.
 
 ### Package lock
 
-[`packages.lock`](https://github.com/overpressure/packages/blob/main/headsets/phoenix/packages.lock) names every upstream package of the image by SHA-256. A build
+[`packages.lock`](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/packages.lock) names every upstream package of the image by SHA-256. A build
 stops on a package that differs or is not listed, so an image holds what was tested, although the Frame's hotfix
 repository moves on and nothing is signed. SteamVR is one of these packages, so it updates only with the image.
 `build-userspace.sh --update-lock` writes a new lock to `OUTPUT_DIR/packages.lock` instead of checking it.
@@ -205,6 +205,25 @@ What the system keeps:
 - **Access.** sshd takes the keys `dev install` wrote to the data partition, on USB and Wi-Fi; its host keys come
   from the first boot and stay in the `/etc` overlay ([security.md](security.md)).
 
+## Flavours
+
+The install asks which system the headset gets, a flavour
+([overpressure's flavours](https://github.com/overpressure/overpressure/blob/main/docs/adding-a-headset.md#flavours)),
+listed in `headset.json`:
+
+| Flavour | What it is | State |
+| --- | --- | --- |
+| SteamOS (`steamos`) | this document: Valve's SteamOS userspace with the PICO 4's adaptations | the default |
+| overpressure OS (`overpressure-os`) | Linux with open-source VR in place of Steam and SteamVR ([overpressure/overpressure#40](https://github.com/overpressure/overpressure/issues/40)) | shown, not available yet |
+
+Every flavour shares the kernel, overpressure's recovery and the PICO 4's packages for its hardware. A flavour's
+image definition is overpressure/packages' `headsets/phoenix/<flavour>/` (a release before flavours has SteamOS's
+in `headsets/phoenix/`), its part of the build overpressure's `build/flavours/<flavour>.sh`, and the PICO 4's own
+part [userspace/flavours/steamos.sh](../userspace/flavours/steamos.sh) (SteamVR's controller remapping and Steam
+Link's layer); [userspace/build.sh](../userspace/build.sh) is every flavour's. The installed system records its
+flavour (`flavour=` in `/usr/share/pico4/version`); an upgrade builds the same one, and another one means
+installing again.
+
 ## Adaptations in the image
 
 - **Session user.** `steamos` (UID 1000), which the Frame's tmpfiles rules and `steamos-customizations-deckard`
@@ -270,7 +289,7 @@ How it works:
   build and with `--refresh`; a new base root otherwise keeps the last finished one's
   (overpressure's [databases.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/databases.sh)). A base root whose download stopped keeps none, and a kept set that
   lacks a database of `pacman.conf`'s repositories is downloaded again, so a stopped build can always be run again.
-- The base root ([packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/packages.txt)) is kept between builds; each build assembles the image
+- The base root ([packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/packages.txt)) is kept between builds; each build assembles the image
   root as an overlay on it with the project packages, among them the adaptation layer's (`overpressure-base`,
   `sm8250-base`, `pico4-base`, `-power`, `-audio`, `-xr`, `-session`, `-checks`), whose presets enable their units,
   and the session user.

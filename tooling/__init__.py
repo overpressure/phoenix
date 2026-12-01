@@ -227,10 +227,19 @@ class Phoenix(Headset):
                 "prefetch",
                 "Downloads for the headset",
                 "Headset",
-                ("dev", "prefetch"),
+                ("dev", "prefetch", "{flavour}"),
                 "Everything the headset's build downloads (Valve's packages, Holo's rootfs, the project's packages), "
                 "into cache/headset/phoenix before the install writes the headset, each file checked; the install "
                 "sends them along.",
+                (
+                    Param(
+                        "flavour",
+                        "System",
+                        "",
+                        help="the system to build (steamos); empty: the one this computer installed last, else steamos",
+                        option="--flavour",
+                    ),
+                ),
             ),
             Step(
                 "preflight",
@@ -276,7 +285,7 @@ class Phoenix(Headset):
                 "install",
                 "Install the system",
                 "Headset",
-                ("dev", "install", "{format_data}", "{download_on_headset}"),
+                ("dev", "install", "{format_data}", "{download_on_headset}", "{flavour}"),
                 "From overpressure's recovery: the headset builds its system on the data partition and puts it in "
                 "super; then boot, the keys and PICO OS's files, and it starts.",
                 (
@@ -287,6 +296,13 @@ class Phoenix(Headset):
                         "0",
                         "flag",
                         option="--download-on-headset",
+                    ),
+                    Param(
+                        "flavour",
+                        "System",
+                        "",
+                        help="the system to build (steamos); empty: the one this computer installed last, else steamos",
+                        option="--flavour",
                     ),
                 ),
                 writes=True,
@@ -402,7 +418,7 @@ class Phoenix(Headset):
         return Plan(self).stages()
 
     def questions(self, workflow: str, found: Found | None = None) -> Sequence[Ask]:
-        """Return what WORKFLOW asks before it starts: the connection, the consent, Wi-Fi and the SSH key.
+        """Return what WORKFLOW asks before it starts: the connection, the system, the consent, Wi-Fi, the SSH key.
 
         The latest look (@p found) leaves out the connection it shows already: for the install PICO OS answering
         adb (USB debugging on and allowed) or this computer's recovery answering (an install that goes on),
@@ -414,9 +430,11 @@ class Phoenix(Headset):
         # This computer's system or overpressure's recovery answers with its key (facts read): plugged in, past PICO OS.
         ours = state == headsets.OVERPRESSURE and bool(found and found.facts)
         there = state not in ("", headsets.ABSENT, headsets.UNKNOWN)
+        flavour = engine.flavour_ask(self.flavours())  # SteamOS, or another system (headset.json)
         asked = {
             INSTALL: (
                 *(() if answering or ours else (texts.PLUG_IN,)),
+                *((flavour,) if flavour else ()),
                 texts.CONSENT,
                 texts.DOWNLOADS,
                 wifi.ASK,

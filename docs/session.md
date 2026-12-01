@@ -93,9 +93,9 @@ UART (`ttyHS1`), the cameras' V4L2 and media nodes, the DRM card nodes and the d
 The build installs `deckard-steamvr-rel` (SteamVR), `deckard-steamvr-session`, `jq` (its `steamvr`
 script), `at-spi2-core` (the dashboard's `vrwebhelper` links ATK and AT-SPI), `xorg-xhost` and
 `xorg-xrdb` (`gamescope-onready` runs them) and the Steam client ([below](#the-steam-client)). `sddm`
-counts as installed for dependency resolution only (`!sddm` in [packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/packages.txt)).
+counts as installed for dependency resolution only (`!sddm` in [packages.txt](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/packages.txt)).
 
-Not extracted (`NoExtract` in [pacman.conf](https://github.com/overpressure/packages/blob/main/headsets/phoenix/pacman.conf)): the Frame's tracking driver
+Not extracted (`NoExtract` in [pacman.conf](https://github.com/overpressure/packages/blob/main/headsets/phoenix/steamos/pacman.conf)): the Frame's tracking driver
 (`drivers/cv`), the firmware of the Frame's headset, its controller radio and other controllers, the
 Windows binaries, and the eye-tracking and calibration tools. The Index, Vive, Touch and Frame controller
 resources stay: SteamVR's remapping for the PICO 4's controllers needs their types, and the Frame's
