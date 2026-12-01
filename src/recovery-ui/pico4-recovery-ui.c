@@ -210,12 +210,12 @@ static unsigned *pixel(struct buffer *b, int x, int y)
 #define LEFT (EYE / 2 - CANVAS_W / 2)
 #define TOP (EYE / 2 - CANVAS_H / 2)
 
-/* The whole of both eyes white, once: the canvas covers their middle. */
+/* The whole of both eyes black, once: the canvas covers their middle. */
 static void blank(struct buffer *b)
 {
 	for (int y = 0; y < EYE; y++)
 		for (int x = 0; x < 2 * EYE; x++)
-			*pixel(b, x, y) = C_PAPER;
+			*pixel(b, x, y) = C_BACK;
 }
 
 static void blit(struct buffer *b)
