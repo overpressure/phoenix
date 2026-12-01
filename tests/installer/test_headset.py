@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 from devices.phoenix.tooling import HEADSET, localconfig
 from devices.phoenix.tooling.development import cycle, device, devloop
-from overpressure.api.v2 import REPO, recovery
+from overpressure.api.v2 import REPO, look, recovery, roles
 from overpressure.api.v2 import headset as headsets
 from overpressure.api.v2.headset import Found
 
@@ -871,6 +871,12 @@ class QuestionTests(unittest.TestCase):
         self.assertEqual(self.ids("install"), ["plug-in", "flavour", "consent", "downloads", "wifi", "ssh-key"])
         self.assertEqual(self.ids("upgrade"), ["downloads", "plug-in"])
         self.assertEqual(self.ids("restore"), ["consent", "usb-debugging", "plug-in"])
+
+    def test_a_restore_of_a_system_this_computer_has_no_key_for_asks_how_it_reaches_it(self):
+        keyless = Found(headsets.OVERPRESSURE, "overpressure", workflows=("restore",), note=look.NO_KEY)
+        self.assertEqual(self.ids("restore", keyless), [roles.REACH, "consent", "usb-debugging"])
+        ours = Found(headsets.OVERPRESSURE, "overpressure", facts=(("Running", "Installed system"),))
+        self.assertEqual(self.ids("restore", ours), ["consent", "usb-debugging"])
 
     def test_pico_os_answering_adb_needs_no_connecting(self):
         answering = Found(headsets.MAKER, "PICO OS", "5.13.8", (("Model", "PICO 4"),), ("install",))
