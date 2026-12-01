@@ -41,7 +41,6 @@ has no address, and waits once more (overpressure's install.replug_until), inste
 
 from __future__ import annotations
 
-import dataclasses
 import datetime as dt
 import json
 from pathlib import Path
@@ -67,6 +66,7 @@ from overpressure.api.v2 import backup as backups
 from overpressure.api.v2 import recovery_ramdisk as recovery_ramdisk_build
 from overpressure.api.v2.headset import INSTALL
 from overpressure.api.v2.install import Context, Failed, NoBackup, Stage, Task
+from overpressure.api.v2.process import until
 
 from . import texts
 
@@ -322,7 +322,6 @@ class Plan(roles.Roles[Settings]):
         settings = ctx.settings(Settings)
         ctx.output(qualcomm.reboot_argv(settings.edl_program(), settings.path("loader")), 60)
         qualcomm.drain_until_gone(ctx.clock, reader=self.usb_reader)  # Linux: read its last message
-        ctx.note(texts.RESCUED)
 
     def check_stages(self) -> tuple[Stage, ...]:
         """Return the check workflow: the headset left alone, then the stage-2 checks one by one.
@@ -348,12 +347,7 @@ class Plan(roles.Roles[Settings]):
                     self.step_task("installed", "Connect to the system", "a few seconds", where=texts.CHECK_WHERE),
                     self.check_part_task("system", "Check the system, its storage, fan and graphics", "about 1 min"),
                     self.check_part_task("imu", "Check the head IMU", "about 20 s"),
-                    self.ended(
-                        self.check_part_task(
-                            "session", "Check SteamVR on the panels, with the controllers", "about 4 min"
-                        ),
-                        texts.CHECKED,
-                    ),
+                    self.check_part_task("session", "Check SteamVR on the panels, with the controllers", "about 4 min"),
                 ),
             ),
         )
@@ -513,7 +507,8 @@ class Plan(roles.Roles[Settings]):
                 settings.adb_serial,
                 lambda argv, timeout: ctx.output(argv, timeout, check=False),
                 ctx.clock,
-                note=ctx.note,
+                # A check in progress is the task's progress, not something to do: the run waits it out.
+                note=lambda _text: ctx.progress(None, "PICO OS checks its lens and fan controller"),
             )
         except RuntimeError as exc:
             raise Failed(str(exc), texts.STILL_PICO_OS) from exc
@@ -604,7 +599,7 @@ class Plan(roles.Roles[Settings]):
             self.mcu_settled(ctx, settings)
             ctx.output([settings.tool("adb"), "-s", settings.adb_serial, "reboot", "bootloader"], 30)
             release()  # that command started the server again
-        ctx.note("The headset restarts into its bootloader. Keep the cable in.")
+        ctx.progress(None, "The headset restarts into its bootloader")
 
         def one() -> str:
             rows = listed()
@@ -790,9 +785,8 @@ class Plan(roles.Roles[Settings]):
             Stage(
                 "pico-os",
                 "Back to PICO OS",
-                "PICO OS starts with a fresh setup and USB debugging on for this start, so the installer goes on by "
-                "itself; then the boot image goes back from the backup where the first start had its own, and PICO "
-                "OS's own bootloader. Keep the cable in.",
+                "PICO OS starts with USB debugging on for this once, then its own boot and bootloader go back. Nothing "
+                "to do: keep the cable in.",
                 (
                     Task(
                         "pico-os",
@@ -868,12 +862,15 @@ class Plan(roles.Roles[Settings]):
         on. With the owner's choice (USB_DEBUGGING), USB debugging is then stored for PICO OS's later starts, which
         keeps it on after the restore (debugstart.SWITCH_ON).
         """
-        debug = self.debug_started(ctx)
-        ask = texts.PICO_OS_FIRST_START if debug else texts.PICO_OS_SETUP
-        self.find(ctx, ask, instruct=True)
         settings = ctx.settings(Settings)
         # adb answers long before PICO OS has started: its framework, which takes the switch, comes later.
-        ctx.instruct_until(ask, "PICO OS's start", 300, lambda: self.booted(ctx, settings))
+        if self.debug_started(ctx):  # it answers by itself: nothing for the owner to do
+            self.find(ctx, waiting="PICO OS starts")
+            ctx.progress(None, "PICO OS finishes starting")
+            until("PICO OS's start", 300, lambda: self.booted(ctx, settings), ctx.clock)
+        else:
+            self.find(ctx, texts.PICO_OS_SETUP, instruct=True)
+            ctx.instruct_until(texts.PICO_OS_SETUP, "PICO OS's start", 300, lambda: self.booted(ctx, settings))
         self.mcu_settled(ctx, settings)
         if ctx.recall("consent") == KEEP_DEBUGGING:
             self.keep_debugging(ctx, settings)
@@ -926,11 +923,10 @@ class Plan(roles.Roles[Settings]):
         except RuntimeError:
             answering = False
         if ctx.recall("consent") == KEEP_DEBUGGING:
-            ctx.note(texts.DEBUGGING_KEPT if answering else texts.DEBUGGING_LOST, "info" if answering else "warning")
+            if not answering:  # only what went otherwise than chosen: the finished page says the rest
+                ctx.note(texts.DEBUGGING_LOST, "warning")
         elif answering and self.debug_started(ctx):
             self.switch_debugging(ctx, settings, debugstart.SWITCH_OFF)
-            ctx.note(texts.DEBUGGING_OFF)
-        ctx.note(texts.RESTORED)
 
     # -- the upgrade ----------------------------------------------------------------------------
     def plug_in_upgrade(self, ctx: Context) -> None:
@@ -993,7 +989,7 @@ class Plan(roles.Roles[Settings]):
                         "Your headset is in its bootloader (fastboot) or overpressure's recovery. " + texts.AGAIN,
                     ),
                     system,
-                    self.ended(start, texts.UPGRADED),
+                    start,
                 ),
             ),
         )
@@ -1063,16 +1059,6 @@ class Plan(roles.Roles[Settings]):
                 "system. Keep the cable in and start the installer again: this can be repeated.",
             ),
         )
-
-    @staticmethod
-    def ended(task: Task, note: str) -> Task:
-        """Return @p task, which tells @p note once it has run: a run's last words, under its last row."""
-
-        def run(ctx: Context) -> None:
-            task.run(ctx)
-            ctx.note(note)
-
-        return dataclasses.replace(task, run=run)
 
     # -- the plan ---------------------------------------------------------------------------------
     def stages(self) -> tuple[Stage, ...]:
@@ -1222,16 +1208,13 @@ class Plan(roles.Roles[Settings]):
                         "The headset is in overpressure's recovery; PICO OS's system may be gone already. "
                         "Keep the cable in and start the installer again: the install can be repeated.",
                     ),
-                    self.ended(
-                        Task(
-                            "wifi-profile",
-                            "Set up Wi-Fi",
-                            self.wifi_profile,
-                            "a few seconds",
-                            writes=True,
-                            where=installed_where,
-                        ),
-                        texts.READY,
+                    Task(
+                        "wifi-profile",
+                        "Set up Wi-Fi",
+                        self.wifi_profile,
+                        "a few seconds",
+                        writes=True,
+                        where=installed_where,
                     ),
                 ),
             ),
