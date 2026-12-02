@@ -120,7 +120,8 @@ Overpressure Settings shows too, in [pico4_pair_ui.hpp](https://github.com/overp
 | Worn, after an install with both controllers off | the panel listened for the left controller hands-free; the right one connected when switched on and its laser paired the left |
 | Worn, on an installed system: room view, keyboard, Wi-Fi | the room view shows behind the panel; the password field opens the keyboard; after a refused password the retry joins |
 | The setup's pages worn, from an empty data partition | open |
-| Worn: the new order and look, the thumbstick's scrolling and lens control | open |
+| Worn: the new order and look, the thumbstick's scrolling and lens control | the pages in order; the thumbstick moves the lenses and scrolls the lists; with both controllers connected the setup goes on to the lenses by itself |
+| Worn: SteamVR after more than nine minutes in the setup, after the client had started before | `vrserver` loaded no client library in 12 minutes and took a new client; the setup's end kept the session |
 
 ## Overpressure Settings
 
