@@ -58,21 +58,15 @@ if TYPE_CHECKING:
 #: The device tree, as kernel.json names it for the kernel's build.
 KERNEL = json.loads((Path(__file__).resolve().parents[2] / "kernel.json").read_text(encoding="utf-8"))
 DTB = KERNEL["build"]["dtb"] + ".dtb"
+#: The installed system's boot image's recipe (boot.json), which the headset itself reads for an update too
+#: (kernelimage.installed_boot): its words, the stock words, the bootloader's limit.
+RECIPE = kernelimage.boot_recipe(Path(__file__).resolve().parents[2] / kernelimage.BOOT_RECIPE)
 #: The ABL passes only the boot image header's first command line field (512 bytes with its
 #: terminator) and drops the extra one, so everything has to fit there.
-MAX_CMDLINE = 511
+MAX_CMDLINE = RECIPE.limit
 #: The base image's words for Android and the downstream kernel; the recovery reads none of them, and
 #: the ABL appends what it does read (androidboot.mode, androidboot.serialno).
-STOCK_ONLY = (
-    "androidboot.",
-    "lpm_levels.",
-    "video=",
-    "msm_rtb.",
-    "service_locator.",
-    "swiotlb=",
-    "buildvariant=",
-    "console=",
-)
+STOCK_ONLY = RECIPE.stock_only
 #: Words for the new kernel: keep what the bootloader left on (clocks, power domains and
 #: regulators no driver claims yet, such as the display's), reboot shortly after a panic, no stock
 #: modules, which this kernel cannot load, the recovery waits up to 5 minutes for the USB controller,
@@ -95,21 +89,8 @@ EXTRA = (
 #: that this is the installed system, not a test run with deadlines. msm.dpu_use_planar_cac=0 leaves
 #: the display pipes to the planes: Valve's planar CAC (the hardware's chromatic aberration
 #: correction, which nothing on the PICO 4 uses) reserves six of the eight at boot, and the panels'
-#: plane takes the other two, so a monitor on the USB-C port's DisplayPort would get none.
-DIRECT = (
-    "clk_ignore_unused",
-    "pd_ignore_unused",
-    "regulator_ignore_unused",
-    "panic=5",
-    "root=PARTLABEL=super",
-    "rootfstype=ext4",
-    "rootwait=20",
-    "ro",
-    "init=/usr/libexec/overpressure/preinit",
-    "overpressure.root=installed",
-    "overpressure.autoreboot=0",
-    "msm.dpu_use_planar_cac=0",
-)
+#: plane takes the other two, so a monitor on the USB-C port's DisplayPort would get none. boot.json holds them.
+DIRECT = RECIPE.words
 #: --direct in recovery: preinit's reboot after a failed start is a plain one, into boot.
 DIRECT_ONESHOT = ("overpressure.failover=reboot",)
 #: --debug also changes the recovery (an archive appended to its ramdisk, whose entries replace the
@@ -247,10 +228,16 @@ def build(  # noqa: PLR0913  # one keyword per command-line option
     BOOT (only with DIRECT): the boot partition's image, without the recovery_dtbo (the ABL
     applies the dtbo partition's overlay on a normal boot) and without AVB.
     """
-    base = dev_recovery_image(dev_recovery)
     if boot and not direct:
         msg = "--boot needs --direct (the installed system's boot image)"
         raise ValueError(msg)
+    if boot and not (debug or trace or tuple(cmdline_words)):
+        # The installed system's: the same bytes the headset makes itself for an update.
+        recovery = dev_recovery.read_bytes()
+        dev_recovery_image(dev_recovery)
+        kernel_files = (kernel_out / "Image.gz").read_bytes(), (kernel_out / DTB).read_bytes()
+        return kernelimage.installed_boot(recovery, *kernel_files, RECIPE)
+    base = dev_recovery_image(dev_recovery)
     if direct and (overlay or gpu_firmware or wlan_firmware):
         msg = "--direct has no recovery for --overlay, --gpu-firmware or --wlan-firmware"
         raise ValueError(msg)
