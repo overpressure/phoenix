@@ -30,7 +30,9 @@ done, or someone signed in (`CompletedOOBE` in `~/.steam/registry.vdf`), it exit
   soon as the panel shows, for one controller after the other, 60 s each, through the driver's pairing socket
   ([controllers.md](xr/controllers.md#pairing)), while the panel shows which two buttons to hold (trigger and PICO
   button together for about 6 s, PICO OS's instruction) and how long it keeps listening. With one there, its laser
-  may go on with one; with both, the lens distance follows by itself. With both paired already, the setup opens on
+  may go on with one; with both, the lens distance follows by itself. A controller that reconnects by itself while
+  the other hand is listened for shows at once: the driver tells the waiting pairing (`connected HAND`), and the
+  next listening waits for a fresh status. With both paired already, the setup opens on
   the lens distance; with none left later in the setup, it returns to them. After the setup,
   [Overpressure Settings](#overpressure-settings) pairs hands-free in front of the wearer the same way.
 - **Not covered:** the Frame tour's PC pairing; Steam Link is in the menu ([Steam Link](steam-link.md)).
@@ -145,11 +147,14 @@ Both panels follow the overpressure client
 with the way back and the page's place, one column of grouped cards with uppercase labels, rows that name a thing
 with its control on the right, tiles with an icon, pills for states, the headset's picture
 (`/usr/share/pico4/headset.svg`, the client's art, drawn by librsvg), and the font Adwaita Sans (Inter's GNOME
-fork, as the client's Inter). Its sizes are the client's, about 1.85 times, for a panel at arm's length. The line
+fork, as the client's Inter). Its sizes are the client's, about 1.85 times, for a panel at arm's length; the
+panels are a quarter larger than that needs (the setup 1250 by 750 px over 1.5 m, the Settings tab 1375 by 775 px
+over 2.75 m), room for longer languages, with round corners (clear outside them). The line
 icons are drawn for overpressure on a 24 px grid. Every control registers its box as it is drawn
 ([pico4_ui_hits.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_ui_hits.h)), so the laser's hover, a blue ring,
-and its press find exactly what is on the panel. SteamVR's discrete scroll events (the thumbstick, through the
-project's controller bindings) scroll lists and move the lenses.
+and its press find exactly what is on the panel. SteamVR's smooth scroll events (the thumbstick over a panel,
+through the project's controller bindings; gamescope's windows take the same) scroll lists and move the lenses,
+1.0 a step; the discrete ones never reached the panels.
 
 | Check | Result |
 | --- | --- |
