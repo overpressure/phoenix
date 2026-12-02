@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Unlicense
+"""What the PICO 4's updates are made of (Headset.update_build): the install's tree and the boot's kernel files."""
+
+import json
+import unittest
+from pathlib import Path
+
+from devices.phoenix.tooling import HEADSET
+from devices.phoenix.tooling.development import devloop
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class UpdateBuildTests(unittest.TestCase):
+    """The update takes the files an install sends, and the two kernel files the boot image is made of."""
+
+    def test_the_tree_is_the_install_s(self) -> None:
+        build = HEADSET.update_build()
+        self.assertEqual([name for name, _ in build.sources], list(devloop.PROFILE.build_tree))
+        for name, path in build.sources:
+            self.assertTrue(path.exists(), name)
+            if name.startswith("devices/phoenix/"):
+                self.assertEqual(path, ROOT / name.removeprefix("devices/phoenix/"))
+
+    def test_the_kernel_files_are_the_pinned_release_s(self) -> None:
+        pin = json.loads((ROOT / "kernel.json").read_text(encoding="utf-8"))
+        build = HEADSET.update_build()
+        self.assertEqual(
+            build.kernel,
+            {
+                "Image.gz": pin["files"]["Image.gz"],
+                "sm8250-pico4-phoenix.dtb": pin["files"]["sm8250-pico4-phoenix.dtb"],
+            },
+        )
+        self.assertGreater(build.epoch, 0)
+        self.assertTrue(build.commit)
+
+    def test_the_release_passes_its_key_to_overpressure_s_release(self) -> None:
+        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn("update-key: ${{ secrets.UPDATE_KEY }}", release)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,11 +13,12 @@ shares with other headsets come from the overpressure package.
 from __future__ import annotations
 
 import ipaddress
+import json
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from overpressure.api.v2 import backup, look, qualcomm, recovery, roles, ssh, usblink, wifi
+from overpressure.api.v2 import backup, look, qualcomm, recovery, roles, ssh, update, usblink, wifi
 from overpressure.api.v2 import headset as headsets
 from overpressure.api.v2 import install as engine
 from overpressure.api.v2.headset import (
@@ -463,6 +464,24 @@ class Phoenix(Headset):
             CHECK: (texts.PUT_DOWN,),
         }
         return asked.get(workflow, ())
+
+    def update_build(self) -> update.Build:
+        """Return what this release's update is made of: the tree an install sends, its stamps, the boot's kernel.
+
+        The kernel files are the two the installed system's boot image takes from kernel.json's release: Image.gz
+        and the device tree its build names.
+        """
+        from .development import devloop  # noqa: PLC0415  # devloop imports this package's modules: circular otherwise
+
+        pin = json.loads((devloop.HERE / "kernel.json").read_text(encoding="utf-8"))
+        kernel = {name: pin["files"][name] for name in ("Image.gz", f"{pin['build']['dtb']}.dtb")}
+        profile = devloop.PROFILE
+        sources = tuple(
+            (name, recovery.tree_source(profile.headset_dir, devloop.HERE, name)) for name in profile.build_tree
+        )
+        return update.Build(
+            sources=sources, epoch=devloop.source_date_epoch(), commit=devloop.source_commit(), kernel=kernel
+        )
 
     def workflows(self) -> Sequence[Workflow]:
         """Return the installer's workflows: install, upgrade, back to PICO OS, and the check."""
