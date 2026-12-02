@@ -28,6 +28,9 @@ What the app may find instead of a headset it can work with:
 Hold the power button for about 10 seconds, until PICO OS or the system starts, then start the app again. Held that
 long, the headset's power chip resets it whatever runs.
 
+- **The system does not start.** Hold volume up while you switch the headset on: overpressure's recovery menu
+  can start the system again, install a downloaded update or reset your data
+  ([the recovery menu](using.md#the-recovery-menu)).
 - **During an install or an upgrade.** A headset that switched off half way, or whose cable came out, starts
   overpressure's recovery again on its own. Run *Install* or *Upgrade* again: it writes the system anew, and your
   data stays. This follows from the order the install writes in; it has not been tried with a pulled cable.

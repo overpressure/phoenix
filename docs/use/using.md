@@ -3,7 +3,8 @@
 **TL;DR.** The PICO 4 starts straight into Valve's VR session, as the Steam Frame does: SteamVR with the Steam
 client's library, store and games, without a PC. The first start pairs the controllers and asks for the lens
 distance, the language, the time zone and Wi-Fi; then you sign in to Steam. Overpressure Settings, a tab in SteamVR's
-dashboard, sets the lens distance, pairs controllers and updates the system. How each part works is in
+dashboard, sets the lens distance, pairs controllers and updates the system; overpressure's recovery has a small
+menu on the headset itself ([below](#the-recovery-menu)). How each part works is in
 [the internals](../internals/README.md).
 
 ## Starting and standby
@@ -193,3 +194,20 @@ still starts; after that, **Try again** or an **Upgrade** from the app installs 
 The overpressure app on a computer can still update the headset (**Upgrade**). Steam's own system update says the
 system is up to date. The Steam client, its games, Proton and the Android runtime update through Steam; SteamVR
 updates only with a new system.
+
+## The recovery menu
+
+overpressure's recovery has a small menu of its own, for when the system doesn't start or you want to start over.
+Switch the headset off, then hold **volume up** while you switch it on, until *overpressure recovery* shows. The
+volume keys move, a short press of the power button selects:
+
+| Item | What it does |
+| --- | --- |
+| **Reboot system** | starts the system |
+| **Reboot to bootloader** | the bootloader, for a computer's commands |
+| **Apply update** | installs an update the headset has downloaded; dim when there is none |
+| **Factory reset** | asks *Erase your data?* first, on *Cancel*. **Erase data** erases your games, accounts and Wi-Fi; the system and PICO OS's files stay, and the system starts as after a fresh install, without a computer |
+| **Power off** | switches the headset off |
+
+When the app works on the headset, the menu says *Connected to a computer*. Left alone on battery, the headset
+switches itself off after 10 minutes; on the cable it waits.
