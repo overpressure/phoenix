@@ -1,0 +1,8 @@
+{
+ "extra": [
+  {
+   "path": "downloads/pico4-fan-{commit}",
+   "from": "phoenix/pico4-power/pico4-fan"
+  }
+ ]
+}
