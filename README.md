@@ -95,6 +95,7 @@ to PICO OS is part of it.
 | Upgrade to a new release | ✅ | Keeps your data, Wi-Fi, room and Steam sign-in |
 | Back to PICO OS | ✅ | From the backup the install made |
 | Back to PICO OS without a backup | ✅ | From PICO's own downloads, the build the headset's firmware has; run once, on Windows |
+| Updates on the headset | ✅ | Overpressure Settings → Updates downloads a newer release and installs it, without a computer |
 
 Everything that is still open: [the issues](https://github.com/overpressure/phoenix/issues).
 
@@ -119,7 +120,8 @@ More on each, and what the install asks before it starts: [installing](docs/use/
    downloaded first if you tick that before the start.
 4. When the app says so, unplug the headset and put it on.
 
-**Upgrade** installs a newer release and keeps your data. **Restore to stock** brings PICO OS back from the
+**Upgrade** installs a newer release and keeps your data; the headset also updates itself, in **Overpressure
+Settings → Updates** ([updates](docs/use/using.md#updates)). **Restore to stock** brings PICO OS back from the
 backup and finishes by itself; keep the headset on the cable, as PICO OS's first start may update the controller of
 the lenses and the fan. Tick *Keep USB debugging on in PICO OS* before the start to reach PICO OS over USB right
 away. Without a backup, **Rescue PICO OS** brings PICO OS back from PICO's own downloads

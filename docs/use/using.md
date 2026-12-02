@@ -1,9 +1,10 @@
 # Using the headset
 
 **TL;DR.** The PICO 4 starts straight into Valve's VR session, as the Steam Frame does: SteamVR with the Steam
-client's library, store and games, without a PC. The first start asks for the language, the time zone, Wi-Fi and the
-controllers; then you sign in to Steam. Overpressure Settings, a tab in SteamVR's dashboard, sets the lens distance
-and pairs controllers. How each part works is in [the internals](../internals/README.md).
+client's library, store and games, without a PC. The first start pairs the controllers and asks for the lens
+distance, the language, the time zone and Wi-Fi; then you sign in to Steam. Overpressure Settings, a tab in SteamVR's
+dashboard, sets the lens distance, pairs controllers and updates the system. How each part works is in
+[the internals](../internals/README.md).
 
 ## Starting and standby
 
@@ -19,15 +20,18 @@ and pairs controllers. How each part works is in [the internals](../internals/RE
 Before the first sign-in a panel in front of you sets the headset up, in the Steam client's 31 languages
 ([how it works](../internals/onboarding.md)):
 
-1. **Welcome**, with the controllers' state. **Skip** here leaves the setup for good.
-2. **Language**: the Steam client's languages, by their own names.
-3. **Time zone**: the Steam client's zones.
-4. **Network**: the Wi-Fi networks, strongest first. A password page with SteamVR's keyboard; a refused password
-   shows the reason and the password page again. A hidden network's name comes first.
-5. **Controllers**: see [pairing](#pairing-a-controller).
-6. **Lens distance**: see [the lens distance](#the-lens-distance).
+1. **Controllers**: the headset listens for them by itself; see [pairing](#pairing-a-controller). Controllers that
+   are connected already skip this step.
+2. **Lens distance**: the thumbstick moves the lenses until the star looks sharp; see
+   [the lens distance](#the-lens-distance).
+3. **Language**: the Steam client's languages, by their own names.
+4. **Time zone**: the Steam client's zones.
+5. **Wi-Fi**: the networks, strongest first. A password page with SteamVR's keyboard; a refused password shows the
+   reason and the password page again. A hidden network's name comes first.
+6. **Ready.**
 
-**Done** on the last page starts the Steam client. Its first start unpacks it on the headset, then it downloads its
+The lists scroll with the thumbstick while the laser points at them. **Done** on the last page starts the Steam
+client. Its first start unpacks it on the headset, then it downloads its
 current version (about 650 MB), installs it and restarts, once per release. Then you sign in with your Steam account.
 The Steam Frame's own guided tour does not run on the PICO 4.
 
@@ -171,6 +175,21 @@ battery is above 59 °C, as PICO OS does ([the limits](../internals/cooling.md#h
 
 ## Updates
 
-The system is updated from the overpressure app on a computer (**Upgrade**), which keeps your data, Wi-Fi, rooms and
-Steam sign-in. Steam's own system update says the system is up to date. The Steam client, its games, Proton and the
-Android runtime update through Steam; SteamVR updates only with a new system.
+The headset updates its system itself, over Wi-Fi or the USB cable's shared internet, without a computer. It looks
+for a newer release once a day; **Overpressure Settings → Updates** shows what it found:
+
+1. **Check for updates** looks now. A newer release on your headset's channel shows with what's new and its size; a
+   beta headset gets betas, a stable one only stable releases.
+2. **Download** fetches it. The download goes on with the dashboard closed, and goes on where it stopped after a
+   lost connection.
+3. **Restart and install** restarts the headset into overpressure's recovery, which installs the update in up to 10
+   minutes and starts the new system. Keep the headset switched on meanwhile. It needs 40 % battery, or the cable.
+   Your data, Wi-Fi, rooms, games and Steam sign-in stay.
+
+If an install fails, the recovery shows the reason and **Try again**. Until the new system is written, the old one
+still starts; after that, **Try again** or an **Upgrade** from the app installs it. A downloaded update also shows as
+**Apply update** in the recovery's menu.
+
+The overpressure app on a computer can still update the headset (**Upgrade**). Steam's own system update says the
+system is up to date. The Steam client, its games, Proton and the Android runtime update through Steam; SteamVR
+updates only with a new system.
