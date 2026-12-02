@@ -22,16 +22,15 @@ PIN = HERE / "userspace" / "packages.json"
 BUILD_HOST = HERE / "userspace" / "build-host.json"
 #: This computer's copy, laid out as the headset's build folder (BASE in build-on-headset.sh).
 CACHE = REPO / "cache" / "headset" / "phoenix"
-#: The pinned commit's files the PICO 4's build takes besides the common ones: the fan program.
-EXTRA = (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),)
+#: The pinned commit's files the PICO 4's build takes besides the common ones: the fan program. They are data in the
+#: build tree (userspace/prefetch.json), so the headset's own updater takes the same.
+EXTRA = prefetch.headset_extra(HERE)
 __all__ = ["HOST", "MANIFEST", "PACKAGE_CACHE", "local"]
 
 
 def prefetcher(flavour: str = "") -> prefetch.Prefetch:
     """Return the PICO 4's prefetch for @p flavour (overpressure's, with its pins, its cache and its extra file)."""
-    return prefetch.Prefetch(
-        codename="phoenix", flavour=flavour, cache=CACHE, pin=PIN, build_host=BUILD_HOST, extra=EXTRA
-    )
+    return prefetch.for_headset(HERE, CACHE, flavour=flavour)
 
 
 def manifest(cache: Path = CACHE) -> list[str]:

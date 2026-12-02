@@ -27,6 +27,12 @@ class ConfigurationTests(unittest.TestCase):
             script,
         )
 
+    def test_the_extra_files_are_the_tree_s_data(self):
+        # The headset's own updater prefetches from an update's tree, which carries no tooling: the fan program
+        # comes from userspace/prefetch.json, as this computer's prefetch takes it.
+        self.assertEqual(prefetch.EXTRA, (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),))
+        self.assertEqual(prefetch.prefetcher().extra, prefetch.EXTRA)
+
 
 if __name__ == "__main__":
     unittest.main()
