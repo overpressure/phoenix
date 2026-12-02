@@ -2,8 +2,8 @@
 
 **TL;DR.** From an empty data partition, a first-run setup panel replaces the Steam client's own setup: welcome,
 language, time zone, Wi-Fi, controllers and lens distance, once, before the first sign-in. Afterwards Overpressure
-Settings, a tab in SteamVR's dashboard, sets the lens distance and pairs controllers. Both are part of Valve's VR
-session ([session.md](session.md)).
+Settings, a tab in SteamVR's dashboard, sets the lens distance, pairs controllers and updates the system. Both are
+part of Valve's VR session ([session.md](session.md)).
 
 ## What a new owner meets
 
@@ -15,7 +15,7 @@ What a new owner meets, from an empty data partition:
 | [First-run setup](#first-run-setup) | welcome, language, time zone, Wi-Fi, controllers, lens distance | before the first sign-in, once |
 | The Frame's guided tour | pairing, health, playspace, laser mouse, system button, PC pairing | does not run (device type 541) |
 | SteamVR | playspace setup for a new room ([head-tracking.md](xr/head-tracking.md#room-setup)) | when a game starts in a new room, or from Space Setup |
-| [Overpressure Settings](#overpressure-settings) | the lens distance, the controllers' pairing | SteamVR's dashboard; the controllers' page in front when none is connected |
+| [Overpressure Settings](#overpressure-settings) | the lens distance, the controllers' pairing, the system's updates | SteamVR's dashboard; the controllers' page in front when none is connected |
 
 The setup is [`pico4-onboarding`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4-onboarding.cpp)
 ([`pico4-onboarding.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-onboarding.service), part of
@@ -119,17 +119,22 @@ pico4-onboarding.strings.
 | --- | --- | --- |
 | Lens distance | the lenses have no wheel, and SteamVR shows the IPD but has no control that sets it | a slider, ±0.5 mm buttons and four presets, 58 to 72 mm; closer than 62 mm after PICO OS's warning ([lenses.md](xr/lenses.md)) |
 | Controllers | SteamVR cannot pair the PICO 4's controllers | each one's state, and Pair for a missing one through the driver's pairing socket ([controllers.md](xr/controllers.md#pairing)) |
+| Updates | the system's updates come from overpressure's updater, not Valve's | the installed release; Check for updates; a newer release on its channel with its notes and Download; the download's bar (it goes on with the dashboard closed); Restart and install, which the recovery installs in about 20 minutes, the data kept; a failure's reason with Try again ([overpressure's updates.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/updates.md#the-updater)) |
 
 With no controller connected 20 s after the start, and the first-run setup over (it pairs itself), the
 Controllers page comes up 1.3 m in front of the wearer as the setup's panel does, and the station
 listens hands-free for one controller after the other, 60 s each. With one connected, its laser pairs
-the other or closes the panel; with both connected the panel goes after 3 s. The layout and decisions
+the other or closes the panel; with both connected the panel goes after 3 s. The Updates page reads
+`overpressure-update status` every second while it shows, and its button starts the updater's next step
+(`overpressure-update@STEP.service`, which overpressure-base lets the session start). The layout and decisions
 are in [pico4_settings.h](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_settings.h), tested on the host;
 `overpressure-settings --render DIR [LANGUAGE]` draws the pages as PNG without SteamVR.
 
 | Check | Result |
 | --- | --- |
 | The pages rendered in English and German | as designed; GCC builds it without warnings |
+| The Updates page rendered in English, German, Japanese and Arabic | as designed |
+| Worn: the Updates page from a release feed | open |
 | Worn: the dashboard's tabs | Overpressure Settings is the only one of the project's |
 | Worn: lens distance | the slider and ±0.5 mm move the lenses; a held preset stores the distance, a pressed one moves to it |
 | Worn: both controllers switched off, then on | the Controllers page came up in front within seconds; both reconnected and it went |
