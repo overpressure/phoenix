@@ -62,11 +62,11 @@ Touch, Index or Vive controllers remapped.
 Controllers paired under PICO OS connect as they are. A new controller, one paired to another headset, or one you
 unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
 
-- **In the first-run setup**, with no controller connected, the headset listens for one controller after the other,
-  a minute each: hold the **Trigger** and the **PICO button** together for about 6 seconds. With one controller
-  connected, point it at **Pair** to pair the other.
+- **In the first-run setup**, its first step: the headset listens for the left controller, then the right, a minute
+  each: hold the **Trigger** and the **PICO button** together for about 6 seconds, until it vibrates. With one
+  connected you can go on with one; with both, the setup goes on by itself.
 - **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a missing one. With
-  no controller connected 20 seconds after the start, this page comes up in front of you by itself and listens for
+  no controller connected 20 seconds after the start, the pairing comes up in front of you by itself and listens for
   one controller after the other; it goes once both are connected.
 
 After a short sleep of the headset the controllers reconnect by themselves; after hours asleep or off, press a
@@ -74,11 +74,15 @@ button on each.
 
 ## The lens distance
 
-The lenses have no wheel: a motor moves them. **Overpressure Settings → Lens distance** moves them with a slider and
-±0.5 mm buttons, from 58 to 72 mm, as on PICO OS; the picture follows. Four presets keep your distances: press one to
-move to it, hold it for a second to store the current distance. Closer than 62 mm goes only once you tick the box of
-the warning that the lenses can press on your nose; the PICO 4 is made for 62 to 72 mm. The first-run setup's lens
-page works the same way ([how it works](../internals/xr/lenses.md)).
+The lenses have no wheel: a motor moves them. **Overpressure Settings → Lens distance** moves them with the
+thumbstick (left and right), a slider and ±0.5 mm buttons, from 58 to 72 mm, as on PICO OS; the picture follows.
+Four presets keep your distances: press one to move to it, hold it for a second to store the current distance.
+Closer than 62 mm goes only once you tick the box of the warning that the lenses can press on your nose; the PICO 4
+is made for 62 to 72 mm. The first-run setup's second step works the same way, with a pattern that looks sharp at
+the right distance ([how it works](../internals/xr/lenses.md)).
+
+**Overpressure Settings → About** shows every version in one place: the system's release, overpressure, the recovery,
+the packages, the kernel, SteamVR, Mesa and the headset's driver.
 
 ## The room, the play area and the room view
 
