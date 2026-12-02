@@ -35,6 +35,17 @@ class UpdateBuildTests(unittest.TestCase):
         self.assertGreater(build.epoch, 0)
         self.assertTrue(build.commit)
 
+    def test_the_recovery_carries_the_public_key_updates_are_checked_with(self) -> None:
+        # Where overpressure-install's OP_UPDATE_KEY looks, in the overlay every recovery image takes; an Ed25519
+        # public key (its DER prefix), LF only.
+        key = (ROOT / "initramfs/etc/overpressure/update.pub").read_bytes()
+        lines = key.decode("ascii").splitlines()
+        self.assertEqual(
+            (lines[0], lines[-1], len(lines)), ("-----BEGIN PUBLIC KEY-----", "-----END PUBLIC KEY-----", 3)
+        )
+        self.assertTrue(lines[1].startswith("MCowBQYDK2VwAyEA"), "an Ed25519 public key")
+        self.assertNotIn(b"\r", key)
+
     def test_the_release_passes_its_key_to_overpressure_s_release(self) -> None:
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn("update-key: ${{ secrets.UPDATE_KEY }}", release)
