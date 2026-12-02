@@ -51,6 +51,13 @@ the session (`wait-first-run --pending`). During the setup:
   the room view covers.
 - **No wait for Steam.** `/settings/dashboard/expectSteam` is off; with it on, the system UI shows a
   spinner until Steam's UI is up and after 120 s the error whose only button restarts the headset.
+- **No Steam API.** Without the client, `vrserver` tries Steam's API every half second. Each try loads
+  the client's `steamclient.so`, which takes a thread key and never gives it back; after about nine
+  minutes all 1024 are gone, and the next program that connects to `vrserver` crashes it (at the setup's
+  end SteamVR restarts). The API finds the library only through `~/.steam/sdkarm64`, which the client's
+  `RUNSTEAM.sh` makes at each start, so on a new installation the tries fail before loading anything.
+  When the setup runs again after the client has started once, `wait-first-run --before-steamvr`
+  (`ExecStartPre` of `steamvr.service`) removes that link, unless the client runs already.
 - **Dashboard closed.** The system UI opens its dashboard at start, over the panel; the setup closes it
   as the system button does (`hide_dashboard_requested` to the mailbox `vrwebui_dashboard`). The system
   button still opens it.
