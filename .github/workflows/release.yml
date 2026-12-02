@@ -29,3 +29,5 @@ jobs:
       contents: write
       pull-requests: read # the notes name each change's pull request and its author
       issues: write # the issues it releases are closed
+    secrets:
+      update-key: ${{ secrets.UPDATE_KEY }} # signs the release's update once overpressure.json pins overpressure
