@@ -119,7 +119,7 @@ pico4-onboarding.strings.
 | --- | --- | --- |
 | Lens distance | the lenses have no wheel, and SteamVR shows the IPD but has no control that sets it | a slider, ±0.5 mm buttons and four presets, 58 to 72 mm; closer than 62 mm after PICO OS's warning ([lenses.md](xr/lenses.md)) |
 | Controllers | SteamVR cannot pair the PICO 4's controllers | each one's state, and Pair for a missing one through the driver's pairing socket ([controllers.md](xr/controllers.md#pairing)) |
-| Updates | the system's updates come from overpressure's updater, not Valve's | the installed release; Check for updates; a newer release on its channel with its notes and Download; the download's bar (it goes on with the dashboard closed); Restart and install, which the recovery installs in about 20 minutes, the data kept; a failure's reason with Try again ([overpressure's updates.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/updates.md#the-updater)) |
+| Updates | the system's updates come from overpressure's updater, not Valve's | the installed release; Check for updates; a newer release on its channel with its notes and Download; the download's bar (it goes on with the dashboard closed); Restart and install, which the recovery installs in up to 10 minutes, the data kept; a failure's reason with Try again ([overpressure's updates.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/updates.md#the-updater)) |
 
 With no controller connected 20 s after the start, and the first-run setup over (it pairs itself), the
 Controllers page comes up 1.3 m in front of the wearer as the setup's panel does, and the station
