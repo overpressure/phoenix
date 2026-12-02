@@ -46,6 +46,15 @@ class UpdateBuildTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith("MCowBQYDK2VwAyEA"), "an Ed25519 public key")
         self.assertNotIn(b"\r", key)
 
+    def test_the_build_host_s_packages_are_locked_for_an_offline_build(self) -> None:
+        # An update builds offline: the build host's python comes from the locked files (prefetch lock-host), in the
+        # layout build-on-headset.sh reads, one entry per line.
+        text = (ROOT / "userspace/build-host.json").read_text(encoding="utf-8")
+        lock = json.loads(text)["lock"]
+        self.assertTrue(any(name.startswith("python-3") for name in lock))
+        for name, digest in lock.items():
+            self.assertIn(f'\n  "{name}": "{digest}"', text)
+
     def test_the_release_passes_its_key_to_overpressure_s_release(self) -> None:
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn("update-key: ${{ secrets.UPDATE_KEY }}", release)
