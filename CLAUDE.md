@@ -72,7 +72,9 @@ checks the links; a link may not leave this repository, so links to overpressure
 - `initramfs/`: the PICO 4's overlay on overpressure's headset runtime
   ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md)) in overpressure's recovery (in
   `recovery`) and the base of test images: its values in `etc/overpressure/headset`
-  (which the image takes too, and the tooling reads: `VALUES`, `GADGET`, `HOST`) and `pico4-install` (the
+  (which the image takes too, and the tooling reads: `VALUES`, `GADGET`, `HOST`), `etc/overpressure/update.pub` (the
+  public key a release's signed update is checked with; its private half is the repository's `UPDATE_KEY` secret)
+  and `pico4-install` (the
   installer's only writer: overpressure's `overpressure-install` under the PICO 4's name, which earlier
   recoveries' restores call). The status page, `overpressure-info`, `overpressure-probe`, the login
   profile and the QEMU self-test (overpressure's `tests/qemu/`) are the runtime's. The runtime's `overpressure-init`
