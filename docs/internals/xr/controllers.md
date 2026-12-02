@@ -87,7 +87,8 @@ With the session stopped `pico4-station` talks to the station itself. While a se
 (session user and root only), served by the station thread between reads (`pico4_station.h`): one
 request per connection (`pair left|right [SECONDS]`, `unpair left|right`, `status`). A pairing answers
 `pairing HAND` when the station listens, then `paired HAND SERIAL` or `timeout HAND`; a client that
-hangs up stops it. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
+hangs up stops it. The other hand's controller connecting meanwhile answers `connected HAND SERIAL`, and the
+pairing goes on. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
 
 ## Inputs, poses and vibration
 
