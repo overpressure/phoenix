@@ -46,6 +46,18 @@ class UpdateBuildTests(unittest.TestCase):
         self.assertTrue(lines[1].startswith("MCowBQYDK2VwAyEA"), "an Ed25519 public key")
         self.assertNotIn(b"\r", key)
 
+    def test_the_installed_system_carries_the_same_key(self) -> None:
+        # Its updater checks a download as the recovery does: the build's snapshot takes the key, the image has it.
+        build = (ROOT / "userspace/build.sh").read_text(encoding="utf-8")
+        snapshot = build[
+            build.index("headset_snapshot() {") : build.index("\n}\n", build.index("headset_snapshot() {"))
+        ]
+        self.assertIn('"$source_dir/initramfs/etc/overpressure/update.pub"', snapshot)
+        self.assertIn(
+            'overlay "$project/initramfs/etc/overpressure/update.pub" "$T/etc/overpressure/update.pub"', build
+        )
+        self.assertIn("devices/phoenix/initramfs/etc/overpressure", devloop.BUILD_TREE)
+
     def test_the_build_host_s_packages_are_locked_for_an_offline_build(self) -> None:
         # An update builds offline: the build host's python comes from the locked files (prefetch lock-host), in the
         # layout build-on-headset.sh reads, one entry per line.

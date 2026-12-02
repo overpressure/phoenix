@@ -21,7 +21,8 @@ HEADSET_ELF_OPTIONAL='|^pico4-slamd /usr/lib/pico4-stock-slam/'
 headset_snapshot() {
     mkdir -p "$1/initramfs/etc/overpressure" "$1/prebuilt/aarch64"
     cp -r "$source_dir/src" "$1/"
-    cp "$source_dir/initramfs/etc/overpressure/headset" "$1/initramfs/etc/overpressure/"
+    cp "$source_dir/initramfs/etc/overpressure/headset" "$source_dir/initramfs/etc/overpressure/update.pub" \
+        "$1/initramfs/etc/overpressure/"
     cp "$source_dir/prebuilt/aarch64/pico4-reboot" "$source_dir/prebuilt/aarch64/pico4-splash" \
         "$source_dir/prebuilt/aarch64/pico4-recovery-ui" "$1/prebuilt/aarch64/"
 }
@@ -32,6 +33,8 @@ headset_files() {
     # The values overpressure's runtime sources, as the recovery has them. The rest of the PICO 4's files are the
     # project's packages (pico4-base, -power, -audio, -xr, -session, -checks).
     overlay "$project/initramfs/etc/overpressure/headset" "$T/etc/overpressure/headset"
+    # The key its releases are signed with, which its updater checks a download against, as the recovery does.
+    overlay "$project/initramfs/etc/overpressure/update.pub" "$T/etc/overpressure/update.pub"
     # pico4-recovery-ui: preinit's early hook asks it whether volume up is held, the way into the recovery.
     for f in pico4-reboot pico4-splash pico4-recovery-ui; do
         install -o 0 -g 0 -m 0755 "$project/prebuilt/aarch64/$f" "$T/usr/bin/$f"
