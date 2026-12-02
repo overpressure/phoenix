@@ -11,8 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from devices.phoenix.tooling.development import boot_images
-from overpressure.api.v2 import avb, bootimg, cpio
+from devices.phoenix.tooling.development import boot_images, devloop
+from overpressure.api.v2 import avb, bootimg, cpio, kernelimage
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def stock_partition(total: int = 64 * 4096) -> bytes:
@@ -134,8 +136,19 @@ class RecoveryImageTests(unittest.TestCase):
         self.assertIn("overpressure.root=installed", words)
         # preinit's reboot into recovery after a failed start stays: recovery holds the dev image.
         self.assertNotIn("overpressure.failover=reboot", words)
+        # The same bytes the headset makes itself for an update, from its recovery partition and boot.json.
+        kernel = (self.tmp / "out/Image.gz").read_bytes(), (self.tmp / "out" / boot_images.DTB).read_bytes()
+        self.assertEqual(data, kernelimage.installed_boot(dev.read_bytes(), *kernel, boot_images.RECIPE))
         with self.assertRaises(ValueError):
             boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, boot=True)
+
+    def test_the_recipe_is_boot_json_in_the_build_tree(self):
+        recipe = kernelimage.boot_recipe(ROOT / kernelimage.BOOT_RECIPE)
+        self.assertEqual(
+            (boot_images.DIRECT, boot_images.STOCK_ONLY, boot_images.MAX_CMDLINE),
+            (recipe.words, recipe.stock_only, recipe.limit),
+        )
+        self.assertIn("devices/phoenix/boot.json", devloop.PROFILE.build_tree)
 
     def test_direct_records_the_kernel_as_its_build(self):
         dev = self.dev_recovery("overpressure.part=recovery")

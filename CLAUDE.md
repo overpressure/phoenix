@@ -77,6 +77,8 @@ checks the links; a link may not leave this repository, so links to overpressure
   recoveries' restores call). The status page, `overpressure-info`, `overpressure-probe`, the login
   profile and the QEMU self-test (overpressure's `tests/qemu/`) are the runtime's. The runtime's `overpressure-init`
   is PID 1, not busybox init: busybox's `kill(-1)` also reaches kernel threads that accept signals.
+- `boot.json`: the installed system's boot image's recipe (its command line words, the stock words dropped, the
+  ABL's limit), which `boot_images.py` and the headset's own update read alike.
 - `kernel.json`: Valve's kernel: the pinned release of overpressure/linux (tag, commit, build image, file
   hashes) and, under `build`, what overpressure's `build/build-kernel.sh` builds it with (the device tree, the
   config fragment, the host name), as overpressure/linux's CI and `kernel build` run it. `tooling/kernel.py`:

@@ -1,0 +1,27 @@
+{
+ "words": [
+  "clk_ignore_unused",
+  "pd_ignore_unused",
+  "regulator_ignore_unused",
+  "panic=5",
+  "root=PARTLABEL=super",
+  "rootfstype=ext4",
+  "rootwait=20",
+  "ro",
+  "init=/usr/libexec/overpressure/preinit",
+  "overpressure.root=installed",
+  "overpressure.autoreboot=0",
+  "msm.dpu_use_planar_cac=0"
+ ],
+ "stock_only": [
+  "androidboot.",
+  "lpm_levels.",
+  "video=",
+  "msm_rtb.",
+  "service_locator.",
+  "swiotlb=",
+  "buildvariant=",
+  "console="
+ ],
+ "limit": 511
+}

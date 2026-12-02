@@ -97,6 +97,7 @@ BUILD_TREE = (
     "devices/phoenix/prebuilt",
     "devices/phoenix/headset.json",
     "devices/phoenix/kernel.json",  # the kernel's tag, which the image's version file names
+    "devices/phoenix/boot.json",  # the boot image's recipe: an update's install makes the boot image with it
 )
 
 
