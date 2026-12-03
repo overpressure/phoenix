@@ -36,9 +36,8 @@ fastboot looks, as everywhere else.
 | PICO OS without USB debugging allowed for this computer | nothing: allow it |
 | PICO OS's recovery | nothing: *Reboot system now* |
 | PICO OS with USB debugging off (its setup, after a restore or a rescue) | Install: how to turn USB debugging on |
-| The installed system | Upgrade, Check the headset, Restore to stock |
+| The installed system, which lets this computer in (its key or your own private key in Settings) | Upgrade, Check the headset, Restore to stock |
 | overpressure's recovery | Install, Restore to stock |
-| The installed system another computer installed, which your own private key (Settings) reaches | Check the headset, Restore to stock |
 | The headset's own system without this computer's key | Restore to stock: through overpressure's recovery, with your own private key or started by hand |
 | Fastboot | Install, Restore to stock |
 | EDL mode | Restore to stock |
@@ -92,10 +91,12 @@ from PICO's bootloader is covered by host tests.
 
 ## The upgrade and the way back
 
-*Upgrade* has the headset build this version of the system and installs it over the one this computer installed,
-keeping the data; it is offered only when `out/dev/installed.json` exists. *Check the headset* runs the acceptance
-runner's stage-2 checks on the installed system, one task each, so the window's list ticks them off one by one; it
-changes nothing, needs `out/dev/installed.json` too, and the install's and the upgrade's finished pages offer it
+*Upgrade* has the headset build this version of the system and installs it over the one it runs, keeping the
+data and the flavour the system says it is (which the look records in `out/dev/installed.json`); it is offered
+whenever the installed system lets this computer in, whichever computer installed it, and needs the headset's
+backup. *Check the headset* runs the acceptance runner's stage-2 checks on the installed system, one task each, so
+the window's list ticks them off one by one; it changes nothing, needs the backup's identity too, and the install's
+and the upgrade's finished pages offer it
 (`overpressure install --workflow check` on the command line). A failed check ends it there; the system
 stays installed. Each run starts afresh and leaves the install's record (`Workflow.changes`). *Restore to stock*
 brings back PICO OS and its bootloader; it needs a backup on this computer, made by the install or imported. A finished workflow forgets
@@ -113,11 +114,12 @@ the others' recorded progress (the install starts afresh after a restore).
 
 ## A headset another computer installed
 
-Its installed system takes the installing computer's key and the owner's own, which the install enrolled;
-overpressure's recovery takes any computer on the cable, as fastboot and PICO OS's own recovery do
-([security.md](security.md#logins)). When the headset's own system answers but refuses this computer's key, the
-restore goes through overpressure's recovery as any other restore does ([back to stock](#back-to-stock)), and gets
-the headset there first:
+Its installed system takes the keys its installs and upgrades enrolled, each adding its computer's key and the
+owner's own to those before; overpressure's recovery takes any computer on the cable, as fastboot and PICO OS's own
+recovery do ([security.md](security.md#logins)). Once its installed system lets this computer in, with this
+computer's key or the owner's, the headset is upgraded, checked and restored as one this computer installed. When
+it refuses every key, the restore goes through overpressure's recovery as any other restore does
+([back to stock](#back-to-stock)), and gets the headset there first:
 
 - with the owner's own private key, which Settings names (*Your private SSH key*), or which the restore's question
   *How should the restore reach the headset?* takes before the start and keeps in Settings by its location: the
@@ -126,10 +128,9 @@ the headset there first:
   lenses go dark, then switched on with volume up held until the recovery's menu shows. The restore goes on once
   the recovery answers on the cable.
 
-The look shows such a headset with *Installed by: Another computer* when the owner's key reaches it (Check the
-headset and Restore to stock), and with *This computer did not install the system on it* otherwise (Restore to
-stock). Importing the backup from the computer that installed it ([the backup as one file](#the-backup-as-one-file))
-makes this computer the one that installed it.
+The look shows such a headset as any other when a key gets in (Upgrade, Check the headset, Restore to stock), and
+with *The headset's system takes none of this computer's keys* otherwise (Restore to stock). Each needs the
+headset's backup, imported from the computer that made it ([the backup as one file](#the-backup-as-one-file)).
 
 **After an install that stopped early.** When this computer's install record shows a stop before overpressure's
 recovery was written, and no install ever finished, PICO OS's own system, boot and recovery are still on the headset:
@@ -187,7 +188,8 @@ unplugged.
 `overpressure backup export FILE` (*Export backup…*) writes one checked file
 ([overpressure's install](https://github.com/overpressure/overpressure/blob/main/docs/use/install.md)): the EDL backup `PICO4_BACKUP` names, the identity, this
 computer's SSH key (`out/dev/id_ed25519`, which the install enrolled in the installed system; overpressure's recovery
-takes any computer), `out/dev/installed.json` once the system is installed, and the headset's serials. The partition images
+takes any computer), `out/dev/installed.json` once the system is installed (the flavour it runs), and the
+headset's serials. The partition images
 are sparse members, without their zero runs: about 6.9 GiB for the PICO 4's backup. `backup import FILE`
 (*Import backup…*) puts the backup beside the others in `backup/phoenix/` (it becomes the way back when there is none yet), the key and the record into `out/dev` where it has none, and
 fills the backup, identity and serials `.env` lacks, so another computer can restore the headset. It refuses
@@ -195,9 +197,9 @@ another headset's backup and a key different from this computer's own. The file 
 reaches the headset's installed system.
 ## Back to stock
 
-`overpressure dev restore` knows from `out/dev/installed.json` (written by `dev install`) that the
-system is installed, or from `--installed` where another computer installed it (the installer's restore passes
-it unless PICO OS runs). From overpressure's recovery it writes the backup's `super` and `boot` (checked against
+`overpressure dev restore` knows from `out/dev/installed.json` (written by `dev install` and by every login to the
+installed system) that the system is installed, or from `--installed` (the installer's restore passes it unless PICO
+OS runs). From overpressure's recovery it writes the backup's `super` and `boot` (checked against
 the manifest, read back), wipes the start of `userdata` and `metadata` (both `formattable` in PICO OS's fstab,
 so PICO OS makes new file systems and keys), clears `misc`, then writes stock `recovery` through fastboot and
 starts PICO OS. `--only system|data|recovery` runs one of those parts from where the headset is (the first two in

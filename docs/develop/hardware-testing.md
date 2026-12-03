@@ -416,7 +416,7 @@ Settings come from [`.env`](#settings-for-cycle-and-dev). All but `image` and `b
 | `id_ed25519`, `id_ed25519.pub` | the dev key, created once; a new key needs `image` and `flash` again |
 | `known_hosts` | the recovery's host key, replaced at each `connect` |
 | `dev-boot.img`, `dev-recovery.img`, `dev-image.json` | the dev image, its whole-partition form for `recovery`; hashes, build metadata, deadlines |
-| `installed.json` | written by `install`: PICO OS's system is gone until `restore` |
+| `installed.json` | written by `install` and by every login to the installed system, with the flavour it runs: PICO OS's system is gone until `restore` |
 | `rootfs.tar` | the image's userspace, a by-product of the instrumentation |
 | `state.json` | the archive the installed system was built from (hash, features, boot time); written when `install`, `normal`, `installed` or `reboot` reach the system, removed by `recovery`, `reboot` and `restore` |
 | `check-<time>/`, `stage-abl-<time>/` | `check` results; `stage-abl` logs and readback |
