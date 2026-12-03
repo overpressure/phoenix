@@ -27,7 +27,10 @@ git clone https://github.com/overpressure/phoenix devices/phoenix   # never repl
 ```text
 headset.json      codename, name, version, the overpressure headset interface (api); commit and date in a release
 env.example       its keys in overpressure's .env (PICO4_), added to a new .env
-tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
+overpressure.json the overpressure release (tag, commit) a release's signed update is made with
+device.mk         its targets of overpressure's Makefile (make DEVICE=phoenix ...): image, userspace, qemu-recovery
+tooling/          the PICO 4's host tooling (Python): overpressure build|inspect|match|assets|stock-files|
+                  bootchain|device|hwtest|dev|cycle|kernel|rescue
   __init__.py       HEADSET, the index: its commands, the window's steps, the installer's workflows and questions,
                     its backup
   localconfig.py    the headset's settings from .env (PICO4_ keys)
@@ -46,21 +49,36 @@ tooling/          the PICO 4's host tooling (Python): overpressure COMMAND
                       unlockfiles.py: their downloads
     cycle.py          the unattended acceptance cycle that ends on stock boot and ABL (on overpressure's edl.py)
     hardware_test.py  the PICO 4's acceptance runner: its words, its checks of the installed system
+    boot_images.py    the boot images with Valve's kernel (--direct --boot: the installed system's, for
+                      dev boot-image)
   stock/            what the system takes from PICO OS
     assets.py         every file, from the backup (overpressure/assets.py)
     stockfiles.py     PICO OS's files for the data partition, from the backup
     bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
     image.py          the recovery boot image (build, inspect, match) on overpressure/recovery_ramdisk.py
     firmware.json     PICO's OTA builds (the recovery ramdisk image's firmware, bootchain)
+    imx471_mode.py    the RGB camera's table for the assets
   controllers/      controller data from PICO OS's libraries: ledmodel.py, aimgrip.py, leverarm.py,
                     controllermodel.py
   checks/           validators of the on-headset checks: userspace.py, graphics.py
-initramfs/        the recovery: the PICO 4's values for overpressure's runtime (etc/overpressure/headset) and pico4-install
+initramfs/        the PICO 4's overlay on overpressure's headset runtime, in overpressure's recovery and the base
+                  of test images:
+  etc/overpressure/headset     its values, which the image takes and the tooling reads (VALUES, GADGET, HOST)
+  etc/overpressure/update.pub  the public key a release's signed update is checked with (its private half is
+                               the repository's UPDATE_KEY secret)
+  usr/bin/pico4-install        the installer's only writer: overpressure's overpressure-install under the PICO 4's
+                               name, which earlier recoveries' restores call
 userspace/        stage 2: the SteamOS-compatible userspace
-  packages.json     the release of overpressure/packages the image is built from: its definition, the
-                    project's packages and the adaptation layer (its pico4-* packages)
+  packages.json     the release of overpressure/packages the image is built from: its definition
+                    (headsets/phoenix/steamos/), the project's packages and the adaptation layer (overpressure-base,
+                    sm8250-base, pico4-base, -power, -audio, -xr, -session, -checks)
   stock-links.txt   the image's links to PICO OS's files on the data partition and its partitions
-kernel.json       the pinned release of overpressure/linux and the values its kernel is built with
+  flavours/steamos.sh  SteamOS's part of the build: SteamVR's controller remapping, Steam Link's layer
+boot.json         the installed system's boot image's recipe (its command line words, the stock words dropped, the
+                  ABL's limit), which boot_images.py and the headset's own update read alike
+kernel.json       the pinned release of overpressure/linux (tag, commit, build image, file hashes) and, under
+                  build, what overpressure's build/build-kernel.sh builds it with (device tree, config fragment,
+                  host name)
 src/              C sources outside the packages: reboot/ (pico4-reboot), splash/ (pico4-splash)
 prebuilt/         static aarch64 pico4-reboot and pico4-splash, so the recovery builds without a compiler
 scripts/          c-tests.sh (the C tests of src/), preflight-hook.sh (the PICO 4's part of overpressure's
@@ -74,8 +92,14 @@ tests/            host tests (unittest), in the tooling's folders (installer/, d
 docs/             documentation
 ```
 
-What every headset shares is overpressure's, and this repository reaches it only through its headset
-interface, `overpressure.api.v2` ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/develop/adding-a-headset.md#the-headset-interface)): `.env` settings, the doctor, the recovery
+A command's module is named within the package, dotted in a folder (`stock.image`). The status page,
+`overpressure-info`, `overpressure-probe`, the login profile and the QEMU self-test of the recovery are the
+runtime's ([runtime.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/runtime.md)).
+`pico4-slamd`, which runs PICO OS's head tracker, is a package of overpressure/packages. The builds (the headset's
+own, `kernel build`, the weekly `upgrade-check.sh`) are overpressure's `build/` scripts run with this folder.
+
+What every headset shares is overpressure's, and this repository's tooling and tests reach it only through its
+headset interface, never its window or command line, `overpressure.api.v2` ([the interface](https://github.com/overpressure/overpressure/blob/main/docs/develop/adding-a-headset.md#the-headset-interface)): `.env` settings, the doctor, the recovery
 builder, OTA handling, adb and fastboot, Qualcomm EDL, verified backups and their words in the window, the
 installer's stages and asks, processes and waits, SSH, recorded runs, the read-only storage policy, the
 formats (with the ext4 and FAT readers) and the Windows USB link. So is the executor this repository describes
@@ -87,9 +111,10 @@ disclaimer, the power check and the build container are overpressure's own: this
 run it. overpressure's `scripts/stock-lib.sh` serves the kernel build (a file out of the stock vendor image,
 through its ext4 reader).
 
-Private and generated, out of Git, at the overpressure checkout's root: `backup/phoenix/` (identity and EDL backups), `assets/phoenix/` (Firehose loader and
-engineering ABL), `assets/` (GPU firmware, sensor data), `cache/` (downloads), `out/` (build output and test evidence;
-`out/dev/` for the development loop) and `.env` (the headset's settings, see [env.example](../../env.example)).
+Private and generated, out of Git, at the overpressure checkout's root: `backup/phoenix/` (the identity
+`device.json` and EDL backups), `assets/phoenix/` (Firehose loader and engineering ABL), `assets/` (GPU firmware,
+sensor data), `cache/` (downloads), `out/` (build output and test evidence; `out/dev/` for the development loop,
+`out/cycle-*/` the acceptance cycle's) and `.env` (the headset's settings, see [env.example](../../env.example)).
 
 ## Build host
 
@@ -134,7 +159,9 @@ machine.
 
 The headset stays in development mode: the engineering ABL, the dev image in `recovery` and the installed system,
 both on Valve's kernel ([hardware-testing.md](hardware-testing.md#development-mode),
-[installed-system.md](../internals/installed-system.md)). Commands that touch the headset ask the disclaimer first; `--accept-disclaimer` (or
+[installed-system.md](../internals/installed-system.md)). The commands run from a checkout through `uv run`; the app's
+Advanced mode runs the same steps, and the installed app's executable is the same command line
+(`overpressure dev check`). Commands that touch the headset ask the disclaimer first; `--accept-disclaimer` (or
 `OVERPRESSURE_ACCEPT_DISCLAIMER=1`) accepts it for an unattended run.
 
 1. Change the code. A change to a package is made in a checkout of overpressure/packages and tried with
@@ -177,8 +204,10 @@ drains while tethered, and when it charges at less than 200 mA below 95 % (`powe
 - From Git Bash, set `MSYS_NO_PATHCONV=1`; otherwise `/abs/paths` in arguments and environment values become
   `C:/Program Files/Git/...`.
 - Run project PowerShell scripts with `pwsh` (7); Windows PowerShell 5.1 aborts on native stderr.
-- `overpressure tools` fetches `adb` and `fastboot` into `cache/tools`; `PICO4_PLATFORM_TOOLS` can name
-  an Android SDK's own (`%LOCALAPPDATA%\Android\Sdk\platform-tools`) instead.
+- `overpressure tools` fetches `adb`, `fastboot` and edl-ng into `cache/tools`; `PICO4_PLATFORM_TOOLS` can name
+  an Android SDK's own (`%LOCALAPPDATA%\Android\Sdk\platform-tools`) instead, `PICO4_EDL` another edl-ng. The
+  Windows NCM initialization runs on the project's own Python (pyusb, libusb-package) unless `PICO4_NCM_PYTHON`
+  names another ([hardware-testing.md](hardware-testing.md#windows-ncm-initialization)).
 - Line endings: `.gitattributes` checks out `userspace/`, `initramfs/`, scripts and sources with LF; PKGBUILD
   checksums depend on it. Python on Windows writes CRLF unless told `newline="\n"`.
 - Windows' real-time scan reads every freshly written boot image once, about a quarter of a second each; the
@@ -188,8 +217,11 @@ drains while tethered, and when it charges at less than 200 mA below 95 % (`powe
 
 ## Conventions
 
-overpressure's [CLAUDE.md](https://github.com/overpressure/overpressure/blob/main/CLAUDE.md) has them: Python on the standard library and the packages
+overpressure's [conventions](https://github.com/overpressure/overpressure/blob/main/docs/develop/conventions.md) have them: Python on the standard library and the packages
 overpressure's `pyproject.toml` pins, each with a fallback; `set -euo pipefail` in shell scripts; SPDX headers in C (BSL-1.0
 for Monado code); external sources pinned by commit or hash, patches as `.patch` files next to their PKGBUILD
 with regenerated `sha256sums`; the project's own sources in `src/`, `SKIP` in the recipes; documents state facts;
-conventional commits.
+conventional commits. Issues go to this repository's GitHub issues, with the fields and stages
+[the conventions](https://github.com/overpressure/overpressure/blob/main/docs/develop/conventions.md#issues) give;
+the PICO 4's status in [README.md](../../README.md) is kept current. Coding agents start at
+[AGENTS.md](../../AGENTS.md) (`CLAUDE.md` is a link to it): this repository's commands and hard rules in short.

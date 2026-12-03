@@ -9,7 +9,8 @@
 
 ## The two kernels
 
-As shipped:
+The stock Android kernel (4.19.81-perf+, PICO OS 5.13.7 and 5.13.8) runs neither the installed system nor
+overpressure's recovery: it stays in the acceptance runner's boot image and on the way back to PICO OS. As shipped:
 
 | | PICO 4 (stock) | Steam Frame |
 | --- | --- | --- |

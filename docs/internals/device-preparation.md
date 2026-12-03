@@ -58,7 +58,9 @@ installed automatically.
 ## Verified hardware
 
 The tools run only on what the whole path has run on, or on PICO OS builds that run the same code before the
-kernel, and refuse the rest before they change anything:
+kernel, and refuse the rest before they change anything
+([tooling/development/device.py](../../tooling/development/device.py)); the list grows only after a run on the new
+build, headset or panel:
 
 | | Verified | Checked by |
 | --- | --- | --- |

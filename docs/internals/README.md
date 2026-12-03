@@ -23,3 +23,17 @@ each part. For using the headset see [use](../use/README.md); for building and t
 | [security.md](security.md) | logins, listening services, what is protected and what is not |
 | [distribution.md](distribution.md) | what the project publishes, where every other file comes from, what is taken from PICO OS |
 | [background.md](background.md) | the PICO 4 beside the Steam Frame, related public projects, Valve's licensing |
+
+## The steps
+
+The system was built in six steps, each with its document; what an owner gets is in the [README](../../README.md),
+what comes next in the GitHub issues.
+
+| Step | Status | Document |
+| --- | --- | --- |
+| 1 Recoverable device (EDL backups, engineering ABL, unlock, restore) | done | [device-preparation.md](device-preparation.md) |
+| 2 Linux shell (Alpine initramfs, USB NCM/SSH, read-only storage) | verified on hardware | [recovery.md](recovery.md), [hardware-testing.md](../develop/hardware-testing.md) |
+| 3 Native graphics (Valve's Mesa on msm, compressed scanout on both panels) | verified | [graphics.md](graphics.md) |
+| 4 SteamOS-compatible userspace (Holo Core aarch64 + Steam Frame systemd 257.7) | verified | [userspace.md](userspace.md) |
+| 5 XR hardware: IMU, Monado driver, lenses and IPD, cameras, controllers (inputs, vibration, positions), 6DoF (PICO OS's libSlam on the CDSP; Basalt selectable), colour room view | verified worn | [xr/README.md](xr/README.md) |
+| 6 Valve's VR session: gamescope + SteamVR with `driver_monado` in direct mode through Turnip's display WSI | verified worn; 90 fps on the Frame's compositor path; the Steam client signs in, its library runs games through Proton and FEX, Android apps through Lepton, Steam Link from a PC; heavy games run at what the GPU allows | [session.md](session.md) |
