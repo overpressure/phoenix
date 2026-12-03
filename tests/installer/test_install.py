@@ -1145,19 +1145,17 @@ class WorkflowTests(unittest.TestCase):
         self.plan.restored(ctx)
         self.assertEqual(shell, [])  # the owner's own setting: left as it is
 
-    def test_an_upgrade_needs_an_installed_system_and_a_restore_a_backup(self):
+    def test_the_upgrade_the_check_and_the_restore_need_the_backup_not_a_record_of_an_install(self):
+        # Whichever computer installed the system: the look offers what the headset lets this computer do.
         with tempfile.TemporaryDirectory() as folder:
-            work = Path(folder)
-            with mock.patch.object(devloop, "WORK", work):
-                self.assertIn("install it first", HEADSET.workflow_problem("upgrade"))
-                (work / recovery.INSTALLED).write_text("{}", encoding="utf-8")
-                self.assertEqual(HEADSET.workflow_problem("upgrade"), "")
-            backup = work / "backup"
+            backup = Path(folder) / "backup"
             with mock.patch.object(HEADSET, "backup_set", return_value=mock.Mock(folder=backup)):
-                self.assertIn("import", HEADSET.workflow_problem("restore"))
+                for workflow in ("upgrade", "check", "restore"):
+                    self.assertIn("import", HEADSET.workflow_problem(workflow))
                 backup.mkdir()
                 (backup / "manifest.json").write_text("{}", encoding="utf-8")
-                self.assertEqual(HEADSET.workflow_problem("restore"), "")
+                for workflow in ("upgrade", "check", "restore"):
+                    self.assertEqual(HEADSET.workflow_problem(workflow), "")
         self.assertEqual(HEADSET.workflow_problem("install"), "")
 
 

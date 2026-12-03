@@ -537,12 +537,13 @@ class Phoenix(Headset):
         }[workflow]()
 
     def workflow_problem(self, workflow: str) -> str:
-        """Return why WORKFLOW cannot run now: an upgrade needs a system this computer installed, a restore a backup."""
-        from .development import devloop  # noqa: PLC0415  # devloop imports this package's modules: a top-level import is circular
+        """Return why WORKFLOW cannot run now: the upgrade, the check and the restore need the headset's backup.
 
-        if workflow in (UPGRADE, CHECK) and not (devloop.WORK / recovery.INSTALLED).is_file():
-            return "This computer has not installed the system on a headset: install it first."
-        if workflow == RESTORE and not (self.backup_set().folder / "manifest.json").is_file():
+        Its identity proves the headset that answers is this one and unlocks its bootloader's writes, its partition
+        tables give the sizes, and the upgrade and the restore write PICO OS's files from it. Which computer installed
+        the system does not matter: the look offers what the headset lets this computer do.
+        """
+        if workflow in (UPGRADE, CHECK, RESTORE) and not (self.backup_set().folder / "manifest.json").is_file():
             return f"This computer has no backup of your headset: {backup.HOW_TO_IMPORT}."
         return ""
 

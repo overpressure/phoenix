@@ -72,10 +72,12 @@ a headset that moved during the sensor's measurements are warnings, not failures
 
 ## Upgrade
 
-**Upgrade** installs a newer release over the system this computer installed: the headset builds the new version
+**Upgrade** installs a newer release over the system the headset runs: the headset builds the new version
 of the system and installs it. Your data, Wi-Fi, room and Steam sign-in stay. Switch the headset on and connect it
 first. The same download checkbox as at the install applies; with the downloads kept on this computer, only what
-changed is downloaded again. An upgrade took about 7 minutes.
+changed is downloaded again. An upgrade took about 7 minutes. Any computer the headset lets in upgrades it, with
+the headset's backup: one that did not install it needs your own private SSH key in Settings and the backup
+imported. Each upgrade adds its computer's key to those before, so every computer that reached it still does.
 
 ## Your backup
 
@@ -84,8 +86,8 @@ and the parts no install or restore ever writes back. It holds the headset's own
 downloaded again, and it is the way back to PICO OS. After a PICO OS update a new install makes a new backup; the old ones stay.
 
 - **Export backup…** on the PICO 4's start page writes it as one checked file, about 7 GB.
-- **Import backup…** on another computer puts it there, so that this computer can restore the headset. It becomes
-  the computer that installed it. The app refuses another headset's backup.
+- **Import backup…** on another computer puts it there, so that this computer can upgrade, check and restore the
+  headset. The app refuses another headset's backup.
 
 Keep the file as private as the backup itself: it also holds the key that reaches the headset's system.
 
@@ -106,7 +108,7 @@ developer mode and USB debugging on yourself.
 - **A headset in download mode** (EDL; for example after an accident that left no bootloader starting) gets the whole
   backup written back over that mode, about 10 GB in about 10 minutes. Afterwards it may wait in charger mode on
   the cable: hold the power button to start PICO OS.
-- **A headset another computer installed** refuses this computer's key, but overpressure's recovery takes any
+- **A headset another computer installed** may refuse this computer's key, but overpressure's recovery takes any
   computer on the cable. Import the backup from that computer, then restore: give the app your own private SSH key
   (in Settings, or when the restore asks *How should the restore reach the headset?*) and the headset restarts into
   the recovery by itself. Without one, start the recovery by hand when the app asks: hold the power button until

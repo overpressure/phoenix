@@ -41,12 +41,15 @@ until `enable` or the next upgrade, as on SteamOS ([userspace.md](userspace.md#a
 
 **The keys.** `overpressure dev image` makes this PC's key once, `out/dev/id_ed25519`;
 `PICO4_SSH_PUBLIC_KEY` in `.env` adds the owner's own public key: the install's *Your SSH key* step saves a pasted
-one as `out/dev/owner-key.pub` and names it there. `dev install` writes both, with the
-install ID, from overpressure's recovery onto the data partition (`pico4-install keys`):
+one as `out/dev/owner-key.pub` and names it there. `dev install` adds both to the keys enrolled before (another
+computer's install or upgrade, the owner's own: none is dropped), with the install ID, from overpressure's recovery
+onto the data partition (`pico4-install keys`):
 `/root/.ssh/authorized_keys` (`/root` is on the data partition) and `/etc/overpressure/install-id` in the `/etc`
 overlay's upper layer. They are never in the system image, a boot image or anything the project
 publishes, and no two headsets share one. Another computer reaches the installed system with the owner's own
-private key, which its Settings name by location only (never read or copied); overpressure's recovery takes any
+private key, which its Settings name by location only (never read or copied), and then upgrades and checks it as
+its own; a key leaves only with a formatted data partition or by editing `/root/.ssh/authorized_keys` on the
+headset; overpressure's recovery takes any
 computer on the cable, as fastboot does ([logins](#logins)). A lost key: `dev recovery`, then `dev install`, which skips
 partitions that already hold their image and writes the keys again. The host keys are made on the first
 boot (`sshdgenkeys.service`) and stay in the `/etc` overlay.
