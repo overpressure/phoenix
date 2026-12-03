@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| What | The fan, the thermal policy, the VR CPU limits and the hardware limits of the system on Valve's kernel, following PICO OS |
+| What | The fan, the thermal policy, the VR CPU limits, the hardware limits and the status LED of the system on Valve's kernel, following PICO OS |
 | How | The fan hangs off the GD32 MCU that also moves the lenses and drives the backlight ([lenses.md](xr/lenses.md)); `pico4-fan` sends it PICO OS's duty frames over `/dev/ttyHS1`, from PICO OS's policy on the CPU and GPU zones. The kernel throttles at the stock trips; `pico4-battery-guard` takes PICO OS's battery decisions |
-| Code | [`pico4-fan`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/pico4-fan) and its unit, [`battery-guard`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/battery-guard) (overpressure/packages' `pico4-power`), [`vr-performance`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/vr-performance), the trips in [the device tree](https://github.com/overpressure/linux/blob/phoenix/7.2/arch/arm64/boot/dts/qcom/sm8250-pico4-phoenix.dts) |
+| Code | [`pico4-fan`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/pico4-fan) and its unit, [`battery-guard`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/battery-guard), [`status-led`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/status-led) (overpressure/packages' `pico4-power`), [`vr-performance`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/vr-performance), the trips in [the device tree](https://github.com/overpressure/linux/blob/phoenix/7.2/arch/arm64/boot/dts/qcom/sm8250-pico4-phoenix.dts) |
 | State | The MCU acknowledges duties and reports the fan's speed; Valve's 30 s session check peaks at 65.5 °C, about 10 minutes of a worn game at 75.6 °C ([kernel.md](kernel.md#results)). The limit for the hottest zone is 90 °C |
 
 PICO OS's early table is the default. About 10 minutes of a worn game stay below 80 °C (75.6 °C,
@@ -264,6 +264,31 @@ from the images, not checked with `getprop`.
   host tests and register readback, not with a hot or a full battery.
 - The stock driver's termination workaround does not run.
 - A wake for a low battery during sleep.
+
+## The status LED
+
+The status LED is the PM8150L's tri-colour LED on its LPG, channels 1 to 3 (red, green, blue), as the stock tree's
+`pm8150l_rgb_led`. The device tree makes it one multicolour LED, `rgb:status`, which keeps what the bootloader left
+until [`status-led`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/status-led) sets it. On a
+kernel without the LED the service does not start.
+
+Two of PICO OS's services write the LED and the last write wins; `status-led` does what they do, in their order, on
+the same events:
+
+| When | PICO OS's writer | LED |
+| --- | --- | --- |
+| A battery change while the battery is at 45.0 to 57.9 °C or at 0 °C or below | the battery service | red blink, 500 ms on, 2000 ms off |
+| A battery change while charging or full | the battery service | red to 20 %, amber (red and green) from 21 to 98 %, green from 99 %; PICO OS's 80 of 255 |
+| Unplugged, or a battery change that is not charging while plugged in or with the screen on (not full and plugged in) | the power manager | red blink, 500 ms on, 1000 ms off, below 20 %; else blue (255) with the screen on; else off |
+| The screen goes off on battery | the power manager | off |
+| The screen comes on on battery | the power manager | as for a battery change |
+| Charger mode | the charger program | by the level alone: red below 21 %, amber below 99 %, green; off when unplugged |
+| Shutdown | init | blue blink, 500 ms on, 1000 ms off |
+
+So while charging the LED shows the charge whether the screen is on or off, on battery it is blue with the screen on
+and off with it off, and a low battery blinks only with the screen on. The screen is the panels' backlight, as for
+the battery guard. PICO OS's blink runs at full brightness while on, which the kernel's timer trigger does here too.
+PICO OS shows blue after a wake at its next battery broadcast; `status-led` shows it at once.
 
 ## Build
 
