@@ -290,6 +290,10 @@ and off with it off, and a low battery blinks only with the screen on. The scree
 the battery guard. PICO OS's blink runs at full brightness while on, which the kernel's timer trigger does here too.
 PICO OS shows blue after a wake at its next battery broadcast; `status-led` shows it at once.
 
+On the headset each channel lights its own colour, and `status-led` shows green on the cable at full charge, blue on
+battery, off in standby, blue on wake and green again once plugged in. The low-battery and temperature blinks,
+charger mode and the shutdown blink are checked by host tests only.
+
 ## Build
 
 [`pico4-power`](https://github.com/overpressure/packages/tree/main/phoenix/pico4-power) puts `pico4-fan` and its unit into the userspace archive, and its preset
