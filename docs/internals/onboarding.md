@@ -164,9 +164,19 @@ and its press find exactly what is on the panel. SteamVR's smooth scroll events 
 through the project's controller bindings; gamescope's windows take the same) scroll lists and move the lenses,
 1.0 a step; the discrete ones never reached the panels.
 
+In Arabic, the client's one right-to-left language, each page is drawn mirrored and the laser's x is mirrored to
+match, so the pages lay out once: rows, the top bar's way back, tick boxes, sliders, buttons and lists read from
+the right. Texts, the headset's picture and the icons that show a thing keep their orientation; only the arrows
+that point a way turn. Every line starts on the right, each paragraph in its own direction; a network's name and
+password read left to right as typed, and the thumbstick moves the lens slider's knob the way it is pushed. Both
+panels' `--render` fails when two texts of a page overlap; the package's build renders every page in all 31
+languages with it.
+
 | Check | Result |
 | --- | --- |
 | The pages rendered in English, German, Japanese and Arabic | as designed; GCC builds both panels without warnings |
+| Every page rendered on the headset in all 31 languages with the client's fonts | no two texts overlap; Arabic mirrored; the other languages pixel for pixel as before |
+| Worn: the panels in Arabic | open |
 | Worn: the Updates page from a release feed | open |
 | Worn: the dashboard's tabs | Overpressure Settings is the only one of the project's |
 | Worn: lens distance | the slider and ±0.5 mm move the lenses; a held preset stores the distance, a pressed one moves to it |
