@@ -258,8 +258,19 @@ class CycleTests(HeadsetFixture):
             cycle.pass_progress("edl-ng: 12345 sectors written")
         self.assertEqual(out.getvalue().splitlines(), ["progress 42.0%: writing super (LUN 0)"])
 
+    def engineering_abl(self, expected: bytes = b"engineering abl") -> Path:
+        """Put an engineering ABL in place; .env's hash is @p expected's (another file's: a mismatch)."""
+        abl = self.root / "engineering-abl.elf"
+        abl.write_bytes(b"engineering abl")
+        self.settings.engineering_abl = str(abl)
+        self.settings.engineering_abl_sha256 = hashlib.sha256(expected).hexdigest()
+        return abl
+
     def test_the_whole_backup_can_start_pico_os_with_its_debug_start(self):
+        # #172: under the stock ABL PICO OS's SELinux refuses adb's shell the vendor's USB property; the first start
+        # runs under the engineering ABL, as after the restore through overpressure's recovery.
         self.edl = 1
+        abl = self.engineering_abl()
         first = self.folder / "first-start-boot.img"
         with (
             contextlib.redirect_stdout(io.StringIO()),
@@ -269,12 +280,27 @@ class CycleTests(HeadsetFixture):
             self.make().restore_all(debug_start=True)
         build.assert_called_once()
         command = next(w for w in self.calls if "restore-all" in w)
-        self.assertEqual(command[command.index("--image") + 1], f"boot={first}")
+        images = [command[i + 1] for i, word in enumerate(command) if word == "--image"]
+        self.assertEqual(images, [f"boot={first}", f"abl={abl}"])
         self.calls.clear()
         self.edl = 1  # the reset took it out of EDL mode
         with contextlib.redirect_stdout(io.StringIO()):
             self.make().restore_all()
         self.assertNotIn("--image", next(w for w in self.calls if "restore-all" in w))  # the backup's own boot
+
+    def test_the_debug_start_writes_nothing_without_the_engineering_abl(self):
+        self.edl = 1
+        for abl in (None, self.engineering_abl(b"another file")):
+            if abl is None:
+                self.settings.engineering_abl = str(self.root / "missing.elf")
+            with (
+                contextlib.redirect_stdout(io.StringIO()),
+                patch.object(cycle.debugstart, "build") as build,
+                self.assertRaisesRegex(RuntimeError, "nothing was written"),
+            ):
+                self.make().restore_all(debug_start=True)
+            build.assert_not_called()
+            self.assertEqual(self.calls, [])
 
     def test_the_whole_backup_waits_for_the_headset_in_edl_and_writes_nothing_without_it(self):
         self.edl = 0

@@ -699,10 +699,18 @@ class Plan(roles.Roles[Settings]):
             Stage(
                 "backup",
                 "Check the backup",
-                "The host tools, then every file of your headset's backup is checked against its manifest. The "
-                "headset is not needed yet.",
+                "The host tools and the unlock files, then every file of your headset's backup is checked against "
+                "its manifest. The headset is not needed yet.",
                 (
                     self.tools_task(),
+                    # The backup over EDL needs the loader, and its debug start the engineering ABL (restore_all).
+                    self.step_task(
+                        "unlock-files",
+                        "Download the unlock files",
+                        "about 2 min",
+                        done=self.unlock_files_there,
+                        where=texts.UNCHANGED,
+                    ),
                     Task("verify-backup", "Check the backup", self.check_backup, "about 5 min", where=texts.UNCHANGED),
                 ),
             ),
@@ -831,9 +839,10 @@ class Plan(roles.Roles[Settings]):
     def restore_everything(self, ctx: Context) -> None:
         """Write the whole backup over EDL, PICO OS's first start a debug start where its boot image has one.
 
-        As through overpressure's recovery (restore_system): PICO OS's first start answers adb by itself, the
-        owner's USB debugging choice is stored then, and the bootloader step writes the backup's boot back. A boot
-        image without one starts PICO OS the stock way, recorded, and the owner turns USB debugging on.
+        As through overpressure's recovery (restore_system): PICO OS's first start answers adb by itself, under the
+        engineering ABL, whose SELinux lets the owner's USB debugging choice be stored then (cycle.restore_all), and
+        the bootloader step writes the backup's boot and ABL back. A boot image without one starts PICO OS the stock
+        way, recorded, and the owner turns USB debugging on.
         """
         _path, boot = backups.verified_partition(ctx.settings(Settings).path("backup"), "boot")
         debug = debugstart.supported(boot)

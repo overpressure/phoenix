@@ -108,7 +108,7 @@ the others' recorded progress (the install starts afresh after a restore).
 | Upgrade | Prepare the upgrade | the install's images from the backup; Valve's kernel and the boot image are made every time | not needed |
 | Upgrade | Install the upgrade | an action ask without a row, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` and `dev connect` as one task (this version's overpressure's recovery into `recovery`, whose tools the build and the write need), `dev install --only build` (the recovery builds on the data partition; data kept) and `--only start` (the build folder removed at the end); its page offers *Check the headset* too | installed system, fastboot, overpressure's recovery |
 | Check | Check the headset | an action ask without a row, answered before the start: the headset on a stable table, its front cameras facing the room, the controllers on beside it if wanted, untouched until the last check; `dev installed`; `dev check --installer --part system`, `--part imu` and `--part session`, each its own task (controllers SteamVR does not see, missed performance limits, and a headset that moved during each of three IMU measurements 10 s apart are a warning in the window, not a failure; everything else counts as in `dev check`); the finished page says when they are done | installed system, on the cable |
-| Restore | Check the backup | `tools`; `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
+| Restore | Check the backup | `tools`, `device fetch-unlock-files` (the backup over EDL needs the loader, its debug start the engineering ABL); `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
 | Restore | Restore PICO OS | one consent (it erases the system and its data), the choice *Keep USB debugging on in PICO OS* (a checkbox, off by default) and an action ask, all answered before the start, without a row of their own (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into overpressure's recovery by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system --debug-start`, `data` and `recovery` ([back to stock](#back-to-stock), [the debug start](#the-debug-start)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader; one another computer installed goes through overpressure's recovery ([below](#a-headset-another-computer-installed)) | overpressure's recovery, fastboot, EDL |
 | Restore | Back to PICO OS | *Wait for PICO OS's first start*, with nothing for the owner to do and no instruction shown (its progress says what it waits for): the debug start answers adb with nobody at the headset, also after *Your backup over EDL*, which writes it too (only where PICO OS's boot has no debug start does the owner turn developer mode and USB debugging on); exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)), shown as the task's progress; with the choice ticked, once PICO OS has finished starting (`sys.boot_completed`), USB debugging stored through the vendor's USB property, with no restart of adb. Then *Write the stock bootloader*, `cycle --restore-only`: boot read back whole and the backup's written back where it differs (the debug start's), stock ABL written back, then PICO OS waited for with or without USB debugging; *Finish the restore* switches USB debugging off as its own switch does, or, with the choice ticked, checks that it stayed on; it notes only what went otherwise than chosen, and the finished page says the end. The bootloader stays unlocked | PICO OS |
 
@@ -234,7 +234,7 @@ setting changes. So at the end the installer switches it off as PICO OS's own sw
 (`settings put global adb_enabled 0`), or, when the owner ticked *Keep USB debugging on in PICO OS*, stores
 USB debugging for every later start in the debug start and checks at the end that adb still answers. It switches
 developer mode on and sets the vendor's USB property again (`setprop persist.vendor.usb.config mtp,adb`, then
-`sync`): the vendor's init copies it to `persist.sys.usb.config`, the USB functions the framework starts with, and
+`sync`), which SELinux allows adb's shell only under the engineering ABL, where PICO OS starts permissive: the vendor's init copies it to `persist.sys.usb.config`, the USB functions the framework starts with, and
 init stores what it sets in `persist.` once the stored properties are loaded, which the debug start's own values
 were not. PICO OS's switch in Developer settings cannot do this over adb: its off stops adbd, and with it every
 process adb started (they share adbd's cgroup), before its on comes; sent together, the framework sees only the
@@ -285,9 +285,13 @@ the headset on the cable may start in PICO OS's charger mode; holding the power 
 
 The installer's restore runs it as `cycle --restore-all --debug-start` where PICO OS's boot image has a debug start
 ([the debug start](#the-debug-start)): `boot` gets the debug start's image instead of the backup's (`device restore-all
---image boot=FILE`, padded to the partition and read back as every other write), so PICO OS's first start answers adb
-with USB debugging on, the owner's choice of USB debugging is stored then, and *Write the stock bootloader* writes the
-backup's boot back, as after the restore through overpressure's recovery.
+--image boot=FILE`, padded to the partition and read back as every other write), and `abl` the engineering ABL instead
+of the stock one (`--image abl=FILE`, checked against `PICO4_ENGINEERING_ABL_SHA256` first). So PICO OS's first start
+answers adb with USB debugging on, under the bootloader the restore through overpressure's recovery leaves for it, the
+owner's choice of USB debugging is stored then, and *Write the stock bootloader* writes the backup's boot and ABL back,
+as after the restore through overpressure's recovery. Under the stock ABL PICO OS starts with SELinux enforcing, which
+refuses adb's shell the vendor's USB property (`avc: denied { set } … vendor_usb_prop`); under the engineering ABL it
+starts permissive, and the property is stored.
 
 ### Without a backup: the rescue
 
