@@ -86,6 +86,9 @@ Closer than 62 mm goes only once you tick the box of the warning that the lenses
 is made for 62 to 72 mm. The first-run setup's second step works the same way, with a pattern that looks sharp at
 the right distance ([how it works](../internals/xr/lenses.md)).
 
+**Brightness.** SteamVR's Display Brightness slider (Quick Settings and VR Settings) sets the lenses' backlight, from 30
+to 100 % ([how it works](../internals/xr/lenses.md#the-backlight)).
+
 **Overpressure Settings → About** shows every version in one place: the system's release, overpressure, the recovery,
 the packages, the kernel, SteamVR, Mesa and the headset's driver.
 
@@ -150,7 +153,8 @@ on in its settings ([how it works](../internals/audio.md)).
 
 ## Sleep and battery
 
-- **Sleep.** Steam puts the headset to sleep; the power key wakes it, and the session goes on where it was.
+- **Sleep.** Steam puts the headset to sleep; the power key wakes it, and the session goes on where it was. The fan
+  stops while the headset sleeps and runs again as soon as it wakes, as on PICO OS.
 - **Battery.** SteamVR shows the headset's battery level and whether it charges.
 - **Charging.** USB-C PD chargers charge at up to 9 V. A computer's standard USB port gives too little: the battery
   drains during a session even with the cable in.
