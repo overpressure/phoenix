@@ -116,7 +116,8 @@ checks the links; a link may not leave this repository, so links to overpressure
   The headset's own factory data is not extracted: the image links to persist, mounted read-only at boot
   (`sm8250-persist`). `tests/`: unittest suites (the adaptation packages' tests run in their builds). `device.mk`: its Makefile targets.
 - `headset.json` (codename, name, version, the headset interface it was made for; a release zip carries
-  its commit and date), `env.example` (its `.env` keys, added to a new `.env`).
+  its commit and date), `overpressure.json` (the overpressure release a release's signed update is made with:
+  `tag`, `commit`), `env.example` (its `.env` keys, added to a new `.env`).
 - Private and generated, ignored, at the overpressure checkout's root: `backup/phoenix/` (identity
   `backup/phoenix/device.json`, EDL backups), `assets/phoenix/` (the loader, the engineering ABL), `assets/`, `cache/`, `out/` (`out/dev/` for the dev loop,
   `out/cycle-*/` evidence), `.env`.
