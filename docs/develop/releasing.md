@@ -29,7 +29,9 @@ release in `/usr/share/pico4/version`; a release build's commit carries no `-dir
 2. **The version.** From overpressure's checkout root,
    `python scripts/release.py bump beta --version-file devices/phoenix/headset.json` (or `stable`) writes the
    release's version and prints it: a new beta series takes this month and its first free patch, a running one its
-   next `bN`. That change, with the README's *Newest release* row, goes to `main` by pull request like every change.
+   next `bN`. That change, with the README's *Newest release* row and
+   [overpressure.json](../../overpressure.json) pinning the overpressure release its update is made with (`tag`,
+   `commit`), goes to `main` by pull request like every change.
 3. **The image.** Build from clean checkouts of this repository and overpressure, the whole path of the
    [README](../../README.md#install), with the package lock on, in a new build root: a second such build gives the
    same image root and file system ([userspace.md](../internals/userspace.md#reproducible-builds)). Run the
@@ -61,7 +63,12 @@ release in `/usr/share/pico4/version`; a release build's commit carries no `-dir
      `headset.json`'s commit and date filled in (`export-subst`, [.gitattributes](../../.gitattributes)); and its
      SHA-256;
    - creates the GitHub release titled by the tag's first line, with the notes, the zip and its checksum, as a
-     pre-release for a beta.
+     pre-release for a beta;
+   - attaches the release's signed update (`phoenix-VERSION.update.tar`): the overpressure release that
+     `overpressure.json` pins makes it from the tagged files and signs it with the repository's `UPDATE_KEY` secret,
+     whose public half is `initramfs/etc/overpressure/update.pub`
+     ([updates](https://github.com/overpressure/overpressure/blob/main/docs/internals/updates.md)). A failure there
+     leaves the release published, without an update;
    - then closes the issues the release brings: every open issue whose Stage is Awaiting release gets a comment
      linking the release and is closed as completed (`python scripts/release.py close TAG --repo OWNER/NAME`,
      `--dry-run` lists them; [overpressure's CLAUDE.md](https://github.com/overpressure/overpressure/blob/main/CLAUDE.md#backlog)). A failure there leaves the release published.
