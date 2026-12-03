@@ -1,8 +1,8 @@
 # Audio
 
 **TL;DR.** The card `PICO4` is mainline's SM8250 machine driver with the PICO 4's routing: two speakers and the
-microphone, PICO OS's routes and levels, and PICO OS's calibration loaded into the audio DSP. Speakers and
-microphone are as loud as on the stock kernel. Part of the system ([userspace.md](userspace.md)).
+microphone, PICO OS's routes and levels, and PICO OS's calibration loaded into the audio DSP, the speakers through
+PICO's SAMI effect chain as on PICO OS. Speakers and microphone are as loud as on the stock kernel. Part of the system ([userspace.md](userspace.md)).
 
 ## The card
 
@@ -29,16 +29,37 @@ PICO OS's speaker protection is off too (`speaker.prot.enable=false`), and PICO 
 ([`q6calibration-pico4.c`](https://github.com/overpressure/linux/blob/phoenix/7.2/sound/soc/qcom/qdsp6/q6calibration-pico4.c), the kernel commit “ASoC: qcom: q6: PICO OS's audio calibration”), which does what the
 stock kernel does with the blocks PICO OS's HAL hands it:
 
-1. At image build, `pico4-audiocal export` reads PICO OS's calibration database and writes
-   `/usr/lib/firmware/qcom/sm8250/pico4/audio-calibration.bin`: the custom topologies, and per path its AFE port, ADM
-   topology and parameters (processing blocks and the volume table's step 0). The speakers (WSA_CODEC_DMA_RX_0) get
-   topology 0x11000003 with 1376 bytes of parameters, the microphone (TX_CODEC_DMA_TX_3) 0x10010315 with 728.
+1. At boot, before the ADSP starts, `pico4-audiocal export` reads PICO OS's calibration database and writes the
+   file the image links as `/usr/lib/firmware/qcom/sm8250/pico4/audio-calibration.bin`: the custom topologies, and
+   per path its AFE port, ADM topology and parameters (processing blocks and, for a device that has one, the volume
+   table's step 0). The speakers (WSA_CODEC_DMA_RX_0) get the SAMI device below, the microphone (TX_CODEC_DMA_TX_3)
+   topology 0x10010315 with 728 bytes of parameters.
 2. The driver maps a buffer through the audio SMMU stream and registers the custom topologies with the ADSP core
    (earlier ones dropped first, as the stock driver does). The ADSP accepts it only once PICO OS's audio process runs
    and on some boots a while later, so `pico4-lpass-macros` probes the driver again every 2 s once the card is up, for
    up to a minute. Without it the sound has none of PICO's processing.
 3. q6routing opens each calibrated path with its topology and sends its parameters in band after the open. A path
    without calibration, or whose topology the ADSP refuses, keeps the null topology.
+
+**PICO's speaker processing.** PICO OS plays the speakers through its HAL's SAMI sound device while its
+setting “Sound Optimization” is on, its default. The device's ACDB entry follows the unit's audio type in persist
+(`picoconfig/audiotype`): 10003 for S2, 10002 for S1 and for anything else, as the HAL picks it. Its topology
+0x20000001 runs PICO's SAMI module (`capi_v2_effectcpp.so`, in the audio process's libraries) with the stock
+`sami_audio_config.json`: a pre-gain, a loudness EQ with a 200 Hz shelf that rises at low volumes, a 16-band
+equaliser, a compressor, a three-band compressor and a limiter. Its parameters are the module's enable and a
+resampler word; it has no volume table. `pico4-audiocal export` writes that device for the speakers;
+`--plain` writes the plain speaker device (15, topology 0x11000003, 1376 bytes), PICO OS's path with the setting
+off. PICO OS also sends the module the stream's volume in dB whenever it changes on the speakers; that feed is
+missing here, so the module keeps its configured start value (−6 dB).
+
+White noise at full volume, recorded by the microphone, through the SAMI device against the plain one:
+
+| Band | Difference |
+| --- | --- |
+| Overall | +2.3 dB |
+| 300–500 Hz | +3 to +5 dB |
+| 630 Hz–6 kHz | −3 to +2 dB |
+| 8–16 kHz | +7 to +12 dB |
 
 **The card as the stock kernel runs it.** Every device path, with PICO's processing, runs at 16 bits (the kernel commit “ASoC: qcom: the DSP's stream and port as the stock kernel runs them”; the
 stock back end reads S16_LE although PICO OS's platform configuration names 24 for the speakers). The ADSP's 24-bit
@@ -65,7 +86,7 @@ Speakers and microphone together, the same sounds on the same headset at the sam
 | 1 kHz from full scale fading 15 dB/s, volume 0.6, per 250 ms from its peak | −41 −43 −47 −51 −55 dBFS | −41.4 −45.1 −48.9 −52.6 −56.4 dBFS |
 | Steam's volume sound, volume 0.52 | repeats alike within 1 dB, into the room's noise | the same shape, repeats alike |
 
-So they are as loud as on the stock kernel with PICO's levels. Speech at a normal distance records at about −34 to
+So they are as loud as on the stock kernel with PICO's levels (measured on the plain speaker device). Speech at a normal distance records at about −34 to
 −40 dBFS. PICO OS processes recordings no further for apps (its `audio_effects.xml` adds echo cancellation and noise
 suppression to voice calls only, no gain).
 
