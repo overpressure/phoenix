@@ -1,6 +1,6 @@
 {
  "repository": "overpressure/packages",
- "tag": "2026.12.3",
- "commit": "029e554524a1b172a8df9bfbbf56fd6dd6eaf680",
- "sha256sums": "ef1c7255b662911a87640c0fe42d927a0dde44f0a838739a14f1ef816fbe03e4"
+ "tag": "2026.12.4",
+ "commit": "a1aa7f5643ff53f7f581de37fa3154626e72536e",
+ "sha256sums": "70c97e2adacfa4ff435a3c94707891d7aa28264d0a13aa1be1162738c2c29699"
 }
