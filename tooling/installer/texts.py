@@ -79,6 +79,16 @@ EDL_BY_HAND = Ask(
     "USB cable, then hold both volume buttons and plug the cable back in. The lenses stay dark: the installer "
     "goes on by itself once it sees the headset in EDL mode.",
 )
+#: A headset another computer installed, without a key that gets in: overpressure's recovery menu, which takes any
+#: computer on the cable (Plan.recovery_by_hand).
+RECOVERY_BY_HAND = Ask(
+    "recovery-menu",
+    "action",
+    "Start overpressure's recovery",
+    "Switch the headset off: hold the power button until the lenses go dark. Then hold volume up while you switch it "
+    "on, until overpressure recovery shows its menu in the lenses. Leave the USB cable in: the restore goes on by "
+    "itself once it sees the headset there.",
+)
 #: The rescue's consent and its end (Plan.rescue_stages).
 RESCUE_CONSENT = Ask(
     "consent",

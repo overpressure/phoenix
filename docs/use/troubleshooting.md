@@ -21,7 +21,7 @@ What the app may find instead of a headset it can work with:
 | PICO OS's own recovery menu | choose *Reboot system now* |
 | A PICO 4 Pro or Enterprise, or a PICO OS build that is not supported | nothing can be installed; the app says why ([supported builds](install.md#what-you-need)) |
 | Something on USB that does not answer yet | wait a little while it starts, or restart the headset |
-| The headset's own system, installed from another computer | Restore to stock, with your own private SSH key or the backup imported from that computer ([another computer](install.md#back-to-pico-os)) |
+| The headset's own system, installed from another computer | Restore to stock with the backup imported from that computer, through overpressure's recovery: with your own private SSH key or started by hand ([another computer](install.md#back-to-pico-os)) |
 
 ## The headset does not answer
 

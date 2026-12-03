@@ -39,7 +39,7 @@ fastboot looks, as everywhere else.
 | The installed system | Upgrade, Check the headset, Restore to stock |
 | overpressure's recovery | Install, Restore to stock |
 | The installed system another computer installed, which your own private key (Settings) reaches | Check the headset, Restore to stock |
-| The headset's own system without this computer's key | Restore to stock: with your own private key, or over EDL mode by hand |
+| The headset's own system without this computer's key | Restore to stock: through overpressure's recovery, with your own private key or started by hand |
 | Fastboot | Install, Restore to stock |
 | EDL mode | Restore to stock |
 | On the bus, answering nothing | nothing: wait, or restart it |
@@ -108,20 +108,23 @@ the others' recorded progress (the install starts afresh after a restore).
 | Upgrade | Install the upgrade | an action ask without a row, answered before the start unless the look finds the headset there (switched on, on the cable); `dev flash` and `dev connect` as one task (this version's overpressure's recovery into `recovery`, whose tools the build and the write need), `dev install --only build` (the recovery builds on the data partition; data kept) and `--only start` (the build folder removed at the end); its page offers *Check the headset* too | installed system, fastboot, overpressure's recovery |
 | Check | Check the headset | an action ask without a row, answered before the start: the headset on a stable table, its front cameras facing the room, the controllers on beside it if wanted, untouched until the last check; `dev installed`; `dev check --installer --part system`, `--part imu` and `--part session`, each its own task (controllers SteamVR does not see, missed performance limits, and a headset that moved during each of three IMU measurements 10 s apart are a warning in the window, not a failure; everything else counts as in `dev check`); the finished page says when they are done | installed system, on the cable |
 | Restore | Check the backup | `tools`; `device verify-backup` of `PICO4_BACKUP`, which must be the headset `PICO4_IDENTITY` describes, and of the build PICO OS runs when it answers (another build's backup would put its system next to this build's firmware) | not needed |
-| Restore | Restore PICO OS | one consent (it erases the system and its data), the choice *Keep USB debugging on in PICO OS* (a checkbox, off by default) and an action ask, all answered before the start, without a row of their own (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into overpressure's recovery by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system --debug-start`, `data` and `recovery` ([back to stock](#back-to-stock), [the debug start](#the-debug-start)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader, and so does one another computer installed ([below](#a-headset-another-computer-installed)) | overpressure's recovery, fastboot, EDL |
+| Restore | Restore PICO OS | one consent (it erases the system and its data), the choice *Keep USB debugging on in PICO OS* (a checkbox, off by default) and an action ask, all answered before the start, without a row of their own (the action not asked when the look finds the headset there); a headset that answers `adb devices` with its serial runs PICO OS already and is left alone, any other is taken into overpressure's recovery by the installer itself (`dev recovery`'s steps), then one task per part, `dev restore --installed --only system --debug-start`, `data` and `recovery` ([back to stock](#back-to-stock), [the debug start](#the-debug-start)): a retry goes on from the part that failed. A headset found in EDL mode gets *Your backup over EDL* instead, `cycle --restore-all` ([below](#the-whole-backup-over-edl)), which also writes its stock bootloader; one another computer installed goes through overpressure's recovery ([below](#a-headset-another-computer-installed)) | overpressure's recovery, fastboot, EDL |
 | Restore | Back to PICO OS | *Wait for PICO OS's first start*, with nothing for the owner to do and no instruction shown (its progress says what it waits for): the debug start answers adb with nobody at the headset, also after *Your backup over EDL*, which writes it too (only where PICO OS's boot has no debug start does the owner turn developer mode and USB debugging on); exactly one `adb devices` entry, written to `PICO4_ADB_SERIAL`; then the wait for PICO OS's MCU check ([cooling.md](cooling.md#an-mcu-that-answers-f1)), shown as the task's progress; with the choice ticked, once PICO OS has finished starting (`sys.boot_completed`), USB debugging stored through the vendor's USB property, with no restart of adb. Then *Write the stock bootloader*, `cycle --restore-only`: boot read back whole and the backup's written back where it differs (the debug start's), stock ABL written back, then PICO OS waited for with or without USB debugging; *Finish the restore* switches USB debugging off as its own switch does, or, with the choice ticked, checks that it stayed on; it notes only what went otherwise than chosen, and the finished page says the end. The bootloader stays unlocked | PICO OS |
 
 ## A headset another computer installed
 
-Its recovery takes the installing computer's key alone; its installed system that key and the owner's own, which
-the install enrolled. When the headset's own system answers but refuses this computer's key, the restore writes the
-whole backup over EDL ([below](#the-whole-backup-over-edl)) and gets the headset into EDL mode first:
+Its installed system takes the installing computer's key and the owner's own, which the install enrolled;
+overpressure's recovery takes any computer on the cable, as fastboot and PICO OS's own recovery do
+([security.md](security.md#logins)). When the headset's own system answers but refuses this computer's key, the
+restore goes through overpressure's recovery as any other restore does ([back to stock](#back-to-stock)), and gets
+the headset there first:
 
 - with the owner's own private key, which Settings names (*Your private SSH key*), or which the restore's question
   *How should the restore reach the headset?* takes before the start and keeps in Settings by its location: the
-  installed system restarts into EDL mode by itself;
-- without one, or when the key does not get in either, by hand: powered off, both volume buttons while plugging in
-  USB.
+  installed system restarts into overpressure's recovery by itself;
+- without one, or when the key does not get in either, by hand: switched off with the power button held until the
+  lenses go dark, then switched on with volume up held until the recovery's menu shows. The restore goes on once
+  the recovery answers on the cable.
 
 The look shows such a headset with *Installed by: Another computer* when the owner's key reaches it (Check the
 headset and Restore to stock), and with *This computer did not install the system on it* otherwise (Restore to
@@ -183,13 +186,13 @@ unplugged.
 
 `overpressure backup export FILE` (*Export backup…*) writes one checked file
 ([overpressure's install](https://github.com/overpressure/overpressure/blob/main/docs/use/install.md)): the EDL backup `PICO4_BACKUP` names, the identity, this
-computer's SSH key for overpressure's recovery (`out/dev/id_ed25519`, the only key the dev image in `recovery`
-trusts), `out/dev/installed.json` once the system is installed, and the headset's serials. The partition images
+computer's SSH key (`out/dev/id_ed25519`, which the install enrolled in the installed system; overpressure's recovery
+takes any computer), `out/dev/installed.json` once the system is installed, and the headset's serials. The partition images
 are sparse members, without their zero runs: about 6.9 GiB for the PICO 4's backup. `backup import FILE`
 (*Import backup…*) puts the backup beside the others in `backup/phoenix/` (it becomes the way back when there is none yet), the key and the record into `out/dev` where it has none, and
 fills the backup, identity and serials `.env` lacks, so another computer can restore the headset. It refuses
 another headset's backup and a key different from this computer's own. The file is as private as the backup: it
-reaches overpressure's recovery on the headset.
+reaches the headset's installed system.
 ## Back to stock
 
 `overpressure dev restore` knows from `out/dev/installed.json` (written by `dev install`) that the

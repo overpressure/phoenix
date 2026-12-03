@@ -87,7 +87,7 @@ downloaded again, and it is the way back to PICO OS. After a PICO OS update a ne
 - **Import backup…** on another computer puts it there, so that this computer can restore the headset. It becomes
   the computer that installed it. The app refuses another headset's backup.
 
-Keep the file as private as the backup itself: it also holds the key that reaches the headset's recovery.
+Keep the file as private as the backup itself: it also holds the key that reaches the headset's system.
 
 ## Back to PICO OS
 
@@ -106,10 +106,12 @@ developer mode and USB debugging on yourself.
 - **A headset in download mode** (EDL; for example after an accident that left no bootloader starting) gets the whole
   backup written back over that mode, about 10 GB in about 10 minutes. Afterwards it may wait in charger mode on
   the cable: hold the power button to start PICO OS.
-- **A headset another computer installed** refuses this computer's key. Import the backup from that computer, or
-  give the app your own private SSH key (in Settings, or when the restore asks *How should the restore reach the
-  headset?*): the headset then restarts into download mode by itself. Without one, put it into download mode by
-  hand: switch it off, then hold both volume buttons while you plug in the cable.
+- **A headset another computer installed** refuses this computer's key, but overpressure's recovery takes any
+  computer on the cable. Import the backup from that computer, then restore: give the app your own private SSH key
+  (in Settings, or when the restore asks *How should the restore reach the headset?*) and the headset restarts into
+  the recovery by itself. Without one, start the recovery by hand when the app asks: hold the power button until
+  the lenses go dark, then hold volume up while you switch the headset on, until the recovery's menu shows. Leave
+  the cable in.
 
 ## Without a backup
 
