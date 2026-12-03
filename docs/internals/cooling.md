@@ -117,6 +117,9 @@ silent: it retries, the check fails, and at a hottest mean of 95.1 °C for 2 min
 - **Sending.** A changed duty goes out at once, an unchanged one again after 10 s.
 - **Overheating.** When the hottest mean stays at or above 95.1 °C for two minutes, PICO OS shows a notice in VR,
   again every 30 s.
+- **Sleep.** When the headset's VR mode stops (15 to 120 s after the screen goes off), the service sets 0 % within
+  about a second and stops reading the zones. When it starts again, `gd32ipdservice` wakes the MCU (`A0 05 00 3F 00 9A`
+  at level 63) and the service sends the table's duty at once, from the means as they were.
 - **A stopped fan.** No reaction to a silent MCU or a fan at 0 rpm; `sysmonitor-services` only records the RPM.
 - **Overrides.** `/data/picovr/fancontrol_config.txt` replaces tables. While a factory test runs
   (`pvr.factorytest.running`), the service sets 0 % once and stops, unless `pvr.fan.forced` is set.
@@ -144,13 +147,18 @@ The development headset is a standard PICO 4 of the late batch: control type 1, 
   wake (SetBrightness with level 63, `A0 05 00 3F 00 9A`). Nothing can build a lens move, calibration write, firmware
   frame or another backlight level, so nothing puts the MCU to sleep. An answer of only `F1` (asleep) is followed by
   PICO OS's wake, as `wakeUp` sends it, and the request once more; the journal says so. Each transaction holds an exclusive `flock` on
-  `/dev/ttyHS1`; Monado's PICO 4 driver takes the same lock for its IPD read ([pico4_ipd.c](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_ipd.c))
+  `/dev/ttyHS1`; Monado's PICO 4 driver takes the same lock for its IPD read and the backlight level ([lenses.md](xr/lenses.md#the-backlight)) ([pico4_ipd.c](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/pico4_ipd.c))
   and uses Monado's default IPD after waiting a second for it.
 - **The table.** PICO OS's early table on every headset by default: Valve's GPU-bound session heats the headset more
   than PICO OS's apps, and the early table runs the fan at least as fast at every temperature
   ([PICO OS's policy](#pico-oss-policy)). `PICO4_FAN_PROFILE=auto` picks the table by batch as PICO OS does, from
   `/mnt/vendor/persist/falcon/sn` ([userspace.md](userspace.md#the-headsets-own-data)), and uses early without it. The
   MCU cannot tell the batch: GetFanInfo reports only duty, RPM and whether the fan runs.
+- **Sleep.** As PICO OS's: systemd-sleep's hook (`/usr/lib/systemd/system-sleep/pico4-fan`) tells the daemon before
+  the sleep (`pico4-fan sleep`) and waits up to 2 s until its state file says the MCU acknowledged 0 %; the daemon
+  then reads neither the zones nor the RPM. After the wake (`pico4-fan wake`) it sends the table's duty at once, the MCU
+  woken first if it answers `F1`. A daemon that runs a minute after a sleep without a wake takes control back (the
+  monotonic clock stops in the sleep). A failure of the hook never stops the sleep.
 - **Stopping.** The fan keeps its last duty when the service stops.
 - **Where it runs.** The unit's condition is `/sys/class/tty/ttyHS1`, present from kernel boot (udev creates the
   `/dev` node later).
@@ -307,8 +315,9 @@ daemon's hottest CPU/GPU mean.
 | `pico4-userspace-check` and `dev check` | pass with the duty acknowledged (30 %, about 5,080 rpm, no MCU error); a SetFanSpeed error fails the check and names it; Monado reads the IPD through the shared port lock |
 | Valve's 30 s session check, installed system | hottest zone 65.5 °C, 90.03 commits/s |
 | Valve's session for 10 minutes out of standby, head tracker on, no game, on a table | hottest zone 53 °C at 30 % fan ([kernel.md](kernel.md#results)) |
+| A sleep after a minute at 100 % (`systemctl suspend`, an RTC wake after 45 s) | 0 % acknowledged 40 ms before the suspend; the fan stopped through the sleep (0 rpm read right after the wake); the table's duty sent within 0.2 s of the wake |
 | A worn game for about 10 minutes (Beat Saber through Proton and FEX) | hottest zone 75.6 °C, GPU at 587 MHz ([kernel.md](kernel.md#results)) |
-| Build: [test_fan.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_fan.py) | frames against the stock bytes and the allowlist, replies, both tables and their hysteresis, boost and failsafe, means and timing, retries, the state file, zone selection, profile choice, the batch rule on synthetic serial numbers; a UART transaction over a pty on Linux; the power-off with a silent MCU or stalled fan, and none with a cooling fan, below the limit or after the MCU answers again |
+| Build: [test_fan.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_fan.py) | frames against the stock bytes and the allowlist, replies, both tables and their hysteresis, boost and failsafe, means and timing, retries, the state file, zone selection, profile choice, the batch rule on synthetic serial numbers; a UART transaction over a pty on Linux; the power-off with a silent MCU or stalled fan, and none with a cooling fan, below the limit or after the MCU answers again; the sleep (0 % at once, no sensor reads, a failed send retried) and the wake (the table's duty at once), control back a minute after a sleep without a wake, and systemd-sleep's hook and its commands |
 | Build: [test_battery_guard.py](https://github.com/overpressure/packages/blob/main/phoenix/pico4-power/test_battery_guard.py) | PICO OS's levels and delay, screen on and off, charging, an unreadable battery |
 | Host: [tests/checks/test_userspace.py](../../tests/checks/test_userspace.py), [tests/development/test_hardware.py](../../tests/development/test_hardware.py) | the userspace check's `fan` object and the session check's `fan.before`/`fan.after_run`, through the runner into `result.json` |
 | Build: [test_pico4_lens.c](https://github.com/overpressure/packages/blob/main/phoenix/pico4-monado/test_pico4_lens.c) | the IPD reader gives up with `-EBUSY` after a second while another descriptor holds the port lock, and goes on once it is free |
