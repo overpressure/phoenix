@@ -3,6 +3,7 @@
 **TL;DR.** The lens model is the stock compositor's: a polynomial per eye, from the lens's factory data or PICO
 OS's table of lens batches, around a lens centre from the factory file. The GD32 MCU reports the lens separation,
 which the driver reads every second, and moves the lenses, which `pico4-lens` and Overpressure Settings control.
+SteamVR's brightness slider sets the backlight on the same MCU.
 
 ## Lens model
 
@@ -53,6 +54,17 @@ transaction, and the IPD read gives up after a second. The driver re-reads every
 SteamVR gets the new eye positions and `Prop_UserIpdMeters_Float`. Without an answer it uses Monado's
 default.
 
+## The backlight
+
+SteamVR's Display Brightness slider (Quick Settings, VR Settings) sets both panels' backlight on the MCU, from
+30 to 100 %: below 30 PICO OS's `gd32ipdservice` also takes a level as invalid. SteamVR stores the slider as
+`steamvr.analogGain`, (level / 100)^2.2; the driver turns it back into a level and sends PICO OS's SetBrightness,
+`A0 05 00 level 00 xor`, through the same worker and lock as the IPD read. Once a second it also reads PICO OS's
+GetBrightness (`A0 06 00 00 00 A6`, reply `79 level 00 xor`) and sends the level again when it differs:
+`pico4-fan`'s wake of an MCU that answers `F1` sets level 63 ([cooling.md](../cooling.md)). Without a saved
+slider the session starts at the MCU's level, or 63 below 30. In standby the backlight is off and the level is
+left alone.
+
 ## Setting the IPD
 
 The motor moves the lenses (no wheel). [`pico4-lens`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-xr/pico4-lens)
@@ -77,3 +89,4 @@ On the headset on Valve's kernel.
 | Scanned-out image and lenses | red L only in the left eye, blue R only in the right; grid lines straight, steady at 90 Hz; the checkerboard stays fixed in the room with no visible latency |
 | Field of view from the lens data | ±53.35° per side in the left eye, ±53.33° in the right |
 | IPD | 71.99 mm (Hall 888) with the lenses at their widest, 72 mm |
+| The backlight from SteamVR's brightness setting, out of standby | the slider's floor, 41 % and 100 % read back from the MCU as 30, 41 and 100; a saved 41 % applied at SteamVR's start; level 63 sent behind the driver's back set back to 41 within 1.5 s |
