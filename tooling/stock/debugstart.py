@@ -8,8 +8,10 @@ other property file, and userdebug_plat_sepolicy.cil, which replaces the platfor
 The image here is the backup's own boot image with those three files added: the properties turn adb on without an
 authorization (the USB functions mtp,adb, which the vendor's init also copies to the framework's setting, and
 ro.adb.secure 0); the policy is PICO OS's own platform policy, unchanged, so the start keeps the stock rules. The
-engineering bootloader, under which the restore starts PICO OS first, starts it unlocked. The restore's bootloader
-step writes the backup's boot image back (cycle --restore-only).
+engineering bootloader, under which the restore starts PICO OS first (also over EDL: cycle.restore_all), starts it
+unlocked and with SELinux permissive, which lets adb's shell set the vendor's USB property (SWITCH_ON); under the
+stock bootloader SELinux enforces and refuses it. The restore's bootloader step writes the backup's boot image and
+stock bootloader back (cycle --restore-only).
 
 Nothing of it is kept: the properties are read at start-up only, and the framework stores no setting it did not
 change. Setting the vendor's USB property again once PICO OS has started is what keeps USB debugging on

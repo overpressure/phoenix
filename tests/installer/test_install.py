@@ -806,6 +806,8 @@ class WorkflowTests(unittest.TestCase):
             writes, ["restore-all", "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"]
         )
         ids = [t.id for t in tasks]
+        # The backup over EDL needs the loader, and its debug start the engineering ABL (#172), before any write.
+        self.assertEqual([t.id for t in stages[0].tasks], ["tools", "unlock-files", "verify-backup"])
         self.assertLess(ids.index("verify-backup"), ids.index("consent"))
         self.assertLess(ids.index("consent"), ids.index(roles.START_RECOVERY))
         self.assertLess(ids.index(roles.START_RECOVERY), ids.index("system"))
@@ -884,7 +886,10 @@ class WorkflowTests(unittest.TestCase):
         restore = self.plan
         self.assertEqual(restore.EDL_RESTORE, texts.EDL_RESTORE)
         tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
-        done = {key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None}
+        # The unlock files' check reads this computer's files: not a headset's route.
+        done = {
+            key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None and key != "unlock-files"
+        }
         self.assertFalse(done["restore-all"])
         for key in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"):
             self.assertTrue(done[key], key)

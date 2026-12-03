@@ -414,8 +414,10 @@ class Cycle(Headset):
         """Write the whole backup back over EDL (device restore-all), then reset the headset into PICO OS's first setup.
 
         With @p debug_start the boot partition gets PICO OS's debug start instead of the backup's boot image
-        (tooling/stock/debugstart.py): its first start answers adb with USB debugging on, as after the restore
-        through overpressure's recovery, and the restore's bootloader step writes the backup's boot back.
+        (tooling/stock/debugstart.py) and abl the engineering ABL instead of the stock one: its first start answers
+        adb with USB debugging on, under the bootloader the restore through overpressure's recovery leaves for it,
+        whose SELinux lets adb's shell store USB debugging (the stock one's refuses it); the restore's bootloader
+        step writes the backup's boot and ABL back.
 
         For a headset no bootloader starts any more, in EDL mode entered by hand. The device command opens the
         first session after that, whose handshake names the serial, and checks it before anything is written:
@@ -427,10 +429,15 @@ class Cycle(Headset):
         print(">> the whole backup written back over EDL", flush=True)
         images: list[str | Path] = []
         if debug_start:
+            self.s.require("engineering_abl_sha256")
+            abl = self.s.path("engineering_abl")
+            if not abl.is_file() or backups.digest(abl)["sha256"] != self.s.engineering_abl_sha256.lower():
+                msg = f"{abl} is not the engineering ABL (fetch-unlock-files); nothing was written"
+                raise RuntimeError(msg)
             stock, _boot = backups.verified_partition(self.s.path("backup"), "boot")
             first = debugstart.build(self.s.path("backup"), stock, self.folder / debugstart.IMAGE)
-            images = ["--image", f"boot={first}"]
-            print(">> PICO OS's first start: its debug start, USB debugging on", flush=True)
+            images = ["--image", f"boot={first}", "--image", f"abl={abl}"]
+            print(">> PICO OS's first start: its debug start under the engineering ABL, USB debugging on", flush=True)
         if self.edl_count() != 1:
             msg = (
                 "the headset is not the one device in EDL mode: hold both volume buttons while plugging USB into "
