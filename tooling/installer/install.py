@@ -156,6 +156,7 @@ class Plan(roles.Roles[Settings]):
     STALE_EDL_WHERE = texts.STALE_EDL_WHERE
     RESTORE_PLUG_IN = texts.RESTORE_PLUG_IN
     EDL_BY_HAND = texts.EDL_BY_HAND
+    RECOVERY_BY_HAND = texts.RECOVERY_BY_HAND
     STOPPED_EARLY = texts.STOPPED_EARLY
     STUCK = texts.STUCK
     EDL_RESTORE = texts.EDL_RESTORE

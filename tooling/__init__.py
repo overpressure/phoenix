@@ -455,7 +455,7 @@ class Phoenix(Headset):
             ),
             UPGRADE: (texts.DOWNLOADS, *(() if there else (texts.UPGRADE_PLUG_IN,))),
             RESTORE: (
-                *((roles.reach_ask(),) if keyless else ()),
+                *((roles.reach_ask(recovery_by_hand=True),) if keyless else ()),
                 texts.RESTORE_CONSENT,
                 texts.USB_DEBUGGING,
                 *(() if there else (texts.RESTORE_PLUG_IN,)),
