@@ -107,6 +107,36 @@ overpressure cycle --restore-only # EDL readback of boot, stock ABL, PICO OS
 
 `overpressure cycle --skip-stage` after `dev restore` also verifies the recovery and ends on stock.
 
+By hand, the restore with PICO OS's debug start is `dev restore --installed --debug-start`, then
+`cycle --restore-only` ([the debug start](../internals/installer.md#the-debug-start)). After the final EDL reset with
+stock boot and ABL verified, the headset can stay off; a hard reset brings PICO OS back.
+
+## Working on the headset
+
+How a session on the headset stays fast and safe, for people and coding agents alike:
+
+- **No unneeded work.** No flash, reboot or wait that the task does not need, and no rerun of a check that just
+  passed. Tasks end in development mode: they do not restore stock boot, stock ABL or PICO OS, and do not run the
+  cycle to prove the way back; that is a separate step, only when asked. The way back (`dev restore`,
+  `cycle --restore-only`) must keep working.
+- **Ask before the first flash or EDL action** of a session. Boot writes go only through `hwtest flash-run`,
+  `cycle`, `dev flash` or the documented fastboot sequence ([writing boot by hand](../internals/recovery.md#writing-boot-by-hand));
+  every write is checked against the backup's hash and verified by readback.
+- **Entering development mode** from PICO OS (`dev stage-abl`, `dev image`, `dev flash`, `dev connect`) runs
+  unattended: EDL needs no buttons. `.env` holds the headset's serials and the paths of its backup, loader and
+  engineering ABL ([settings](#settings-for-cycle-and-dev)).
+- **Recovery and AVB.** `recovery` takes only the whole-partition image `dev image` builds, never a plain boot
+  image, or every boot ends in fastboot; big images go sparse
+  ([installed-system.md](../internals/installed-system.md#boot-images)).
+- **Heat.** `pico4-fan.service` drives the fan with PICO OS's policy; Valve's 30 s session check peaks at about
+  65 °C. Qualcomm's `thermal-engine` does not run (it is off on PICO OS too); the kernel's `step_wise` zones throttle
+  ([cooling.md](../internals/cooling.md)). Keep GPU-heavy runs short (`pico4-valve-session-check` runs 30 s), stop
+  them as soon as the evidence is in, and read `/sys/class/thermal/thermal_zone*/temp` when in doubt.
+- **Venus.** A firmware exception can end the driver's recovery in an interrupt storm that starves storage, or in a
+  panic; both reboot the headset by themselves. Run decoder experiments that may crash it with someone near.
+- **When PICO OS does not appear** after a restore, a person looks at the headset; nothing is retried blindly
+  ([the cycle](#acceptance-cycle)).
+
 ## Acceptance runner
 
 `overpressure hwtest preflight|flash-run`. A pass establishes a Linux shell on the stock kernel with

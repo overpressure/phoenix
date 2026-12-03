@@ -358,6 +358,12 @@ overpressure dev check              # the acceptance checks, on the installed sy
 overpressure dev installed          # after a later reboot: connect to it again
 ```
 
+`dev install` sends the tree's build part (overpressure's `build/build-on-headset.sh` comes with it, `pico4-install`
+with the recovery), builds the system on the data partition in overpressure's recovery, which it enters by itself
+from a running installed system, makes its file system straight in `super`, then writes the boot image
+(`out/kernel/valve-boot.img`, or `--boot PATH`). The session runs only on the installed system, not in overpressure's
+recovery.
+
 `dev install` writes through [`pico4-install`](../../initramfs/usr/bin/pico4-install) in overpressure's recovery (overpressure's
 [`overpressure-install`](https://github.com/overpressure/overpressure/blob/main/overpressure/runtime/usr/bin/overpressure-install)
 under the PICO 4's name, by its values in `etc/overpressure/headset`; the PC's side is overpressure's recovery client),
