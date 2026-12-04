@@ -1,13 +1,13 @@
 # AGENTS.md
 
-**phoenix** is the PICO 4's headset module for [overpressure](https://github.com/overpressure/overpressure): Linux
+**phoenix** is the PICO 4 plugin for [overpressure](https://github.com/overpressure/overpressure): Linux
 and a SteamOS-compatible system on the original PICO 4 (2022, Snapdragon XR2), on Valve's Steam Frame kernel
 (pinned by `kernel.json` from [overpressure/linux](https://github.com/overpressure/linux)) and Valve's Mesa;
 overpressure's recovery in `recovery` runs on it too. The headset builds its own system. This repository is cloned
 into `devices/phoenix/` of an overpressure checkout: paths are relative to it, commands run from the overpressure
-checkout's root. Its tooling and tests import overpressure only through `overpressure.api.v2`, never its window or
-command line. Status: the [README](README.md); open work: the GitHub issues; the project's rules for issues,
-documents, code and changes: [conventions](https://github.com/overpressure/overpressure/blob/main/docs/develop/conventions.md).
+checkout's root. Its tooling and tests import overpressure only through `overpressure.api.v2` (the plugin API),
+never its window or command line. Status: the [README](README.md); open work: the GitHub issues; the project's
+rules for issues, documents, code and changes: [conventions](https://github.com/overpressure/overpressure/blob/main/docs/develop/conventions.md).
 
 ## Setup and commands
 
@@ -34,7 +34,7 @@ integration test; overpressure's `tests/qemu/` covers only the recovery: run it 
 
 ## Layout
 
-`tooling/` the host tooling (`HEADSET` in `__init__.py`), `initramfs/` the PICO 4's part of overpressure's
+`tooling/` the host tooling (`HEADSET` in `__init__.py`), `initramfs/` this plugin's part of overpressure's
 recovery, `kernel.json` and `boot.json` the kernel's pin and the boot image's recipe, `userspace/` the system image
 (`packages.json` pins [overpressure/packages](https://github.com/overpressure/packages), where the packages live),
 `src/` C sources, `tests/` host tests, `docs/` ([use](docs/use/README.md), [internals](docs/internals/README.md),
@@ -75,6 +75,6 @@ recovery, `kernel.json` and `boot.json` the kernel's pin and the boot image's re
 A branch and a pull request against `main`, titled as a conventional commit; merged by rebase or squash once `ci`
 passes and the code owners approved
 ([conventions](https://github.com/overpressure/overpressure/blob/main/docs/develop/conventions.md#changes)). A
-change overpressure's generic code needs lands there first, keeping the headset interface (`api` in
+change overpressure's generic code needs lands there first, keeping the plugin API (`api` in
 `headset.json`) backwards compatible; CI runs this repository against overpressure's `main`. A package change goes
 to overpressure/packages, then a new tag there and the pin here. Releasing: [releasing.md](docs/develop/releasing.md).

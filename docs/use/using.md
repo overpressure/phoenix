@@ -183,8 +183,8 @@ battery is above 59 °C, as PICO OS does ([the limits](../internals/cooling.md#h
 The headset updates its system itself, over Wi-Fi or the USB cable's shared internet, without a computer. It looks
 for a newer release once a day; **Overpressure Settings → Updates** shows what it found:
 
-1. **Check for updates** looks now. A newer release on your headset's channel shows with what's new and its size; a
-   beta headset gets betas, a stable one only stable releases.
+1. **Check for updates** looks now. A newer release on your system's channel shows with what's new and its size; a
+   beta system gets betas, a stable one only stable releases.
 2. **Download** fetches it. The download goes on with the dashboard closed, and goes on where it stopped after a
    lost connection.
 3. **Restart and install** restarts the headset into overpressure's recovery, which installs the update in up to 10

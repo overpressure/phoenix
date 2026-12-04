@@ -1,6 +1,6 @@
 # Documents
 
-The PICO 4's documents, in four parts by who reads them. What works and what you need: the
+The PICO 4 plugin's documents, in four parts by who reads them. What works and what you need: the
 [README](../README.md).
 
 | Part | For | Contents |

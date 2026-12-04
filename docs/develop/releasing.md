@@ -1,7 +1,7 @@
 # Releasing
 
 **TL;DR.** A pushed, annotated tag that is `headset.json`'s calendar version (`2026.12.0`, a beta `2026.12.0b0`)
-makes the release overpressure downloads (`overpressure headset add phoenix`, the app's *+*): the
+makes the plugin release overpressure downloads (`overpressure headset add phoenix`, the app's *+*): the
 source zip and its SHA-256, nothing uploaded by hand. Its image is checked against the
 [release checklist](#release-checklist) first. overpressure's own release is
 [overpressure's releasing page](https://github.com/overpressure/overpressure/blob/main/docs/develop/releasing.md).
@@ -16,8 +16,8 @@ coming release with `bN` from `b0`, and `main` between releases the next one as 
 (`2026.12.0.dev202612031154`). The tag is the version itself, the same as `version` in
 [headset.json](../../headset.json). The releases before the switch (`v1.0-beta` to `v1.0-beta.5`) keep their tags and sort
 before every calendar version. A beta is a pre-release: `headset add phoenix` takes it while there is no stable
-release, later only with `--channel beta` or `--version`. `api` in `headset.json` names the overpressure headset
-interface the release needs (`MAJOR.MINOR`): every overpressure that runs it installs the release, also later ones,
+release, later only with `--channel beta` or `--version`. `api` in `headset.json` names the plugin API the release
+needs (`MAJOR.MINOR`): every overpressure that runs it installs the release, also later ones,
 so a release that needs a new minor or major comes after the overpressure release that brings it, and its notes name
 that release. The image reports this version and commit, overpressure's version, the kernel's tag and the packages'
 release in `/usr/share/pico4/version`; a release build's commit carries no `-dirty`.
@@ -37,8 +37,8 @@ release in `/usr/share/pico4/version`; a release build's commit carries no `-dir
    same image root and file system ([userspace.md](../internals/userspace.md#reproducible-builds)). Run the
    [checklist](#release-checklist) on that image.
 4. **The tag.** An annotated tag on that commit of `main`, named exactly as the version: its first line the
-   release's title, the rest the release's own words, the checklist's results and what is known not to work. Then
-   push it.
+   release's title (`PICO 4 plugin 2026.12.0 beta 1`), the rest the release's own words, the checklist's results
+   and what is known not to work. Then push it.
 
    ```sh
    git tag -a 2026.12.0b0 -F tag-message.md
