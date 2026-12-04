@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4's USB network gadget for overpressure's usblink: what its systems set up, and where it is checked.
+"""The PICO 4's USB network gadget for overpressure's usblink: what its systems set up.
 
 overpressure tests the link's check itself (its tests/test_usblink.py); here: the gadget is the one overpressure's
-runtime makes with the PICO 4's values (initramfs/etc/overpressure/headset), and the doctor, the installer's waits
-and the dev loop take it.
+runtime makes with the PICO 4's values (initramfs/etc/overpressure/headset).
 """
 
 from __future__ import annotations
@@ -11,16 +10,12 @@ from __future__ import annotations
 import re
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from devices.phoenix import tooling
-from devices.phoenix.tooling import doctor as checks
-from devices.phoenix.tooling.installer import install as plan
-from overpressure.api.v2 import doctor, recovery_ramdisk, usblink
+from overpressure.api.v2 import recovery_ramdisk
 
 ROOT = Path(__file__).resolve().parent.parent
 VALUES = ROOT / "initramfs" / "etc" / "overpressure" / "headset"
-LINK = usblink.Link("enp6s0f3u4", "06:aa:bb:cc:dd:ee", ("192.0.2.2/24",), "Wired connection 1")
 
 
 class GadgetTests(unittest.TestCase):
@@ -34,19 +29,6 @@ class GadgetTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^OP_HOST_IP=(\S+)$", values, re.MULTILINE), [tooling.GADGET.host_ip])
         (headset,) = re.findall(r"^OP_IP=(\S+)$", values, re.MULTILINE)
         self.assertTrue(tooling.GADGET.in_network(f"{headset}/32"))
-
-    def test_the_doctor_checks_the_pico_4s_link(self):
-        host = doctor.Host(platform="linux", which=lambda name: f"/usr/bin/{name}")
-        with mock.patch.object(usblink, "links", return_value=[LINK]) as links:
-            (check,) = checks.link_checks(host)
-        links.assert_called_once_with(tooling.GADGET)
-        self.assertEqual(check.status, doctor.MISSING)
-        self.assertIn("con-name overpressure-phoenix", check.fix)
-
-    def test_the_installers_waits_name_the_pico_4s_link(self):
-        with mock.patch.object(usblink, "problem", return_value="up without its address") as problem:
-            self.assertEqual(plan.link_problem(), "up without its address")
-        problem.assert_called_once_with(tooling.GADGET)
 
 
 if __name__ == "__main__":

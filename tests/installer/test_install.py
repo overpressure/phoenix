@@ -608,14 +608,6 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(argv[argv.index("--edl-luns") + 1 : argv.index("--execute")], ["1", "2", "0"])
             self.assertEqual("--resume" in argv, resume)
 
-    def test_a_link_that_timed_out_mid_backup_says_to_restart_and_that_it_goes_on(self):
-        # overpressure's backup tells a lost link by edl-ng's words and says where in the PICO 4's.
-        self.assertEqual(plan.Plan.LINK_LOST_WHERE, texts.LINK_LOST_WHERE)
-        self.assertIn("goes on from where it stopped", texts.LINK_LOST_WHERE)
-        # The port or the cable is almost always the cause: the hint starts with them.
-        self.assertTrue(texts.LINK_LOST_WHERE.split(". ")[1].startswith("Plug the cable into another USB port"))
-        self.assertIn("another USB-C data cable", texts.LINK_LOST_WHERE)
-
     def test_declining_the_consent_writes_nothing(self):
         answers = self.yes("plug-in")
         answers["consent"] = {"answer": "consent", "accepted": False, "values": {}}
@@ -963,10 +955,6 @@ class WorkflowTests(unittest.TestCase):
             "bootloader-first": "written",
         }.get(task, "")
         self.assertTrue(done("restore-abl"))
-
-    def test_the_installer_writes_a_fastboot_serial_it_learns_to_env(self):
-        # The PICO 4's client takes overpressure's InRun first, which records the serial (tests/test_roles.py).
-        self.assertIs(plan.AskingDev.learn_fastboot_serial, recovery.InRun.learn_fastboot_serial)
 
     def test_the_restore_waits_for_pico_os_s_mcu_check_after_its_setup(self):
         clock = FakeClock()

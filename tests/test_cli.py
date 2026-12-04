@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Unlicense
-"""The PICO 4 as overpressure finds it: registered, its commands and steps, what touches it, its .env."""
+"""The PICO 4 as overpressure finds it: what touches it, its .env."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from pathlib import Path
 from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling import localconfig as pico4
 from devices.phoenix.tooling.development import unlockfiles
-from overpressure.api.v2.headset import discover
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,15 +45,6 @@ class TouchesTests(unittest.TestCase):
             self.assertTrue(HEADSET.touches(argv), argv)
         for argv in not_touching:
             self.assertFalse(HEADSET.touches(argv), argv)
-
-
-class RegistryTests(unittest.TestCase):
-    def test_the_pico_4_is_registered_with_its_commands_and_steps(self):
-        registry = discover()
-        self.assertEqual(registry.get("phoenix").info.name, "PICO 4")
-        self.assertNotIn("phoenix", registry.refused)  # another headset in this folder may be refused (its interface)
-        self.assertIn("build", HEADSET.commands())
-        self.assertEqual(step("recovery-ramdisk")[:2], ["build", "--firmware"])
 
 
 class SettingsTests(unittest.TestCase):

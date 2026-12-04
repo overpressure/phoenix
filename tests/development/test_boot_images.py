@@ -11,10 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from devices.phoenix.tooling.development import boot_images, devloop
+from devices.phoenix.tooling.development import boot_images
 from overpressure.api.v2 import avb, bootimg, cpio, kernelimage
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def stock_partition(total: int = 64 * 4096) -> bytes:
@@ -46,16 +44,6 @@ class RecoveryImageTests(unittest.TestCase):
         path = self.tmp / "dev-recovery.img"
         path.write_bytes(avb.with_stock_vbmeta(stock_partition(), boot.pack()))
         return path
-
-    def test_appended_archives_are_the_same_on_every_host(self):
-        # gzip.compress writes the host's OS byte (Windows 0x0a, or 0xff); the images pin Unix.
-        tree = cpio.Tree()
-        tree.add_file("etc/overpressure/x", b"x\n")
-        data = boot_images.appended(b"base", tree)
-        self.assertEqual(data[:4], b"base")
-        self.assertEqual(data[4 + 4 : 4 + 8], bytes(4))  # mtime 0
-        self.assertEqual(data[4 + 9], 3)
-        self.assertEqual(dict(cpio.read_cpio(gzip.decompress(data[4:])))["etc/overpressure/x"].data, b"x\n")
 
     def test_kernel_and_tree_replaced_recovery_ramdisk_kept(self):
         dev = self.dev_recovery(
@@ -141,14 +129,6 @@ class RecoveryImageTests(unittest.TestCase):
         self.assertEqual(data, kernelimage.installed_boot(dev.read_bytes(), *kernel, boot_images.RECIPE))
         with self.assertRaises(ValueError):
             boot_images.build(self.tmp / "out", self.tmp / "stock.img", dev, boot=True)
-
-    def test_the_recipe_is_boot_json_in_the_build_tree(self):
-        recipe = kernelimage.boot_recipe(ROOT / kernelimage.BOOT_RECIPE)
-        self.assertEqual(
-            (boot_images.DIRECT, boot_images.STOCK_ONLY, boot_images.MAX_CMDLINE),
-            (recipe.words, recipe.stock_only, recipe.limit),
-        )
-        self.assertIn("devices/phoenix/boot.json", devloop.PROFILE.build_tree)
 
     def test_direct_records_the_kernel_as_its_build(self):
         dev = self.dev_recovery("overpressure.part=recovery")

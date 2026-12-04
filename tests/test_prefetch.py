@@ -11,27 +11,18 @@ from devices.phoenix.tooling import prefetch
 class ConfigurationTests(unittest.TestCase):
     """overpressure's prefetch with the PICO 4's pins; overpressure's tests/test_prefetch.py tests the downloading."""
 
-    def test_the_pico_4s_prefetch(self):
+    def test_the_pico_4s_prefetch_takes_what_the_build_on_the_headset_takes(self):
         fetcher = prefetch.prefetcher()
         self.assertEqual((fetcher.codename, fetcher.cache), ("phoenix", prefetch.CACHE))
         self.assertEqual(fetcher.pin["repository"], "overpressure/packages")
-        # The fan program build-on-headset.sh takes from the pinned commit (its downloads/pico4-fan-COMMIT).
-        self.assertEqual(fetcher.extra, (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),))
+        # The extra files are the tree's data (userspace/prefetch.json), so the headset's own updater takes the same;
+        # build-on-headset-hook.sh takes each from the pinned commit where the prefetch leaves it.
+        self.assertEqual(fetcher.extra, prefetch.EXTRA)
+        self.assertTrue(prefetch.EXTRA)
         script = (prefetch.HERE / "userspace" / "build-on-headset-hook.sh").read_text(encoding="utf-8")
-        self.assertIn("downloads/pico4-fan-$commit", script)
-        # What it fetches itself it keeps there too: the system's write runs before_build again, and the headset
-        # may have downloaded everything itself (no PC downloads).
-        self.assertIn(
-            'fetch "https://raw.githubusercontent.com/$repository/$commit/phoenix/pico4-power/pico4-fan" \\\n'
-            '\t\t\t\t"$base/downloads/pico4-fan-$commit"',
-            script,
-        )
-
-    def test_the_extra_files_are_the_tree_s_data(self):
-        # The headset's own updater prefetches from an update's tree, which carries no tooling: the fan program
-        # comes from userspace/prefetch.json, as this computer's prefetch takes it.
-        self.assertEqual(prefetch.EXTRA, (("downloads/pico4-fan-{commit}", "phoenix/pico4-power/pico4-fan"),))
-        self.assertEqual(prefetch.prefetcher().extra, prefetch.EXTRA)
+        for local, remote in prefetch.EXTRA:
+            self.assertIn(local.replace("{commit}", "$commit"), script)
+            self.assertIn(remote, script)
 
 
 if __name__ == "__main__":

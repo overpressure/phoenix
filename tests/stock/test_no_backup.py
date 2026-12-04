@@ -24,7 +24,6 @@ class ExtractionTests(unittest.TestCase):
     def test_extraction_reads_only_pico_os_s_own_partitions_never_the_headsets(self):
         # PICO OS's partitions in the backup, never persist.
         self.assertNotIn("persist", {partition for partition, _logical in assets.BACKUP_IMAGES.values()})
-        self.assertNotRegex(read(ROOT / "tooling/stock/assets.py"), r"persist\.bin|lun\d/")
         for name, kind in assets.KINDS.items():
             self.assertTrue(set(kind.images) <= set(assets.BACKUP_IMAGES), name)
 

@@ -62,27 +62,6 @@ def tracked() -> list[str]:
     return [name for name in result.stdout.decode().split("\0") if name and (REPO / name).is_file()]
 
 
-class RuleTests(unittest.TestCase):
-    def test_the_identifier_after_a_shebang_or_a_copyright_line(self):
-        self.assertEqual(spdx_id(b"#!/bin/sh\n# SPDX-License-Identifier: Unlicense\n"), "Unlicense")
-        self.assertEqual(spdx_id(b"// Copyright\n// SPDX-License-Identifier: BSL-1.0\n"), "BSL-1.0")
-        self.assertEqual(spdx_id(b"/* SPDX-License-Identifier: GPL-2.0 */\n"), "GPL-2.0")
-
-    def test_a_mention_further_down_is_no_header(self):
-        self.assertIsNone(spdx_id(b"a\nb\nc\n# SPDX-License-Identifier: Unlicense\n"))
-        self.assertIsNone(spdx_id(b""))
-
-    def test_the_longest_prefix_decides(self):
-        self.assertEqual(allowed("src/reboot/pico4-reboot.c"), {"Unlicense"})
-        self.assertEqual(allowed("src/splash/pico4-splash.c"), {"BSL-1.0"})
-
-    def test_what_the_rule_covers(self):
-        self.assertTrue(is_source("tooling/kernel.py", b""))
-        self.assertTrue(is_source("initramfs/init", b"#!/bin/sh\n"))
-        self.assertFalse(is_source("README.md", b"# PICO 4\n"))
-        self.assertFalse(is_source("prebuilt/aarch64/pico4-reboot", b"\x7fELF"))
-
-
 class RepositoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

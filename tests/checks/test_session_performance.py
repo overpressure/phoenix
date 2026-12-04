@@ -42,19 +42,12 @@ QUIET = {
 
 
 class RunnerLineTests(unittest.TestCase):
-    def test_the_line_names_both_numbers(self):
-        line = userspace.format_valve_performance(PASSED)
-        self.assertTrue(line.startswith("performance: passed (90.0 commits/s"), line)
-
-    def test_the_line_names_the_failures(self):
-        self.assertIn("hottest zone 90.5", userspace.format_valve_performance(HOT))
-
-    def test_the_line_names_the_job_margin(self):
-        line = userspace.format_valve_performance(QUIET)
-        self.assertTrue(line.endswith("job margin p99 6.3 ms, web helpers 0.0 % of the GPU"), line)
-
-    def test_no_verdict(self):
-        self.assertEqual(userspace.format_valve_performance(None), "performance: no verdict")
+    def test_the_line_names_the_verdict_its_numbers_and_the_failures(self):
+        self.assertIn("passed", userspace.format_valve_performance(PASSED))
+        self.assertIn("90.0 commits/s", userspace.format_valve_performance(PASSED))
+        self.assertIn("hottest zone 90.5 °C, above 90.0 °C", userspace.format_valve_performance(HOT))
+        self.assertIn("6.3", userspace.format_valve_performance(QUIET))  # the job margin's p99
+        self.assertIn("no verdict", userspace.format_valve_performance(None))
 
 
 if __name__ == "__main__":

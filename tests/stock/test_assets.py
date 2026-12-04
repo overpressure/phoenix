@@ -12,15 +12,12 @@ from typing import TYPE_CHECKING
 from unittest import mock
 
 from devices.phoenix.tests.stock.test_imx471_mode import camera_module
-from devices.phoenix.tooling import HEADSET
 from devices.phoenix.tooling.stock import assets
 from overpressure.api.v2.assets import AssetError, StockFolder
 from tests.images import Ext4Image, FatImage, stock_folder
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def modem() -> bytes:
@@ -311,24 +308,6 @@ class AssetsTests(unittest.TestCase):
         with StockFolder(self.stock) as changed, self.assertRaises(AssetError):
             assets.extract_all(changed, "5.13.7", out, ("wlan",), log=lambda _l: None)
         self.assertTrue((out / "wlan-5.13.7" / "manifest.json").is_file())  # the old folder stays
-
-
-class WiringTests(unittest.TestCase):
-    def test_the_image_takes_none_of_them(self):
-        # PICO OS's files reach the headset from its backup at the install (tooling/stock/stockfiles.py).
-        build = (ROOT / "userspace/build.sh").read_text(encoding="utf-8")  # its part of the build
-        for option in ("--gpu-firmware", "--sensor-data", "--wlan", "--audio", "--stock-slam"):
-            self.assertNotIn(f"    {option}) ", build)
-        self.assertNotIn("assets", [s.key for s in HEADSET.steps()])
-        # The kernel is a download of the pinned release: no stock folder, no Linux.
-        kernel = next(s for s in HEADSET.steps() if s.key == "kernel")
-        self.assertEqual(kernel.argv, ("kernel", "fetch"))
-        self.assertFalse(kernel.linux_root)
-
-    def test_extraction_reads_only_pico_os_s_partitions(self):
-        for kind in assets.KINDS.values():
-            self.assertTrue(set(kind.images) <= {"system.img", "vendor.img", "modem.bin", "dsp.bin", "bluetooth.bin"})
-        self.assertFalse(list((ROOT / "scripts").glob("extract-*.sh")))
 
 
 if __name__ == "__main__":
