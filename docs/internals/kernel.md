@@ -31,7 +31,7 @@ overpressure's recovery: it stays in the acceptance runner's boot image and on t
 | File | Purpose |
 | --- | --- |
 | [boot.json](../../boot.json) | the installed system's boot image's recipe: the words Valve's kernel boots the installed system with, the stock words it does not take, the ABL's 511 bytes; `dev boot-image`, the installer and an update's install on the headset make the boot image by it (overpressure's `kernelimage.installed_boot`), the same bytes |
-| [kernel.json](../../kernel.json) | the pin: overpressure/linux's tag (`phoenix/7.2-12`), its commit, the build image it was built with, and the SHA-256 of `Image.gz`, the device tree, `config` and `version`; under `build` the device tree (`sm8250-pico4-phoenix`), the config fragment (`pico4.config`) and the host name (`pico4`) the kernel is built with |
+| [kernel.json](../../kernel.json) | the pin: overpressure/linux's tag (`phoenix/7.2-13`), its commit, the build image it was built with, and the SHA-256 of `Image.gz`, the device tree, `config` and `version`; under `build` the device tree (`sm8250-pico4-phoenix`), the config fragment (`pico4.config`) and the host name (`pico4`) the kernel is built with |
 | [tooling/kernel.py](../../tooling/kernel.py) | `kernel fetch` (the installer's step: the release's files into `out/kernel`), `kernel build` (the pinned commit built here in the release's build image, [below](#building-it-yourself)), `kernel check DIR`, `kernel contracts` ([below](#contracts)) |
 | overpressure's [build-kernel.sh](https://github.com/overpressure/overpressure/blob/main/overpressure/build/build-kernel.sh) | a checkout of overpressure/linux's `phoenix/7.2` to `Image.gz`, the device tree, `config`, `version` and `build.json` (release, commit, banner, the tooling's commit, the build image, hashes), by `kernel.json`'s build values; `uname -v` names the commit. That repository's CI builds each change with it once, through ccache when `CCACHE_DIR` is set (its check builds), and each tag twice on two machines without it, and releases a tag whose builds agree |
 | [imx471_mode.py](../../tooling/stock/imx471_mode.py) | the RGB camera's register table, from the camera module in the stock vendor image: the file the driver loads |
@@ -123,6 +123,11 @@ The PICO 4 follows that model with its own panel driver ([`panel-pico4-ls026b3sa
 4320x2160 at 90 Hz from the stock timings, VDDIO from L7A, reset (GPIO 75, stock 20/20/30 ms), VIO enable (GPIO 133)
 and backlight enable (GPIO 29).
 
+- The bootloader leaves the panels lit (GPIO 29 high) with its logo scanned out. Once the display's clock controller
+  and the SMMUs probe (0.42–0.45 s), that scanout breaks up and lit panels show grey, so a pin state of the TLMM itself
+  holds GPIO 29 low from its probe at 0.17 s, right after the PDC. The panel driver keeps it low through the first
+  power-on and raises it once, with the picture. Watched at boot: PICO's logo, a flash too short to tell apart, dark,
+  the boot indication. Nothing the kernel does before 0.17 s touches the display; the CPU idle driver starts at 0.50 s.
 - The bootloader leaves VIO an input, so each line becomes an output on its first use; a value set on an input pin
   does nothing.
 - The ±5.8 V bias comes from PM8150L's LCDB, which mainline has no driver for; it stays as the bootloader set it.
@@ -237,7 +242,7 @@ per layer, each taking its changes from the one below it; each commit says why i
 | Layer | What |
 | --- | --- |
 | `common/7.2` | fixes any headset on Valve's tree can meet: DDR information, the root's identity after the ABL's overlay, BCL, writebacks, Bluetooth's firmware wait, the DSPs' handover, FastRPC, the unaligned atomic fixup, GPU page faults, the DSP's PCM format, the deferred split shrinker, PSCI's reset, the WCD codec's interrupts, DisplayPort over a Qualcomm USB-C port (the Type-C driver's HPD bridge, the QMP combo PHY's orientation switch while DP runs, the DSI writeback hack on DSI encoders only), the PD contract's end at a power-off or a restart before the devices shut down, with the Type-C port on again after it, the clock core's reparent of an orphan without its parents switched on; and the CI |
-| `sm8250/7.2` | the SM8250's blocks: Venus, CAMSS (PHY settings, start of frame, the RGB camera's path, 16-bit samples), preemption on the A650, refresh changes on DPU 6.0, PM8150B's charger for PD contracts (the PD PHY, the OTG booster, the Type-C port's settled state) and TCPM's capability-set selection |
+| `sm8250/7.2` | the SM8250's blocks: Venus, CAMSS (PHY settings, start of frame, the RGB camera's path, 16-bit samples), preemption on the A650, refresh changes on DPU 6.0, PM8150B's charger for PD contracts (the PD PHY, the OTG booster, the Type-C port's settled state), TCPM's capability-set selection and the PDC registered before the device initcalls (so that the TLMM probes at 0.17 s instead of waiting for the late initcalls) |
 | `phoenix/7.2` | the PICO 4: its panel, battery, tracking and RGB camera drivers, audio as the stock kernel runs it, the device tree, `pico4.config` and its driver tests (`tools/testing/overpressure/phoenix/`) |
 
 Every change moves up the layers by pull request, merged with a merge commit; nothing is rebased or force-pushed.
