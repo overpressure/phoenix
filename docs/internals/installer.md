@@ -1,6 +1,6 @@
 # The installer
 
-**TL;DR.** The PICO 4's installer is a set of plans that overpressure's engine runs: *Install* takes a headset
+**TL;DR.** The PICO 4 plugin's installer is a set of plans that overpressure's engine runs: *Install* takes a headset
 from PICO OS to the installed system in four stages (check this computer, connect the headset, prepare it: backup,
 engineering bootloader, unlock, overpressure's recovery; install: the headset builds and starts its system),
 *Upgrade* builds and installs a newer system over it and keeps the data, *Check the headset* runs the acceptance
@@ -61,7 +61,7 @@ off* and *Start over from…* a stage (starting over at Prepare your headset or 
 writes). A stop (*Stop*, closing the window, Ctrl-C) ends any wait at once, such as the up to ten minutes
 Connect your headset waits for USB; a task that writes (`dev stage-abl`, the unlock, `dev flash`, `dev install`,
 the Wi-Fi profile) finishes its write first. A headset in overpressure's recovery from this computer was found, backed up,
-unlocked and flashed already: an install whose progress is gone (another release of this tooling starts it over)
+unlocked and flashed already: an install whose progress is gone (another plugin release starts it over)
 skips Connect your headset and Prepare your headset and goes on with the install, without asking to connect it.
 
 ## The install

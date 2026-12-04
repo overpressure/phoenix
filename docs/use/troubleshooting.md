@@ -130,7 +130,7 @@ that does not take that restart, needs a restart by hand: hold the power button 
 ## Reporting a problem
 
 Click **Save logs** on the PICO 4's page in the app. It writes one zip: the app's logs of the install, upgrade or
-restore, what your computer is, and, when the installed system answers over the cable, the headset's own report:
+restore, what your computer is, and, when the installed system answers over the cable, the system's own report:
 its version, the logs of this start and the one before, failed services, Steam's and SteamVR's logs, the installed
 packages, power, temperatures and network state. Serial numbers (also the headset's unlock code and chip ID), network
 addresses, Steam IDs, account names and network names are masked; Steam's configuration and login data and the saved networks

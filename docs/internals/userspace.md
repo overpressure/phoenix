@@ -82,9 +82,9 @@ only refreshes pacman's keys). What moves lives in the data partition:
 | SteamVR, Mesa, PipeWire, systemd, the kernel, every other package | the system image (`/opt/steamvr` is the runtime `openvrpaths.vrpath` names) | only with a new image |
 
 Holding the client at a tested version is open: whether an older client keeps working against Steam's servers is not
-known. The image reports this repository's version (`headset.json`) and commit, and overpressure's version, in
-`/usr/share/pico4/version` (`version=`, a preview's with its commit's time, `commit=`, `overpressure=`, `kernel=`
-the kernel's tag, `packages=` the packages' release).
+known. The image reports the plugin release it was built from (`headset.json`'s version) and its commit, and
+overpressure's version, in `/usr/share/pico4/version` (`version=`, a preview's with its commit's time, `commit=`,
+`overpressure=`, `kernel=` the kernel's tag, `packages=` the packages' release).
 
 ### systemd stays at 257.x
 
@@ -220,7 +220,7 @@ listed in `headset.json`:
 
 Every flavour shares the kernel, overpressure's recovery and the PICO 4's packages for its hardware. A flavour's
 image definition is overpressure/packages' `headsets/phoenix/<flavour>/` (a release before flavours has SteamOS's
-in `headsets/phoenix/`), its part of the build overpressure's `build/flavours/<flavour>.sh`, and the PICO 4's own
+in `headsets/phoenix/`), its part of the build overpressure's `build/flavours/<flavour>.sh`, and this plugin's own
 part [userspace/flavours/steamos.sh](../../userspace/flavours/steamos.sh) (SteamVR's controller remapping and Steam
 Link's layer); [userspace/build.sh](../../userspace/build.sh) is every flavour's. The installed system records its
 flavour (`flavour=` in `/usr/share/pico4/version`); an upgrade builds the same one, and another one means
