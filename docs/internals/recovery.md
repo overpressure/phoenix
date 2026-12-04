@@ -175,7 +175,10 @@ clang works too: `clang --target=aarch64-linux-gnu -fuse-ld=lld` with the same o
 (`-isystem /usr/aarch64-linux-gnu/include`).
 
 The build container's cross compiler lacks arm64 kernel headers: in a `container run`, first
-`apt-get install linux-libc-dev-arm64-cross`. The splash picture is tested on the host
+`apt-get install linux-libc-dev-arm64-cross`. [scripts/c-tests.sh](../../scripts/c-tests.sh) compiles the three
+from their sources with these flags wherever `aarch64-linux-gnu-gcc` is installed (CI has it), so a source that no
+longer builds fails there; it doesn't compare the bytes with the committed programs, which gcc and clang build
+differently. The splash picture is tested on the host
 (`test_pico4_splash.c` in [scripts/c-tests.sh](../../scripts/c-tests.sh)), which writes it as a PPM when
 given a name. Its text is Inter's outlines in `src/splash/pico4-splash-font.h`; a change of the characters it draws
 writes that header again from the pinned font file (`python src/splash/font.py InterVariable.ttf
