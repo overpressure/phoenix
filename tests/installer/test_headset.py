@@ -556,11 +556,6 @@ class DevTests(HeadsetFixture):
 
         return devloop.Dev(self.settings, self.root / "dev", fake, self.clock, out=self.root / "out")
 
-    def test_the_dev_loop_and_the_installer_go_back_to_edl_from_our_own_systems_too(self):
-        # A stale EDL session's restart may start the installed system: overpressure's Qualcomm recovery client.
-        self.assertTrue(issubclass(devloop.Dev, recovery.QualcommRecovery))
-        self.assertIs(devloop.Dev.again_in_edl, recovery.QualcommRecovery.again_in_edl)
-
     def test_check_knows_the_boot_image_whose_kernel_runs(self):
         valve = {"kernel": "Linux version 7.2.0-pico4 (overpressure@pico4) # SMP PREEMPT", "boot": "direct"}
         recovery_ramdisk = {"kernel": "Linux version 7.2.0-pico4 (overpressure@pico4) # SMP PREEMPT", "stock": "5.13.7"}

@@ -9,21 +9,29 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / "prebuilt/aarch64/pico4-recovery-ui"
 SOURCE = ROOT / "src/recovery-ui/pico4-recovery-ui.c"
+#: The committed programs (prebuilt/aarch64) and the size each stays below.
+PREBUILTS = {"pico4-splash": 32 * 1024, "pico4-recovery-ui": 64 * 1024, "pico4-reboot": 4 * 1024}
+
+
+class PrebuiltTests(unittest.TestCase):
+    """The recovery and the installed system run them without a C library."""
+
+    def test_each_prebuilt_is_a_static_aarch64_program(self):
+        for name, limit in PREBUILTS.items():
+            with self.subTest(name):
+                data = (ROOT / "prebuilt/aarch64" / name).read_bytes()
+                self.assertEqual(data[:4], b"\x7fELF")
+                self.assertEqual(data[4], 2)  # 64-bit
+                self.assertEqual(struct.unpack_from("<H", data, 18)[0], 183)  # EM_AARCH64
+                phoff, phentsize, phnum = struct.unpack_from("<Q", data, 32)[0], *struct.unpack_from("<HH", data, 54)
+                types = [struct.unpack_from("<I", data, phoff + i * phentsize)[0] for i in range(phnum)]
+                self.assertNotIn(3, types)  # PT_INTERP
+                self.assertLess(len(data), limit)
 
 
 class RecoveryUiTests(unittest.TestCase):
     """The screen program the recovery menu names (OP_UI)."""
-
-    def test_prebuilt_is_a_static_aarch64_program(self):
-        data = BINARY.read_bytes()
-        self.assertEqual(data[:4], b"\x7fELF")
-        self.assertEqual(struct.unpack_from("<H", data, 18)[0], 183)  # EM_AARCH64
-        phoff, phentsize, phnum = struct.unpack_from("<Q", data, 32)[0], *struct.unpack_from("<HH", data, 54)
-        types = [struct.unpack_from("<I", data, phoff + i * phentsize)[0] for i in range(phnum)]
-        self.assertNotIn(3, types)  # PT_INTERP: the recovery runs it without a C library
-        self.assertLess(len(data), 64 * 1024)
 
     def test_the_recovery_names_it_and_carries_it(self):
         values = (ROOT / "initramfs/etc/overpressure/headset").read_text(encoding="utf-8")

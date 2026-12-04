@@ -109,7 +109,7 @@ SLAM_LIBRARIES = (
     "libc++.so",
     "ld-android.so",
     "liblog.so",
-    "libion.so",
+    "libion.so",  # needed: without it the DSP optical flow cannot allocate and 6DoF never starts
     "libExposureImageProcess.so",
     "libtianti_shm_dynamic.so",
     "libc++_shared.so",

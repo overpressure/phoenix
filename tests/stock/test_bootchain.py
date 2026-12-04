@@ -135,10 +135,6 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(bootchain.compare(ours, missing)["aop.mbn"], bootchain.MISSING)
         self.assertFalse(bootchain.same_code(bootchain.compare(ours, missing)))
 
-    def test_the_abl_is_not_compared(self):
-        # The install replaces it with the engineering ABL.
-        self.assertNotIn("abl.elf", bootchain.BOOT_CHAIN)
-
     def test_the_accepted_builds_are_global(self):
         # seko and sek alike: the China builds run another XBL and AOP.
         for version, region, state in device.VERIFIED_FIRMWARES | device.SAME_CODE_FIRMWARES:

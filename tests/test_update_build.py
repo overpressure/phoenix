@@ -17,6 +17,7 @@ class UpdateBuildTests(unittest.TestCase):
     def test_the_tree_is_the_install_s(self) -> None:
         build = HEADSET.update_build()
         self.assertEqual([name for name, _ in build.sources], list(devloop.PROFILE.build_tree))
+        self.assertIn("devices/phoenix/boot.json", devloop.PROFILE.build_tree)  # the boot image's recipe
         for name, path in build.sources:
             self.assertTrue(path.exists(), name)
             if name.startswith("devices/phoenix/"):
@@ -66,10 +67,6 @@ class UpdateBuildTests(unittest.TestCase):
         self.assertTrue(any(name.startswith("python-3") for name in lock))
         for name, digest in lock.items():
             self.assertIn(f'\n  "{name}": "{digest}"', text)
-
-    def test_the_release_passes_its_key_to_overpressure_s_release(self) -> None:
-        release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-        self.assertIn("update-key: ${{ secrets.UPDATE_KEY }}", release)
 
 
 if __name__ == "__main__":

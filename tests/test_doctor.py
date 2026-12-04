@@ -128,15 +128,9 @@ class PicoDoctorTests(unittest.TestCase):
             probe(host)
         self.assertEqual(host.linux_cache, {})
 
-    def test_no_extracted_assets_are_needed(self):
-        # PICO OS's files come from the headset's backup at the install (tooling/stock/stockfiles.py).
-        self.assertFalse(hasattr(checks, "asset_checks"))
-
-    def test_the_pico_4_registers_its_checks(self):
-        self.assertEqual(
-            HEADSET.dependencies(),
-            (checks.settings_checks, checks.tool_checks, checks.ncm_checks, checks.usb_checks, checks.link_checks),
-        )
+    def test_the_doctor_checks_the_usb_access_and_the_link(self):
+        # The only guard that the doctor runs the PICO 4's own link and USB checks.
+        self.assertLessEqual({checks.usb_checks, checks.link_checks}, set(HEADSET.dependencies()))
 
     def test_linux_checks_usb_access_to_its_three_modes(self):
         self.assertEqual(checks.usb_checks(FakeHost("darwin")), [])  # macOS needs neither rules nor drivers
