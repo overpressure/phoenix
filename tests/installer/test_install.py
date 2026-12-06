@@ -883,7 +883,8 @@ class WorkflowTests(unittest.TestCase):
             key: check(ctx) for key, task in tasks.items() if (check := task.done) is not None and key != "unlock-files"
         }
         self.assertFalse(done["restore-all"])
-        for key in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"):
+        # The look itself runs on every run with overpressure 2026.12.0b3 and later.
+        for key in ("system", "data", roles.STOCK_RECOVERY, "bootloader-first", "restore-abl"):
             self.assertTrue(done[key], key)
         self.assertEqual(restore.steps["restore-all"].argv, ("cycle", "--restore-all", "{debug_start}"))
         # Any other headset skips it.
@@ -921,9 +922,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(restore.debug_started(ctx))  # an earlier restore over EDL: the owner turns USB debugging on
 
     def test_a_headset_that_boots_back_into_fastboot_gets_its_stock_bootloader_first_from_edl(self):
-        # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure's
-        # restore_start_recovery records STOCK_STUCK (tests/test_roles.py); the PICO 4's plan writes its bootloader
-        # first.
+        # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure
+        # before 2026.12.0b3 records STOCK_STUCK there (later ones send it to EDL mode by hand); the PICO 4's plan
+        # writes its bootloader first.
         ctx = mock.Mock()
         ctx.clock = FakeClock()
         ctx.recall.side_effect = lambda task: roles.STOCK_STUCK if task == roles.START_RECOVERY else ""
@@ -939,7 +940,7 @@ class WorkflowTests(unittest.TestCase):
             return check(ctx)
 
         # The system's writes stay skipped; the bootloader goes first, the last stage needs no second write.
-        self.assertTrue(all(done(t) for t in (roles.START_RECOVERY, "system", "data", roles.STOCK_RECOVERY)))
+        self.assertTrue(all(done(t) for t in ("system", "data", roles.STOCK_RECOVERY)))
         self.assertFalse(done("bootloader-first"))
         self.assertFalse(done("restore-abl"))
 

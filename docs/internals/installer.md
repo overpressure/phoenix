@@ -132,13 +132,13 @@ The look shows such a headset as any other when a key gets in (Upgrade, Check th
 with *The headset's system takes none of this computer's keys* otherwise (Restore to stock). Each needs the
 headset's backup, imported from the computer that made it ([the backup as one file](#the-backup-as-one-file)).
 
-**After an install that stopped early.** When this computer's install record shows a stop before overpressure's
-recovery was written, and no install ever finished, PICO OS's own system, boot and recovery are still on the headset:
-the restore skips their writes and starts the headset from fastboot (learning its fastboot serial when `.env` has none).
-A headset that comes back to fastboot within two minutes instead of starting PICO OS, or one already in EDL, gets
-its stock bootloader first: *Stock bootloader first* asks the owner into EDL by hand (powered off, both volume
-buttons while plugging in USB) and runs `cycle --restore-only` from there, which checks the headset and its boot
-partition against the backup, writes the stock ABL and waits for PICO OS. The last stage then has nothing left to write.
+**A headset waiting in its bootloader.** overpressure's look starts it from fastboot (learning its fastboot serial
+when `.env` has none) and goes by what comes up: PICO OS answering adb has its own system, boot and recovery, so the
+restore skips their writes; a headset that comes back to fastboot, or brings up nothing, gets the whole backup over
+EDL from EDL mode by hand. overpressure before 2026.12.0b3 decided from this computer's install record instead, and
+sent a headset that came back to fastboot to *Stock bootloader first*: EDL by hand, then `cycle --restore-only`,
+which checks the headset and its boot partition against the backup, writes the stock ABL and waits for PICO OS. The
+last stage then has nothing left to write.
 
 **A headset in EDL mode.** Any other headset that is the one EDL device when the restore looks for it (after an
 EDL accident no bootloader starts it any more) gets its whole backup written back over EDL instead of the other
