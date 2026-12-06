@@ -149,6 +149,7 @@ Further adaptations:
 | | `ExecStartPre` `steam-proton-mapping`; `wait-first-run` (`55-pico4-first-run.conf`) | Proton stable instead of Experimental; the [first-run setup](onboarding.md#first-run-setup) |
 | [`steamvr.service` drop-in](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steamvr.service.d-50-pico4.conf) | `XRT_COMPOSITOR_SCALE_PERCENTAGE=100` | `driver_monado` recommends the panel's render size, not Monado's 140 % |
 | | `PICO4_FRAMES_AHEAD=1`, `PICO4_VSYNC_LEAD_US=5000` | the pacing of [SteamVR's display](#steamvrs-display) |
+| | `PICO4_LAZY_DEPTH_CLEAR=1` | the lens distortion pass clears its depth buffer only in the frames that use it ([SteamVR's display](#steamvrs-display)) |
 | | `ExecStartPre` `steamvr-settings` | the image's SteamVR settings into the user's file ([below](#steamvr-configuration)) |
 | | `ExecStop=-…vrstartup -shutdown` (exit status ignored) | at a session stop `vrserver` is often gone and the shutdown request exits 255; counted as failed launches, three in a row make Valve's `steamvr-health-check` reset the Steam installation. A crash still fails the unit |
 | [`/usr/bin/displays_turn_off_drm_master`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/displays_turn_off_drm_master) | does nothing | stands in for the Frame's tool that `steamvr.service` runs at `ExecStopPost` (a missing program fails the unit) |
@@ -255,6 +256,18 @@ display in direct mode with three swapchain images.
   uses, so its swapchain images can be compressed, and paces it: four images, one frame ahead
   (`PICO4_FRAMES_AHEAD`), vblanks signalled 5 ms early (`PICO4_VSYNC_LEAD_US`). It publishes the lead in
   `$XDG_RUNTIME_DIR/pico4-display-lead-us`, and `driver_monado` predicts that much further.
+- **The lens distortion pass's depth clear.** The compositor's last pass, the lens distortion at 4320×2160, has a
+  depth buffer for what the system layer draws there, and clears it every frame. While a game shows, nothing in
+  the pass tests or writes depth, and without tiling (`VRCOMPOSITOR_TU_DEBUG=sysmem`, Valve's setting) that clear
+  is 1.3 of the pass's 2.7 ms. With `PICO4_LAZY_DEPTH_CLEAR=1` the layer begins the pass with a compatible render
+  pass that loads no depth, and clears the buffer (`vkCmdClearAttachments`) before the first pipeline that tests or
+  writes depth: a frame that draws with depth finds it cleared as before, the others save the clear. At 72 Hz
+  with Beat Saber's menu showing, the compositor's GPU time went from 2.69 to 1.36 ms per frame (198 to 101 ms
+  per second) with the same pacing (72.0 frames per second, 99.8 % shown once); with the system layer drawn in
+  that pass, so with depth in use, the pass takes 4.68 instead of 5.32 ms, the later clear being a draw of 0.67 ms.
+  At the GPU's limit that is the difference between frames shown and frames repeated: Beat Saber's menu rendered
+  at 2460×2460 per eye, so that it takes 10.5 ms of GPU per frame at 72 Hz as in a song, had 95.3 % of its frames
+  shown once instead of 85.6–88.8 %, with the compositor at 2.19 instead of 2.88 ms per refresh.
 - **What the check sees.** `msm-frame-stats` reports the web helpers' share of the GPU and how long
   before its vblank each frame's last compositor job ended; a vblank without a job counts as 0. The share
   depends on the client's library home: for a minute or two after the client starts it zooms its art and
