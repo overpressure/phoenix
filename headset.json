@@ -1,7 +1,7 @@
 {
  "codename": "phoenix",
  "name": "PICO 4",
- "version": "2026.12.0b2",
+ "version": "2026.12.0b3.dev0",
  "api": "2.3",
  "flavours": ["steamos", "overpressure-os"],
  "commit": "$Format:%H$",
