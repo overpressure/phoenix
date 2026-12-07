@@ -306,9 +306,12 @@ The session user's [steamvr.vrsettings](https://github.com/overpressure/packages
   Turnip's single queue;
 - carries the Frame's compositor, dashboard, power and tessellation settings from
   `frame_hmd_additional.vrsettings`, which SteamVR loads only with the Frame's driver: the Facet renderer,
-  the system layer in the distortion pass (2x MSAA, 1400×1400), simplified and achromatic distortion
+  the system layer in the distortion pass (1400×1400), simplified and achromatic distortion
   shaders, scanout scaling, overlay quality 1, the blue dome, 72 Hz as the default per-app refresh rate.
-  Left out are only eye tracking, cameras, VR link, the CV driver and SteamOS power profiles;
+  Left out are only eye tracking, cameras, VR link, the CV driver and SteamOS power profiles. One value
+  differs: the system layer is drawn without MSAA (`renderSystemLayerInDistortPassMSAA` 0, the Frame's 3),
+  which saves the compositor about 2 ms of GPU per refresh whenever Steam's library, the dashboard or the
+  keyboard shows, and worn, in a blind comparison, looked the same;
 - follows the wear sensor for standby: `driver_monado` reports `/proximity` ([xr/README.md](xr/README.md)) and
   `power.pauseCompositorOnStandby` is on;
 - carries the Frame's room-setup settings: a prompt for room setup when a game starts without a play
@@ -490,6 +493,7 @@ Current results are in [kernel.md](kernel.md#results).
 | Check | Result |
 | --- | --- |
 | `vrcompositor` killed once in a running session | the session ends and a new one runs within about 25 s; the new gamescope imports Steam's panel without an error; a requested restart of `steamvr.service` keeps the session and restarts gamescope, without an error |
+| The system layer without MSAA | in Steam's quiet library at 90 Hz the compositor takes 5.06 instead of 7.11 ms of GPU per refresh (MSAA 0 and 1 alike, 2 and 3 alike); behind Beat Saber's menu 2.68 ms either way; sharpening and FVTAA off change neither; worn, the two looked the same |
 
 ## Open work
 
