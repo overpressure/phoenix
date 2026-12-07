@@ -24,7 +24,11 @@ it has another, so only a frame that differs from the last is new.
   device type 0) before it accepts camera commands. The controllers reconnect on their own.
 - **Sleep.** PICO OS has no command that wakes a controller. Its `goToSleep` sends `0D 00 00`
   (controllers to slow advertising) and cuts the station's power; `wakeUp` powers it on. The driver
-  does the same when it closes (`pico4_station_sleep`), as does `pico4-station power off`. Awake
+  does the same when it closes (`pico4_station_sleep`), as does `pico4-station power off`, and with
+  each sleep of the system. SteamVR tells its drivers nothing when the system sleeps while the HMD is in
+  standby, so the driver holds its own logind delay lock ("PICO 4 controllers"): at `PrepareForSleep` it
+  stops the tracking cameras and sends the station to sleep, and after the wake it power-cycles the
+  station as at its start and starts the cameras again. Awake
   controllers lying still reconnect without a press after at least 15 minutes off; after hours
   they need a button press.
 - **Camera sync.** After a timeout the station refuses (`EIO`) every further start, so the tracker
@@ -48,6 +52,7 @@ The C module and the `pico4-station` tool build frames only from this allowlist:
 | `22` | exactly `01 00` (a read; 0 would set the tracker work mode) | work mode | – | yes |
 | `29`, `30` | none | crash info, whitelist (read-only) | – | yes |
 | `02`, `08`, `03` | exactly one byte, `01` left or `02` right | enter pairing, stop pairing, unpair ([Pairing](#pairing)) | – | yes |
+| `26` | `01` left or `02` right, `00` count or `01` stop, u16 180, `00` | still mode ([Still mode](#still-mode)) | yes | – |
 | `01` to `02`/`03` | play (`01`, or zeros to stop), amplitude, u16 ms | vibration | yes | – |
 | `02` to `02`/`03` | exactly one byte, chunk 1–12 | the controller's calibration record (read-only) | yes | yes |
 | `03` to `02`/`03` | none | controller info (read-only; these controllers do not answer) | – | yes |
@@ -60,7 +65,8 @@ refused.
 
 - `A5 03`, hand in byte 2 (1 left, 2 right): disconnected.
 - `A5 02`, hand in byte 2, repeated a few times: connected. Bytes 3–8 software version, byte 9 status
-  (low four bits: 1 connected, 2 invalid), 10–11 hardware, 13–29 the serial (naming its
+  (low four bits: 1 connected, 2 invalid), 10–11 hardware, 12 still mode support (bit 1 the
+  controller's, bit 2 the station's), 13–29 the serial (naming its
   `pvr/<serial>.txt`), 30–35 the radio address.
 - The calibration record: 12 chunks of 32 bytes. The reply `BB`, target, `02` echoes the index in
   byte 3 (`FF`: not ready, retry after 50 ms; `EE`: error), data in bytes 4–35. Chunks 1–3: IMU
@@ -89,6 +95,26 @@ request per connection (`pair left|right [SECONDS]`, `unpair left|right`, `statu
 `pairing HAND` when the station listens, then `paired HAND SERIAL` or `timeout HAND`; a client that
 hangs up stops it. The other hand's controller connecting meanwhile answers `connected HAND SERIAL`, and the
 pairing goes on. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
+
+A listening can cost the controller of its hand its pairing: after a wake, with the station
+listening for the left hand 0.4 s after its power-on, the left controller stayed away through the
+listening and a press, and connected again only through a pairing. So nothing pairs by itself
+within 20 s of the start or a wake, while the controllers reconnect by themselves.
+
+## Still mode
+
+A controller lying still powers down, as on PICO OS, if its connect (`A5 02`) sets both bits of byte
+12. The driver's station thread follows each such controller every 100 ms:
+
+1. The controller tracker reports it still (its gyro quiet for about 2 s): `26` with the hand, `00`
+   (count) and 180; the station answers `BB 01 26` with byte 4 `01`.
+2. It moves before the count ends: `26` with the hand and `01` (stop counting). It lies still again:
+   a new count.
+3. The count ends: `A5 0A`, the hand in byte 2, byte 3 `00`. The controller is in still mode.
+4. A button press wakes it by itself (being moved did not): `A5 0A`, byte 3 `01`. 3 s later its
+   tracking starts again from its calibration record, as on a connect.
+
+A controller that counts or is in still mode gets no vibration, as on PICO OS.
 
 ## Inputs, poses and vibration
 
@@ -124,7 +150,8 @@ bytes, 4 with bit 6) in µs before the packet's time.
 - **Vibration.** One motor frame (command `01`) per request, mapped as PICO OS maps OpenXR haptics:
   level = amplitude × 255, whole milliseconds, at least 10 ms, Monado's minimum duration as 500 ms,
   0 ms as a stop, at PICO OS's default strength of 75% (so PICO OS's low-battery limit never applies).
-  SteamVR's pulses without a duration (hover feedback) go out as 10 ms.
+  SteamVR's pulses without a duration (hover feedback) go out as 10 ms. None goes to a controller
+  counting towards [still mode](#still-mode) or in it.
 - **Render models.** [`tooling/controllers/controllermodel.py`](../../../tooling/controllers/controllermodel.py) converts PICO OS's
   textured OBJs (`/system/pre_resource/data/misc/user/controller/Neo3Phx/`, `60.obj` left, `61.obj`
   right) to `{monado}pico4_controller_left` and `_right`, in metres in the aim frame. For the known
@@ -227,3 +254,6 @@ On the headset on Valve's kernel.
 | Station power cycled 10 times, awake controllers still | both reconnect within 0.3–0.4 s each time |
 | Station off 30 s to 15 minutes, awake controllers still | both reconnect within 1.3 s, without a press |
 | Pairing in the running session | a left controller that had lost its pairing connected about 10 s into a pairing, then tracked and vibrated |
+| System sleep with SteamVR running, controllers on the table (four times, 5.6 s to 24 minutes) | cameras stopped and the station asleep before each suspend; the station and the cameras back 0.6 s after the resume; awake controllers 1.0–1.3 s after that without a press (both, in the two rounds with the 20 s wait); one in still mode stayed away |
+| A pairing listening for the left hand 0.4 s after a wake (before the fix) | the left controller stayed away through the listening and a press afterwards, twice; back only through a pairing |
+| Still mode, both controllers on the table | still mode 182 s after they connected; IMU stream off, still connected; moving them did not wake them, a trigger press did: out of still mode, the calibration record read again 3 s later |

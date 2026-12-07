@@ -96,9 +96,10 @@ clients are its IPC clients). The HMD ([pico4_hmd.c](https://github.com/overpres
   skips the first 100 accelerometer samples (about 2° off), starts level from the mean of the next
   100, and learns the gyro bias over quiet 256-sample windows (std below 0.01 rad/s and 0.05 m/s²,
   mean rate below 0.02 rad/s, |g| within 0.3 m/s²; later windows weigh 0.2).
-- **Station.** The HMD owns the controller radio: it power-cycles it once at start (the
-  controllers reconnect, the camera sync starts). Without the station there are no controllers and
-  no 6DoF.
+- **Station.** The HMD owns the controller radio: it power-cycles it at start and after each wake
+  from a sleep, when it slept with the system (the controllers reconnect, the camera sync starts;
+  [controllers.md](controllers.md#the-controller-radio)). Without the station there are no
+  controllers and no 6DoF.
 - **Display.** Two 2160×2160 views side by side at 90 Hz, opaque; field of view and distortion from
   the lens data, else a symmetric 104° without distortion.
 - **Pose.** While the head tracker tracks, the 6DoF pose ([Head tracking](head-tracking.md)); otherwise
