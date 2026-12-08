@@ -112,8 +112,10 @@ kept across sessions: a station that just started reports no controller until ea
 Hands-free pairing listens only for a hand without a paired controller. A listening makes the station
 forget the controller paired to its hand, also one whose battery is out, so a paired controller that
 stays away is waited for, never listened for, however long: as on PICO OS, which pairs only a hand
-without a paired controller, and only when asked. **Pair** in Overpressure Settings still pairs any
-missing hand on request.
+without a paired controller, and only when asked. **Pair** in Overpressure Settings likewise shows
+only for a hand without a paired controller. **Unpair**, on a paired hand's row (connected or away),
+asks again in the row and then sends `unpair`, as PICO OS's controller details offer it; anything but
+`unpaired HAND` says the controller was not unpaired.
 
 ## Headset control
 

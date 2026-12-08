@@ -81,7 +81,8 @@ unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
   button on it: pairing would make the headset forget it); with no controller, point at it with your head and press Volume Up. With
   no controller connected 20 seconds after the start or after the headset wakes up, the pairing comes up in front of you by itself and listens for
   one controller after the other; it goes once both are connected. A controller that was paired already is never
-  listened for: put in a fresh battery or press a button and it comes back by itself.
+  listened for: put in a fresh battery or press a button and it comes back by itself. **Unpair** on a paired
+  controller's row makes the headset forget it, after asking once; it connects again only through **Pair**.
 
 After a short sleep of the headset the controllers reconnect by themselves; after hours asleep or off, press a
 button on each. A controller lying still for about 3 minutes switches itself off to save its battery, as on PICO OS:
