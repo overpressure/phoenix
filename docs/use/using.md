@@ -76,8 +76,9 @@ unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
 - **In the first-run setup**, its first step: the headset listens for the left controller, then the right, a minute
   each: hold the **Trigger** and the **PICO button** together for about 6 seconds, until it vibrates. With one
   connected you can go on with one; with both, the setup goes on by itself.
-- **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a missing one,
-  which listens for 3 minutes, as on PICO OS; with no controller, point at it with your head and press Volume Up. With
+- **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a hand without a
+  paired controller, which listens for 3 minutes, as on PICO OS (a paired one that is off only says to press a
+  button on it: pairing would make the headset forget it); with no controller, point at it with your head and press Volume Up. With
   no controller connected 20 seconds after the start or after the headset wakes up, the pairing comes up in front of you by itself and listens for
   one controller after the other; it goes once both are connected. A controller that was paired already is never
   listened for: put in a fresh battery or press a button and it comes back by itself.
