@@ -94,12 +94,24 @@ With the session stopped `pico4-station` talks to the station itself. While a se
 request per connection (`pair left|right [SECONDS]`, `unpair left|right`, `status`). A pairing answers
 `pairing HAND` when the station listens, then `paired HAND SERIAL` or `timeout HAND`; a client that
 hangs up stops it. The other hand's controller connecting meanwhile answers `connected HAND SERIAL`, and the
-pairing goes on. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
+pairing goes on. `status` answers `connected SERIAL`, `disconnected paired` or `disconnected` for each
+hand. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
 
-A listening can cost the controller of its hand its pairing: after a wake, with the station
+A listening can cost the controller of its hand its pairing: twice after a wake, with the station
 listening for the left hand 0.4 s after its power-on, the left controller stayed away through the
-listening and a press, and connected again only through a pairing. So nothing pairs by itself
-within 20 s of the start or a wake, while the controllers reconnect by themselves.
+listening and a press, and connected again only through a pairing. So nothing pairs by itself within
+20 s of the start or a wake, while the controllers reconnect by themselves. Some stay away longer
+and wait for a button: one that lay in [still mode](#still-mode) when the headset went to sleep, or
+one asleep after hours. So the driver remembers which hands have a paired controller: a hand counts
+from its controller's connect (only a paired one connects) until it is unpaired, through `unpair` or
+with the controller's own buttons (`A5 05`, byte 2 the hand, on which PICO OS's station service
+forgets the controller). The record is `~/.local/share/pico4/paired-controllers`, a line per hand,
+kept across sessions: a station that just started reports no controller until each connects.
+Hands-free pairing listens only for a hand without a paired controller. A listening makes the station
+forget the controller paired to its hand, also one whose battery is out, so a paired controller that
+stays away is waited for, never listened for, however long: as on PICO OS, which pairs only a hand
+without a paired controller, and only when asked. **Pair** in Overpressure Settings still pairs any
+missing hand on request.
 
 ## Still mode
 
@@ -257,3 +269,7 @@ On the headset on Valve's kernel.
 | System sleep with SteamVR running, controllers on the table (four times, 5.6 s to 24 minutes) | cameras stopped and the station asleep before each suspend; the station and the cameras back 0.6 s after the resume; awake controllers 1.0–1.3 s after that without a press (both, in the two rounds with the 20 s wait); one in still mode stayed away |
 | A pairing listening for the left hand 0.4 s after a wake (before the fix) | the left controller stayed away through the listening and a press afterwards, twice; back only through a pairing |
 | Still mode, both controllers on the table | still mode 182 s after they connected; IMU stream off, still connected; moving them did not wake them, a trigger press did: out of still mode, the calibration record read again 3 s later |
+| SteamVR restarted with both controllers in still mode | both back within 1.1 s, without a press |
+| Both batteries out, both hands recorded as paired, the headset on the table | `status` answered `disconnected paired` for both; no listening in 85 s |
+| Listenings for the right hand, nine of 60 s, while its battery was out (an earlier build that listened for paired controllers) | the right, battery back, did not reconnect, also not after a press; back only through a pairing |
+| Both batteries out, the headset woken from a 54 min system sleep and worn 19 s, batteries back without a press | no listening and no panel, also past the 20 s wait; left and right reconnected by themselves 29 s and 35 s after the wake |
