@@ -37,5 +37,5 @@ release `2026.12.4`, which carries the complete sources of its GPL and LGPL pack
 
 Valve's Linux kernel with the project's changes is its own repository,
 [overpressure/linux](https://github.com/overpressure/linux) (GPL-2.0-only, unless a file states another
-license). `kernel.json` pins its release `phoenix/7.2-13`, whose binaries the project publishes there
+license). `kernel.json` pins its release `phoenix/7.2-14`, whose binaries the project publishes there
 with their source: Valve's commit `e5fd17767590` and the project's commits on it.
