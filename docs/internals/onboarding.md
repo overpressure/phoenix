@@ -28,8 +28,10 @@ done, or someone signed in (`CompletedOOBE` in `~/.steam/registry.vdf`), it exit
 
 - **Controllers.** The setup opens on them: no laser can point before one is paired. The station listens as
   soon as the panel shows, for one controller after the other, 60 s each, through the driver's pairing socket
-  ([controllers.md](xr/controllers.md#pairing)), while the panel shows which two buttons to hold (trigger and PICO
-  button together for about 6 s, PICO OS's instruction) and how long it keeps listening. With one there, its laser
+  ([controllers.md](xr/controllers.md#pairing)), never for a hand whose paired controller is away (battery out,
+  asleep): a listening would make the station forget it, so it is waited for, as on PICO OS. While it listens, the
+  panel shows which two buttons to hold (trigger and PICO button together for about 6 s, PICO OS's instruction)
+  and how long it keeps listening. With one there, its laser
   may go on with one; with both, the lens distance follows by itself. A controller that reconnects by itself while
   the other hand is listened for shows at once: the driver tells the waiting pairing (`connected HAND`), and the
   next listening waits for a fresh status. With both paired already, the setup opens on
@@ -142,7 +144,10 @@ each page and the controllers' state. Each page has its way back in the top bar.
 With no controller connected 20 s after the start or a wake (the controllers reconnect by themselves
 meanwhile, and a listening would turn one away), and the first-run setup over (it pairs itself), the
 setup's pairing page comes up 1.3 m in front of the wearer, and the station listens hands-free for one
-controller after the other, 60 s each. With one connected, its laser closes the panel; with both connected
+controller after the other, 60 s each, for the hands without a paired controller; a paired controller that is
+away is waited for, never listened for ([controllers.md](xr/controllers.md#pairing)), so with both paired and
+away nothing comes up. SteamVR's dashboard (Steam's home) would hide the panel, and nothing
+can point at it then: it is closed as the setup closes it (`pico4-steamvr-switch dashboard off`). With one connected, its laser closes the panel; with both connected
 the panel goes after 3 s. The Updates page reads
 `overpressure-update status` every second while it shows, and its button starts the updater's next step
 (`overpressure-update@STEP.service`, which overpressure-base lets the session start). The layout and decisions

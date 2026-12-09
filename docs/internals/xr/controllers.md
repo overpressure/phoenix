@@ -79,11 +79,13 @@ refused.
 Pairing lives in the station and the controllers: controllers paired under PICO OS connect as
 they are. A replacement controller, one paired to another headset, or one unpaired from its own
 buttons (Home and Trigger for 4 s; `A5 05`) needs pairing. `pico4-station pair left|right` does what
-PICO OS's `EnterPairing`/`StopPairing` do:
+PICO OS's settings do with `StopPairing`/`EnterPairing`:
 
-1. `02` with the mask (`01` left, `02` right); `BB 01 02` with byte 4 `01` means it listens.
-2. The owner holds Trigger and Home for 6 s; the station reports `A5 02`, status 1.
-3. `08` with the mask ends the pairing, also after a connect or the timeout (60 s by default).
+1. `08` with mask `00` stops any pairing still open, for all hands (PICO OS never stops one hand).
+2. `02` with the mask (`01` left, `02` right); `BB 01 02` with byte 4 `01` means it listens.
+3. The owner holds Trigger and Home for 6 s; the station reports `A5 02`, status 1.
+4. `08` with mask `00` ends the pairing, also after a connect or the timeout (180 s by default, as
+   PICO OS).
 
 `pico4-station unpair left|right` sends `03` with the mask (`BB 01 03`, byte 4 `01`: done). The
 driver reads a newly paired controller's calibration on connect; there is no file per controller.
@@ -94,12 +96,57 @@ With the session stopped `pico4-station` talks to the station itself. While a se
 request per connection (`pair left|right [SECONDS]`, `unpair left|right`, `status`). A pairing answers
 `pairing HAND` when the station listens, then `paired HAND SERIAL` or `timeout HAND`; a client that
 hangs up stops it. The other hand's controller connecting meanwhile answers `connected HAND SERIAL`, and the
-pairing goes on. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
+pairing goes on. `status` answers `connected SERIAL`, `disconnected paired` or `disconnected` for each
+hand, also while a pairing runs; a second `pair` or an `unpair` then answers `busy HAND`. The onboarding ([onboarding.md](../onboarding.md)) pairs through it.
 
-A listening can cost the controller of its hand its pairing: after a wake, with the station
+A listening can cost the controller of its hand its pairing: twice after a wake, with the station
 listening for the left hand 0.4 s after its power-on, the left controller stayed away through the
-listening and a press, and connected again only through a pairing. So nothing pairs by itself
-within 20 s of the start or a wake, while the controllers reconnect by themselves.
+listening and a press, and connected again only through a pairing. So nothing pairs by itself within
+20 s of the start or a wake, while the controllers reconnect by themselves. Some stay away longer
+and wait for a button: one that lay in [still mode](#still-mode) when the headset went to sleep, or
+one asleep after hours. So the driver remembers which hands have a paired controller: a hand counts
+from its controller's connect (only a paired one connects) until it is unpaired, through `unpair` or
+with the controller's own buttons (`A5 05`, byte 2 the hand, on which PICO OS's station service
+forgets the controller). The record is `~/.local/share/pico4/paired-controllers`, a line per hand,
+kept across sessions: a station that just started reports no controller until each connects.
+Hands-free pairing listens only for a hand without a paired controller. A listening makes the station
+forget the controller paired to its hand, also one whose battery is out, so a paired controller that
+stays away is waited for, never listened for, however long: as on PICO OS, which pairs only a hand
+without a paired controller, and only when asked. **Pair** in Overpressure Settings likewise shows
+only for a hand without a paired controller. **Unpair**, on a paired hand's row (connected or away),
+asks again in the row and then sends `unpair`, as PICO OS's controller details offer it; anything but
+`unpaired HAND` says the controller was not unpaired.
+
+## Headset control
+
+As on PICO OS, the head takes over while no controller is connected: its tracking service picks the
+head as the input device at once when the last controller disconnects (also when it was never
+there), and the controller at once when one connects; its input reader then remaps the volume keys.
+The driver does the same the way the Frame's headset does it in SteamVR:
+
+- The headset has inputs of its own (`pico4_hmd_profile.json`, controller type `pico4_hmd`):
+  `/input/volume_up` and `/input/volume_down`. Its dashboard binding points SteamVR's laser mouse
+  with the head (`/user/head/pose/raw`), as Valve binds every headset, and clicks with Volume Up;
+  Volume Down toggles the dashboard (Home on PICO OS). The laser stays with the last hand until
+  SteamVR's `SwitchLaserHand` moves it, so a third input, `/input/head_control`, is held while
+  headset control is on: as it comes on, it moves the laser to the head (Volume Up does too, as the
+  Frame's headset button). Then only the laser's dot shows where you look, no beam.
+- A thread grabs the two key devices (`EVIOCGRAB`; gamescope reads them otherwise, and Steam turns
+  them into volume) while headset control is on, and lets go once a controller connects; only then
+  do the headset's inputs change (`pico4_hmd_get_keys`). A tap between two reads still clicks once.
+- A controller gone from the radio is disconnected in SteamVR (`pico4_controller_get_connected`,
+  from the station's connections), as the Frame's: its model and laser go and nothing it held stays
+  pressed. Before, SteamVR kept it where it went, with its laser, so the head never got the pointer.
+  Still mode keeps the link, so a controller lying still stays.
+- An earlier way, the right controller pointing from the head, drew SteamVR's beam through the view;
+  the compositor reads `dashboard/laserRayWidthScale` only at its start, so it could not be hidden.
+
+The journal says `Headset control on` and `off`. Overpressure Settings shows PICO OS's notices for
+3 s in front of the wearer, 0.75 m away, nearer than every panel and drawn over them (at 1.5 m Steam's
+dashboard covered them): a controller disconnected (only while a hand is paired: which one, or
+that none is left and headset control is on), the last paired one unpaired, and a battery reaching
+level 1 of 5. None comes for the controllers' radio having slept with the system (within 20 s of a
+wake) or while the setup runs.
 
 ## Still mode
 
@@ -257,3 +304,10 @@ On the headset on Valve's kernel.
 | System sleep with SteamVR running, controllers on the table (four times, 5.6 s to 24 minutes) | cameras stopped and the station asleep before each suspend; the station and the cameras back 0.6 s after the resume; awake controllers 1.0–1.3 s after that without a press (both, in the two rounds with the 20 s wait); one in still mode stayed away |
 | A pairing listening for the left hand 0.4 s after a wake (before the fix) | the left controller stayed away through the listening and a press afterwards, twice; back only through a pairing |
 | Still mode, both controllers on the table | still mode 182 s after they connected; IMU stream off, still connected; moving them did not wake them, a trigger press did: out of still mode, the calibration record read again 3 s later |
+| SteamVR restarted with both controllers in still mode | both back within 1.1 s, without a press |
+| Both batteries out, both hands recorded as paired, the headset on the table | `status` answered `disconnected paired` for both; no listening in 85 s |
+| Listenings for the right hand, nine of 60 s, while its battery was out (an earlier build that listened for paired controllers) | the right, battery back, did not reconnect, also not after a press; back only through a pairing |
+| Both batteries out, the headset woken from a 54 min system sleep and worn 19 s, batteries back without a press | no listening and no panel, also past the 20 s wait; left and right reconnected by themselves 29 s and 35 s after the wake |
+| Both batteries out while worn, dashboard open | notices for the right, then both gone, in front of the dashboard; both controllers gone from SteamVR; the dot follows the head at once without a press, no beam; Volume Up clicks, Volume Down toggles the dashboard (user) |
+| SteamVR started with no controller connected | headset control on at the start; the dot there without a press (user) |
+| Batteries back, a button on each | headset control off, the controllers and their beam back; the right's low-battery notice (user) |

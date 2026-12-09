@@ -62,6 +62,12 @@ The controller's beam is a mouse in the dashboard and on the desktop; one contro
 In games the controllers are SteamVR's PICO 4 controllers: a game gets its own bindings for them, or those of the
 Touch, Index or Vive controllers remapped.
 
+Without a controller the headset itself controls, as on PICO OS (**headset control**): as soon as no controller is
+connected, you point with your head (a dot shows where you point), **Volume Up** clicks and **Volume Down**
+opens or closes the dashboard; the volume keys change the volume again once a controller connects. A short notice
+in front of you says when a controller disconnects (with one paired), when the controllers are unpaired, and when a
+controller's battery gets low (20 %).
+
 ### Pairing a controller
 
 Controllers paired under PICO OS connect as they are. A new controller, one paired to another headset, or one you
@@ -70,9 +76,13 @@ unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
 - **In the first-run setup**, its first step: the headset listens for the left controller, then the right, a minute
   each: hold the **Trigger** and the **PICO button** together for about 6 seconds, until it vibrates. With one
   connected you can go on with one; with both, the setup goes on by itself.
-- **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a missing one. With
+- **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a hand without a
+  paired controller, which listens for 3 minutes, as on PICO OS (a paired one that is off only says to press a
+  button on it: pairing would make the headset forget it); with no controller, point at it with your head and press Volume Up. With
   no controller connected 20 seconds after the start or after the headset wakes up, the pairing comes up in front of you by itself and listens for
-  one controller after the other; it goes once both are connected.
+  one controller after the other; it goes once both are connected. A controller that was paired already is never
+  listened for: put in a fresh battery or press a button and it comes back by itself. **Unpair** on a paired
+  controller's row makes the headset forget it, after asking once; it connects again only through **Pair**.
 
 After a short sleep of the headset the controllers reconnect by themselves; after hours asleep or off, press a
 button on each. A controller lying still for about 3 minutes switches itself off to save its battery, as on PICO OS:
