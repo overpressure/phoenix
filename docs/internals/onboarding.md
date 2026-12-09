@@ -139,7 +139,8 @@ each page and the controllers' state. Each page has its way back in the top bar.
 | Updates | the system's updates come from overpressure's updater, not Valve's | the installed release; Check for updates; a newer release on its channel with its notes and Download; the download's bar (it goes on with the dashboard closed); Restart and install, which the recovery installs in up to 10 minutes, the data kept; a failure's reason with Try again ([overpressure's updates.md](https://github.com/overpressure/overpressure/blob/main/docs/internals/updates.md#the-updater)) |
 | About | every version in one place | the system's release and commit, overpressure, the recovery that built the system, the packages release, the kernel (its tag and Linux's release), SteamVR, Mesa and the headset's driver: from the release record, the image's version file, the recovery's record, `uname` and pacman's database; the list scrolls with the thumbstick |
 
-With no controller connected 20 s after the start, and the first-run setup over (it pairs itself), the
+With no controller connected 20 s after the start or a wake (the controllers reconnect by themselves
+meanwhile, and a listening would turn one away), and the first-run setup over (it pairs itself), the
 setup's pairing page comes up 1.3 m in front of the wearer, and the station listens hands-free for one
 controller after the other, 60 s each. With one connected, its laser closes the panel; with both connected
 the panel goes after 3 s. The Updates page reads

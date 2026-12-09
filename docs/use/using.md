@@ -71,11 +71,12 @@ unpaired with its own buttons (Home and Trigger for 4 seconds) needs pairing:
   each: hold the **Trigger** and the **PICO button** together for about 6 seconds, until it vibrates. With one
   connected you can go on with one; with both, the setup goes on by itself.
 - **Later**, in **Overpressure Settings → Controllers**: each controller's state, and **Pair** for a missing one. With
-  no controller connected 20 seconds after the start, the pairing comes up in front of you by itself and listens for
+  no controller connected 20 seconds after the start or after the headset wakes up, the pairing comes up in front of you by itself and listens for
   one controller after the other; it goes once both are connected.
 
 After a short sleep of the headset the controllers reconnect by themselves; after hours asleep or off, press a
-button on each.
+button on each. A controller lying still for about 3 minutes switches itself off to save its battery, as on PICO OS:
+press its trigger to wake it.
 
 ## The lens distance
 
