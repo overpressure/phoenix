@@ -38,8 +38,9 @@ separately (`--edl-backend bkerler`: its `rl`, `r`, `w`, `--genxml`, `--memory=u
 on PATH or `--edl PATH`). A client that is not there is refused by name before anything is read or made. QFIL
 syntax is not supported.
 `overpressure device fetch-unlock-files` fetches the signed Firehose loader and the engineering ABL
-from PICO's public Neo 3 downloads and checks them by hash ([distribution.md](distribution.md)). No driver is
-installed automatically.
+from PICO's public Neo 3 downloads, or copies of them elsewhere, and checks them by hash
+([distribution.md](distribution.md)). Each file's sources are read fastest first; one that fails is left out for
+the run, and the fetch fails only when none gives the file. No driver is installed automatically.
 
 - If Windows turns bkerler's entrypoint symlink into a text file, use
   `--edl-script cache/edl-client/edl.py --edl-python cache/edl-venv/Scripts/python.exe` instead of `--edl`.

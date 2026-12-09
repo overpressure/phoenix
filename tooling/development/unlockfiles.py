@@ -2,7 +2,10 @@
 """The two files the unlock needs, from PICO's own public downloads for the PICO Neo 3.
 
 They stay out of the repository (docs/internals/distribution.md): each owner fetches them. Only the two members
-are read from the archives over HTTP ranges, a few MB out of about 5 GB, and checked by hash.
+are read from the archives over HTTP ranges, a few MB out of about 5 GB, and checked by hash. Each has several
+sources: PICO's archive on its hosts, copies of the archive elsewhere and the file itself, read fastest first, each
+one that fails left out for the run (overpressure's ota.read_pinned). PICO's certificate for static.us-pui expired
+on 2026-12-07: that host serves the same archive over plain HTTP, and the hash decides.
 """
 
 from __future__ import annotations
@@ -34,22 +37,36 @@ class UnlockFile(ota.PinnedMember):
     setting: str  #: the setting naming where it lives (assets/ by default)
 
 
+#: The PICO Neo 3 OTA that holds the engineering ABL.
+ABL_ZIP = "update_PicoNeo3_4.6.3-202203312043-RELEASE-user-neo3-b678-55ecdee5d1_SEKSA-B678.zip"
+#: A public PICO tools repository with the engineering ABL, at the commit that added it.
+TOOLS_REPOSITORY = (
+    "https://raw.githubusercontent.com/chaixshot/more-picohaxx-tool/623d5a444e7182da07067dbdb75113b4fb8b3bad"
+)
+#: The PICO Neo 3 package that holds the Firehose loader.
+LOADER_ZIP = "SEKSA-pico_rls_neo3-mol-tob-pui-4.8.0-20220622-falconcv3-user-20221017-225305-32g-b1981.zip"
+
 FILES = (
     UnlockFile(
         setting="engineering_abl",
-        url="https://zstatic.us-pui.picovr.com/syspackage_web/update_PicoNeo3_4.6.3-202203312043-RELEASE-user-neo3-"
-        "b678-55ecdee5d1_SEKSA-B678.zip",
+        url=f"https://zstatic.us-pui.picovr.com/syspackage_web/{ABL_ZIP}",
         member="firmware-update/abl.elf",
         size=151552,
         sha256=ENGINEERING_ABL_SHA256,
+        mirrors=(f"https://alistatic.pui.picovr.com/syspackage_web/{ABL_ZIP}",),
+        copies=(f"{TOOLS_REPOSITORY}/tools/engineering/abl.elf",),
     ),
     UnlockFile(
         setting="loader",
-        url="https://static.us-pui.picovr.com/SEKSA-pico_rls_neo3-mol-tob-pui-4.8.0-20220622-falconcv3-user-20221017"
-        "-225305-32g-b1981.zip",
-        member="SEKSA-pico_rls_neo3-mol-tob-pui-4.8.0-20220622-falconcv3-user-20221017-225305-32g-b1981/prog_firehose_ddr.elf",
+        url=f"https://static.us-pui.picovr.com/{LOADER_ZIP}",
+        member=f"{LOADER_ZIP.removesuffix('.zip')}/prog_firehose_ddr.elf",
         size=675320,
         sha256="d05711c81d07e426ab44a25dd9f4a391c0ddcbe251a935babb2532ca84ebdce1",
+        mirrors=(
+            f"http://static.us-pui.picovr.com/{LOADER_ZIP}",
+            # A driver site's copy of the same package.
+            f"https://fichiers.touslesdrivers.com/73482/{LOADER_ZIP}",
+        ),
     ),
 )
 
