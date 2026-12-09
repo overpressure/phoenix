@@ -1,10 +1,10 @@
 {
  "repository": "overpressure/linux",
- "tag": "phoenix/7.2-13",
- "commit": "c5afc400de1960bc9f75eec87630b954640b3ced",
+ "tag": "phoenix/7.2-14",
+ "commit": "c299c8148f92ef43b15c7e1c222a27b4243be247",
  "image": "ghcr.io/overpressure/builder:2026.11.16@sha256:28a94d24c806a861406a7b462f3da5e19df1b120cf5964ed641340855911712d",
  "files": {
-  "Image.gz": "b90ad87744f325c7faa04048eca6116956ecc607b5c22d2bae56c6ae82a38f4b",
+  "Image.gz": "c17f2106849a8f8890be78ea73c91fd820fc06fc9049bf87aa23258fa14c56ff",
   "sm8250-pico4-phoenix.dtb": "d084fcacf2960c4ba52f7479c530b2f073efa57dadd421e19fea1e0d01466e69",
   "config": "1a11b02cfcce1f6b937b1b2958fd9e9a9c0b5c0b26cc0da6f2bb6323b0f981e3",
   "version": "09c671222d5f2fced0b46bdcd76e4c98c55b06ab74f1847a95ceb88a61ac1049"
