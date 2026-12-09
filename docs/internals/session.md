@@ -150,7 +150,7 @@ Further adaptations:
 | [`steamvr.service` drop-in](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steamvr.service.d-50-pico4.conf) | `XRT_COMPOSITOR_SCALE_PERCENTAGE=100` | `driver_monado` recommends the panel's render size, not Monado's 140 % |
 | | `PICO4_FRAMES_AHEAD=1`, `PICO4_VSYNC_LEAD_US=5000` | the pacing of [SteamVR's display](#steamvrs-display) |
 | | `PICO4_LAZY_DEPTH_CLEAR=1` | the lens distortion pass clears its depth buffer only in the frames that use it ([SteamVR's display](#steamvrs-display)) |
-| | `ExecStartPre` `steamvr-settings` | the image's SteamVR settings into the user's file ([below](#steamvr-configuration)) |
+| | `Wants=`, `After=` [`pico4-steamvr-prepare.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-steamvr-prepare.service) | before each start: the shared memory ended processes left goes, and the image's SteamVR settings reach the user's file ([below](#steamvr-configuration)) |
 | | `ExecStop=-…vrstartup -shutdown` (exit status ignored) | at a session stop `vrserver` is often gone and the shutdown request exits 255; counted as failed launches, three in a row make Valve's `steamvr-health-check` reset the Steam installation. A crash still fails the unit |
 | [`/usr/bin/displays_turn_off_drm_master`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/displays_turn_off_drm_master) | does nothing | stands in for the Frame's tool that `steamvr.service` runs at `ExecStopPost` (a missing program fails the unit) |
 | [`pico4-kthread-priorities.service`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/pico4-kthread-priorities.service) | the Frame's values: `gpu-worker` and `crtc_event:N` SCHED_RR 99, `atomic-worker-N` 88, `spi0` and the soundwire interrupt threads 80; workqueues `msm`, `ring0`–`ring3`, `dsi_drm_work_0/1` priority 90 (Valve's `prio` attribute) | SteamVR's threads run at SCHED_RR 99 and would hold back their own submissions and flips; `ring0` at nice 0 delays the compositor's GPU jobs by up to 6 ms |
@@ -321,6 +321,17 @@ The session user's [steamvr.vrsettings](https://github.com/overpressure/packages
 The file lives on the data partition, copied from the image only on an install's first boot, and SteamVR
 rewrites it; [`steamvr-settings`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/steamvr-settings) sets every key
 of the image's copy (`/usr/share/pico4/steamvr.vrsettings`) in it before each start and keeps all others.
+It runs in `pico4-steamvr-prepare.service`, which `steamvr.service` waits for: Valve's unit starts SteamVR
+in an `ExecStartPre=` of its own, so a step added to its `ExecStartPre=` ran once `vrserver` and
+`vrcompositor` had read the file, and `vrserver` then wrote its own values back over the image's. A newer
+image's setting never took effect. Before it, [`shm-clean`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/shm-clean)
+removes the shared memory ended processes left in `/dev/shm`: a SteamVR restart ends the Steam client
+with Valve's session, and it leaves its buffers there (`u1000-Shm_*`, up to 60 MB a restart, a few
+hundred MB with a game running), in memory until the next boot; once `/dev/shm` is full, Steam and
+wineserver end with SIGBUS. It removes the session user's files that no process maps or holds open and
+that have not changed for a minute, and FEX's `fex-<pid>-stats` of ended processes, and nothing while a
+`vrcompositor` runs, whose maps its capabilities close to the user. The next Steam client is not running
+yet then, as Valve's `steam.service` starts after `steamvr.service`; it uses some of the same names again.
 [openvrpaths.vrpath](https://github.com/overpressure/packages/blob/main/phoenix/pico4-session/openvrpaths.vrpath) (in `~/.config/openvr`) registers
 `/usr/share/steamvr-monado` as an external driver, the runtime in `/opt/steamvr` and configuration and
 logs under `~/.local/share/Steam`; `steamvr_first_init.sh` keeps both files. `pico4-monado` installs
