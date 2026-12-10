@@ -268,7 +268,10 @@ device and that no bootloader starts any more. It runs `device restore-all --exe
 PICO4_ADB_SERIAL --edl-serial PICO4_EDL_SERIAL` as the first session after EDL was entered by hand, then resets the
 headset into PICO OS's first setup. Only that session's handshake names the serial: once a loader runs, later sessions
 name none, and the loader leaves a restart into a fresh EDL session undone after a session that read the partition
-tables. A headset whose loader runs already is refused; it goes off (power key held 10 s) and into EDL by hand again.
+tables, and on Linux the loader keeps running between sessions. A headset whose loader runs already is refused with
+nothing written and turned off (edl-ng's `reset --mode Off`); *Your backup over EDL* then asks for EDL mode by hand
+once more and runs again. One that does not turn off goes off by its power key (held 10 s). The task starts with
+EDL mode by hand when the headset is not in it, and its message is the device command's own `error:` line.
 `device restore-all` without `--execute` lists its writes and writes nothing. Before its first write it checks:
 
 - the backup against its manifest, and that it is the headset `PICO4_IDENTITY` describes;

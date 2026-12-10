@@ -921,6 +921,45 @@ class WorkflowTests(unittest.TestCase):
         ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == roles.START_RECOVERY else ""
         self.assertFalse(restore.debug_started(ctx))  # an earlier restore over EDL: the owner turns USB debugging on
 
+    def test_a_headset_turned_off_for_a_loader_still_running_goes_into_edl_by_hand_and_the_restore_runs_again(self):
+        # phoenix#144: on Linux the loader of an earlier session keeps running and names no serial; overpressure's
+        # device restore-all turns the headset off without writing, and the owner puts it into EDL mode afresh.
+        edl = [1]
+        restore = plan.Plan(HEADSET, root=Path("/nowhere"), computer=list, edl_count=lambda: edl[0])
+        tasks = {t.id: t for s in restore.restore_stages() for t in s.tasks}
+        ctx = mock.Mock()
+        ctx.recall.side_effect = lambda task: roles.EDL_ONLY if task == roles.START_RECOVERY else ""
+        ctx.instruct_until.side_effect = edl_by_hand(edl)
+        said = "device restore-all: the EDL device ran an earlier session's loader, which names no serial"
+
+        def turned_off(_argv: list[str]) -> str:
+            if ctx.run.call_count == 1:
+                edl[0] = 0
+                raise plan.Failed(said)
+            return ""
+
+        ctx.run.side_effect = turned_off
+        with (
+            mock.patch.object(plan.backups, "verified_partition", return_value=(Path("boot.img"), b"boot")),
+            mock.patch.object(plan.debugstart, "supported", return_value=True),
+        ):
+            tasks["restore-all"].run(ctx)
+        self.assertEqual(ctx.run.call_count, 2)
+        self.assertEqual([c.args[0].id for c in ctx.instruct_until.call_args_list], ["edl"])  # once, after the off
+        self.assertIn(said, ctx.note.call_args.args[0])
+        # A failure that leaves the headset in EDL mode stops there: the owner reads why, nothing runs again.
+        ctx.reset_mock()
+        edl[0] = 1
+        ctx.run.side_effect = plan.Failed("device restore-all: the EDL device is not the configured headset")
+        with (
+            mock.patch.object(plan.backups, "verified_partition", return_value=(Path("boot.img"), b"boot")),
+            mock.patch.object(plan.debugstart, "supported", return_value=True),
+            self.assertRaisesRegex(plan.Failed, "not the configured headset"),
+        ):
+            tasks["restore-all"].run(ctx)
+        self.assertEqual(ctx.run.call_count, 1)
+        ctx.instruct_until.assert_not_called()
+
     def test_a_headset_that_boots_back_into_fastboot_gets_its_stock_bootloader_first_from_edl(self):
         # #39: after an early stop every start ends in fastboot, so PICO OS's setup would wait for ever. overpressure
         # before 2026.12.0b3 records STOCK_STUCK there (later ones send it to EDL mode by hand); the PICO 4's plan

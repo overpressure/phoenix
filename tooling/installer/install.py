@@ -746,8 +746,9 @@ class Plan(roles.Roles[Settings]):
                         done=lambda ctx: (
                             ctx.recall(roles.START_RECOVERY) != roles.EDL_ONLY or ctx.completed("restore-all")
                         ),
-                        where="The headset is in EDL mode, its partitions written back up to where it stopped; what "
-                        "was written is read back. " + written,
+                        where="The headset is in EDL mode or turned off. Nothing is written before it is known to be "
+                        "yours; after that, its partitions are written back up to where it stopped, each read back. "
+                        + written,
                     ),
                     Task(
                         "system",
@@ -843,13 +844,26 @@ class Plan(roles.Roles[Settings]):
         engineering ABL, whose SELinux lets the owner's USB debugging choice be stored then (cycle.restore_all), and
         the bootloader step writes the backup's boot and ABL back. A boot image without one starts PICO OS the stock
         way, recorded, and the owner turns USB debugging on.
+
+        The headset must be in EDL mode entered afresh, whose first session names its serial. One that still runs an
+        earlier session's loader names none (on Linux every later session meets it): the device command writes
+        nothing and turns it off (overpressure's device restore-all), and the owner puts it into EDL mode again,
+        once. A headset still in EDL mode after a failure stays there, for the owner to read why.
         """
         _path, boot = backups.verified_partition(ctx.settings(Settings).path("backup"), "boot")
         debug = debugstart.supported(boot)
         if not debug:
             ctx.note(texts.NO_DEBUG_START, "warning")
         ctx.remember(DEBUG_START if debug else NO_DEBUG_START)
-        self.run_step(ctx, "restore-all")
+        self.edl_by_hand(ctx)  # a restore started again after it was turned off
+        try:
+            self.run_step(ctx, "restore-all")
+        except Failed as exc:
+            if self.edl_count() == 1:
+                raise
+            ctx.note(f"{exc} The restore starts again once the headset is in EDL mode.")
+            self.edl_by_hand(ctx)
+            self.run_step(ctx, "restore-all")
 
     def restore_system(self, ctx: Context) -> None:
         """Write PICO OS's system back, its first start a debug start where its boot image has one (debugstart).

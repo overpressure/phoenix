@@ -21,6 +21,7 @@ from devices.phoenix.tooling.installer import install
 from overpressure.api.v2 import REPO, look, recovery, roles
 from overpressure.api.v2 import headset as headsets
 from overpressure.api.v2.headset import Found
+from overpressure.api.v2.process import CommandFailed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -257,6 +258,28 @@ class CycleTests(HeadsetFixture):
             cycle.pass_progress("progress 42.0%: writing super (LUN 0)")
             cycle.pass_progress("edl-ng: 12345 sectors written")
         self.assertEqual(out.getvalue().splitlines(), ["progress 42.0%: writing super (LUN 0)"])
+
+    def test_why_the_device_command_stopped_is_the_cycle_s_own_message(self):
+        # phoenix#144: "python3 failed (1); see restore-all.log" named a log in the evidence the owner never sees.
+        self.edl = 1
+        said = "error: the EDL device ran an earlier session's loader, which names no serial: nothing was written"
+        failed = CommandFailed("python3 failed (1); see restore-all.log", f"progress 0%\n{said}\n")
+        c = self.make()
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(c, "write_backup", side_effect=failed),
+            self.assertRaises(RuntimeError) as stopped,
+        ):
+            c.restore_all()
+        self.assertEqual(str(stopped.exception), "device restore-all: " + said.removeprefix("error: "))
+        # One that said nothing keeps its own message.
+        failed = CommandFailed("python3 failed (1); see restore-all.log", "Traceback ...")
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            patch.object(c, "write_backup", side_effect=failed),
+            self.assertRaisesRegex(RuntimeError, "python3 failed"),
+        ):
+            c.restore_all()
 
     def engineering_abl(self, expected: bytes = b"engineering abl") -> Path:
         """Put an engineering ABL in place; .env's hash is @p expected's (another file's: a mismatch)."""
