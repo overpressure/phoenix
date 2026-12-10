@@ -49,8 +49,7 @@ setting “Sound Optimization” is on, its default. The device's ACDB entry fol
 equaliser, a compressor, a three-band compressor and a limiter. Its parameters are the module's enable and a
 resampler word; it has no volume table. `pico4-audiocal export` writes that device for the speakers;
 `--plain` writes the plain speaker device (15, topology 0x11000003, 1376 bytes), PICO OS's path with the setting
-off. PICO OS also sends the module the stream's volume in dB whenever it changes on the speakers; that feed is
-missing here, so the module keeps its configured start value (−6 dB).
+off.
 
 White noise at full volume, recorded by the microphone, through the SAMI device against the plain one:
 
@@ -60,6 +59,19 @@ White noise at full volume, recorded by the microphone, through the SAMI device 
 | 300–500 Hz | +3 to +5 dB |
 | 630 Hz–6 kHz | −3 to +2 dB |
 | 8–16 kHz | +7 to +12 dB |
+
+**The chain follows the volume.** PICO OS's volume listener sends the module the playback volume in dB whenever
+it changes on the speakers, and the loudness EQ's shelf follows it: up to +9 dB at low volumes, none at full volume.
+Here [`samivolume`](https://github.com/overpressure/packages/blob/main/phoenix/pico4-audio/samivolume), a user
+service started with PipeWire, follows PipeWire and does the same. Each running stream into the speakers' sink
+counts once, by its loudest channel times the sink's volume (PipeWire's linear amplitude, the cube of `wpctl`'s
+value). The streams combine as the root of their sum of squares, capped at 1, and the result becomes dB as PICO OS's
+HAL computes it: 20·log10(v·65535) − 96, truncated, from −96 to 0. While nothing plays nothing is sent. It sets the
+kernel's control `SAMI Volume` (the kernel commit “ASoC: qcom: q6calibration-pico4: the speakers' SAMI chain gets
+the volume, as from PICO OS's HAL”), which sends the value as the HAL does (module 0x11111800, parameter
+0x11111802, three characters such as `-06`) to the speakers' open path; a value set while they are closed goes out
+at their next open. At one playback volume, recorded by the microphone, the values −6, −14 and −40 raised 180–250 Hz
+by about 4, 6 and 17 dB against the value 0.
 
 **The card as the stock kernel runs it.** Every device path, with PICO's processing, runs at 16 bits (the kernel commit “ASoC: qcom: the DSP's stream and port as the stock kernel runs them”; the
 stock back end reads S16_LE although PICO OS's platform configuration names 24 for the speakers). The ADSP's 24-bit
