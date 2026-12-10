@@ -445,6 +445,22 @@ class Cycle(Headset):
             )
             raise RuntimeError(msg)
         usbaccess.require(qualcomm.EDL_MODE, USB_MODES, self.clock)
+        try:
+            self.write_backup(images)
+        except RuntimeError as exc:
+            # Why it stopped is the device command's last error line, in its log beside the evidence: the owner
+            # sees only this message (the installer's log names the program, and the evidence is not shown).
+            said = [line for line in str(getattr(exc, "output", "")).splitlines() if line.startswith("error:")]
+            if not said:
+                raise
+            msg = f"device restore-all: {said[-1].removeprefix('error:').strip()}"
+            raise RuntimeError(msg) from exc
+        self.edl("reset", "--mode", "Reset", log="reset-final")
+        self.drain()  # Linux: the loader resets only once its last message is read
+        print("   written back and read back; PICO OS starts its first setup", flush=True)
+
+    def write_backup(self, images: list[str | Path]) -> None:
+        """Run device restore-all: the whole backup over EDL, @p images in place of the backup's, each read back."""
         self.run(
             [
                 sys.executable,
@@ -468,9 +484,6 @@ class Cycle(Headset):
             log=self.folder / "restore-all.log",
             on_line=pass_progress,  # each partition as it goes: the installer shows how far it is
         )
-        self.edl("reset", "--mode", "Reset", log="reset-final")
-        self.drain()  # Linux: the loader resets only once its last message is read
-        print("   written back and read back; PICO OS starts its first setup", flush=True)
 
 
 def main(argv: list[str] | None = None) -> int:

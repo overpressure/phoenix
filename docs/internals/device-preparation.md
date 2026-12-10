@@ -355,7 +355,9 @@ overpressure device restore-all --identity backup/phoenix/device.json --backup b
 The preview lists each `write-sector` and writes nothing. `--execute --confirm-device ADB_SERIAL --edl-serial
 EDL_SERIAL` checks the backup, the serial in edl-ng's handshake and each LUN's size, then writes LUN by LUN, every
 write read back into `--work` (`out/restore-all`, never inside the backup); `userdata` and `metadata` get zeros at
-their start. A difference stops with the headset in EDL mode; it stays there afterwards too.
+their start. A difference stops with the headset in EDL mode; it stays there afterwards too. A headset whose
+session names no serial runs an earlier session's loader: nothing is written, it is turned off (`reset --mode
+Off`), and EDL by hand gives the first session again.
 
 ### The bootable LUN
 
