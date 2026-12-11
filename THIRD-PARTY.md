@@ -31,11 +31,11 @@ The project's packages (Monado with the PICO 4's driver, Basalt, gamescope, hexa
 plugin, GTK 2, MangoHud and others) and the PICO 4's image definition are their own repository,
 [overpressure/packages](https://github.com/overpressure/packages), whose THIRD-PARTY.md lists the material
 from other projects and the project's own code under their licenses. `userspace/packages.json` pins its
-release `2026.12.5`, which carries the complete sources of its GPL and LGPL packages.
+release `2026.12.6`, which carries the complete sources of its GPL and LGPL packages.
 
 ## The kernel
 
 Valve's Linux kernel with the project's changes is its own repository,
 [overpressure/linux](https://github.com/overpressure/linux) (GPL-2.0-only, unless a file states another
-license). `kernel.json` pins its release `phoenix/7.2-14`, whose binaries the project publishes there
+license). `kernel.json` pins its release `phoenix/7.2-15`, whose binaries the project publishes there
 with their source: Valve's commit `e5fd17767590` and the project's commits on it.
