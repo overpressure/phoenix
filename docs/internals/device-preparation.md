@@ -107,9 +107,12 @@ overlay in `dtbo`. The ABL is not among them: the install replaces it with the e
 
 **The backup against PICO's build.** Each entry in `firmware.json` names its build's whole fingerprint (a PICO 4
 build has its own: `smartcm.` and the build's time). After the backup, the install looks the headset's fingerprint up
-there and compares the first bytes of the backup's `xbl`, `xbl_config`, `aop`, `tz`, `hyp`, `abl`, `dtbo`, `vbmeta`,
-`vbmeta_system`, `boot` and `recovery` with the size and SHA-256 its rescue pins for PICO's image of each
-(`tooling/stock/knowngood.py`, `overpressure.stockcheck`). The log, which *Save logs* brings, names the build and every
+there and compares the first bytes of every partition PICO's package writes with the size and SHA-256 of PICO's
+image of it (`tooling/stock/knowngood.py`, `overpressure.stockcheck`): `xbl`, `xbl_config`, `aop`, `tz`, `hyp`, `abl`,
+`dtbo`, `vbmeta`, `vbmeta_system`, `boot` and `recovery` by the rescue's pins; `devcfg`, `cmnlib`, `cmnlib64`,
+`imagefv`, `qupfw`, `dsp`, `modem` and `bluetooth` by the entry's `check`; and `system`, `vendor`, `product` and
+`odm` in `super`, read through its own metadata, against the images the package's block lists rebuild (`check`,
+`within`). On a PICO 4 on 5.13.7 global seko every one of them matched. The log, which *Save logs* brings, names the build and every
 partition that differs or is missing. For now a mismatch only warns (`STOCK_MISMATCH_STOPS`), and a build without an
 entry is not compared, with a warning; once installs in the field show no false alarm, a mismatch stops the install
 before anything is written (overpressure/overpressure#38). The backup slots (`xblbak` and the others) are not

@@ -196,8 +196,8 @@ STOCK_GOES_ON = (
 
 
 def stock_matches(build: str) -> str:
-    """Return the note for a backup whose boot chain, boot and recovery are PICO's own @p build."""
-    return f"Your headset's boot chain, boot and recovery are PICO's own PICO OS {build}."
+    """Return the note for a backup whose PICO OS partitions are PICO's own @p build."""
+    return f"Your headset's PICO OS partitions are PICO's own PICO OS {build}."
 
 
 def stock_differs(build: str, differs: tuple[str, ...], missing: tuple[str, ...]) -> str:

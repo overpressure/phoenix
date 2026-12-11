@@ -2,7 +2,7 @@
  "codename": "phoenix",
  "name": "PICO 4",
  "version": "2026.12.0b5.dev0",
- "api": "2.5",
+ "api": "2.6",
  "flavours": ["steamos", "overpressure-os"],
  "commit": "$Format:%H$",
  "date": "$Format:%ct$"
