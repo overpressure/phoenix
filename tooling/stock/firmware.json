@@ -177,6 +177,7 @@
     "5.13.7-global-seko": {
       "build": "b9665",
       "oem_state": true,
+      "fingerprint": "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/smartcm.1761817909:user/dev-keys",
       "url": "https://lf-stone-iot-va.dlpicovr.com/obj/stone-iot-us/5.13.7-202510301735-RELEASE-user-phoenix-b9665-42be801fae.zip",
       "mirrors": [
         "https://lf-stone-iot-my.dlpicovr.com/obj/stone-iot-my/5.13.7-202510301735-RELEASE-user-phoenix-b9665-42be801fae.zip",
@@ -362,6 +363,7 @@
     "5.13.7-cn-seko": {
       "build": "b9650",
       "oem_state": true,
+      "fingerprint": "Pico/Phoenix/PICOA8110:10/5.13.7/smartcm.1761755159:user/dev-keys",
       "url": "https://lf-iot-ota.picovr.com/obj/iot-ota/5.13.7-202510300008-RELEASE-user-phoenix-b9650-de69e61ba0.zip",
       "zip_size": 3845747804,
       "zip_md5": "de69e61ba09344df6303bcd2ccd5f07a",
@@ -443,6 +445,7 @@
     "5.13.7-cn-sek": {
       "build": "b9651",
       "oem_state": false,
+      "fingerprint": "Pico/Phoenix/PICOA8110:10/5.13.7/smartcm.1761755596:user/dev-keys",
       "url": "https://lf-iot-ota.picovr.com/obj/iot-ota/5.13.7-202510300015-RELEASE-user-phoenix-b9651-cb5ad9d7db.zip",
       "zip_size": 3845798940,
       "zip_md5": "cb5ad9d7db168c019f40c3dd8b39e8f6",
@@ -524,6 +527,7 @@
     "5.13.3-global-seko": {
       "build": "b9480",
       "oem_state": true,
+      "fingerprint": "Pico/Phoenix_ovs/PICOA8110:10/5.13.3/smartcm.1751476389:user/dev-keys",
       "url": "https://static.us-pui.picovr.com/5.13.3-202507030112-RELEASE-user-phoenix-b9480-6746cfb44c.zip",
       "mirrors": [
         "https://lf-stone-iot-va.dlpicovr.com/obj/stone-iot-us/5.13.3-202507030112-RELEASE-user-phoenix-b9480-6746cfb44c.zip",
@@ -609,6 +613,7 @@
     "5.13.3-global-sek": {
       "build": "b9479",
       "oem_state": false,
+      "fingerprint": "Pico/Phoenix_ovs/PICOA8110:10/5.13.3/smartcm.1751474899:user/dev-keys",
       "url": "https://static.us-pui.picovr.com/5.13.3-202507030047-RELEASE-user-phoenix-b9479-aa79997682.zip",
       "mirrors": [
         "https://lf-stone-iot-va.dlpicovr.com/obj/stone-iot-us/5.13.3-202507030047-RELEASE-user-phoenix-b9479-aa79997682.zip",

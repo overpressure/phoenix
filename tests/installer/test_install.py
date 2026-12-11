@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 from unittest import mock
 
 from devices.phoenix.tests.stock.test_debugstart import stock_boot
@@ -19,10 +20,10 @@ from devices.phoenix.tooling.installer import install as plan
 from devices.phoenix.tooling.installer import texts
 from devices.phoenix.tooling.stock import debugstart
 from overpressure.api.v2 import backup as backups
-from overpressure.api.v2 import doctor, recovery, roles, tools, usbaccess, wifi
+from overpressure.api.v2 import doctor, recovery, roles, stockcheck, tools, usbaccess, wifi
 from overpressure.api.v2.doctor import Check
 from overpressure.api.v2.headset import BackupSet
-from overpressure.api.v2.install import Ask, Context, Engine, Stage, Task
+from overpressure.api.v2.install import Ask, Context, Engine, Failed, Stage, Task
 from overpressure.api.v2.process import until
 
 if TYPE_CHECKING:
@@ -223,6 +224,27 @@ class PlanTests(unittest.TestCase):
     def yes(*ids: str) -> dict[str, dict]:
         return {i: {"answer": i, "accepted": True, "values": {}} for i in ids}
 
+    def stock_backup(self, partitions: dict[str, bytes]) -> tuple[Context, Recorder]:
+        """Save an identity and a backup of @p partitions; return a stock check's context and what it showed."""
+        self.backup.mkdir(parents=True, exist_ok=True)
+        record = {"schema": 1, "serial": ADB, "fingerprint": FINGERPRINT.format("5.13.7"), "oem_state": "true"}
+        record |= {"chip_id": 1234567, "model": "PICO 4", "ddr_type": "DDR4"}
+        self.identity.write_text(json.dumps(record), encoding="utf-8")
+        for name, data in partitions.items():
+            (self.backup / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.backup / name).write_bytes(data)
+        files = {name: backups.digest(self.backup / name) for name in partitions}
+        (self.backup / "manifest.json").write_text(json.dumps({"schema": 1, "files": files}), encoding="utf-8")
+        ui = Recorder({})
+        engine = Engine(HEADSET.info, (), ui, root=self.root / "out" / "install", env=self.env)
+        self.addCleanup(engine.close_logs)
+        task = Task("stock-check", "T", lambda _ctx: None)
+        return Context(engine, Stage("prepare", "S", "", (task,)), task), ui
+
+    @staticmethod
+    def shown(ui: Recorder, event: str) -> list:
+        return [(e["level"], e["text"]) if event == "note" else e["line"] for e in ui.events if e["event"] == event]
+
     # -- the tests -------------------------------------------------------------------------------
     def test_the_stages_and_their_tasks(self):
         stages = self.plan.stages()
@@ -235,7 +257,7 @@ class PlanTests(unittest.TestCase):
                 ["tools", "unlock-files", "doctor", "prefetch"],
                 ["find", "identity"],
                 # The images take the backup's boot and recovery: after the backup, before the flash.
-                ["consent", "backup", "stage-abl", "unlock", *images, "flash"],
+                ["consent", "backup", "stock-check", "stage-abl", "unlock", *images, "flash"],
                 # The install's two halves; the checks are a workflow of their own, which the finished page offers.
                 ["wifi", "ssh-key", "system", "install", "wifi-profile"],
             ],
@@ -248,7 +270,7 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(all(t.done is not None for t in stages[2].tasks if t.id in images))
         self.assertTrue(all(t.where for s in stages[1:] for t in s.tasks))
         reset = plan.Plan(HEADSET, factory_reset=True).stages()[2]
-        self.assertEqual([t.id for t in reset.tasks][3:5], ["unlock", "reset"])
+        self.assertEqual([t.id for t in reset.tasks][4:6], ["unlock", "reset"])
         self.assertTrue(HEADSET.install_plan())
 
     def test_a_headset_prepared_already_goes_on_with_the_install_without_pico_os(self):
@@ -655,6 +677,53 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(any("EDL backup" in line for line in logged))
         self.assertFalse(any("build container" in line for line in logged))  # the headset builds the system
         self.assertFalse(any("UsbDk" in line for line in logged))
+
+    # -- the backup against PICO's own build (overpressure#38) --------------------------------------
+    STOCK_IMAGES: ClassVar[dict[str, bytes]] = {"aop": b"PICO's aop " * 40, "boot": b"PICO's boot " * 90}
+
+    def stock_pins(self) -> tuple[str, tuple[stockcheck.Pin, ...]]:
+        pins = [stockcheck.Pin(n, len(i), hashlib.sha256(i).hexdigest()) for n, i in self.STOCK_IMAGES.items()]
+        return "5.13.7-global-seko", tuple(pins)
+
+    def test_a_backup_of_picos_own_build_is_told_so(self):
+        ctx, ui = self.stock_backup(
+            {
+                "lun4/aop.bin": self.STOCK_IMAGES["aop"] + bytes(512),
+                "lun4/boot.bin": self.STOCK_IMAGES["boot"] + bytes(512),
+            }
+        )
+        with mock.patch.object(plan.knowngood, "pins", return_value=self.stock_pins()) as pins:
+            self.plan.stock_check(ctx)
+        pins.assert_called_once_with(FINGERPRINT.format("5.13.7"))
+        self.assertIn("stock check: 5.13.7-global-seko: 2 of 2 match", self.shown(ui, "log"))
+        self.assertEqual(self.shown(ui, "note"), [("info", texts.stock_matches("5.13.7-global-seko"))])
+
+    def test_a_backup_that_is_not_picos_build_warns_and_the_install_goes_on(self):
+        ctx, ui = self.stock_backup({"lun4/aop.bin": b"changed " + self.STOCK_IMAGES["aop"]})
+        with mock.patch.object(plan.knowngood, "pins", return_value=self.stock_pins()):
+            self.plan.stock_check(ctx)
+        self.assertIn(
+            "stock check: 5.13.7-global-seko: 0 of 2 match; differ: aop; not in the backup: boot", self.shown(ui, "log")
+        )
+        text = texts.stock_differs("5.13.7-global-seko", ("aop",), ("boot",))
+        self.assertEqual(self.shown(ui, "note"), [("warning", f"{text} {texts.STOCK_GOES_ON}")])
+        self.assertIn("aop differs from PICO's own package; the backup holds no boot", text)
+
+    def test_once_it_stops_a_mismatch_stops_before_anything_is_written(self):
+        ctx, ui = self.stock_backup({"lun4/aop.bin": b"changed " + self.STOCK_IMAGES["aop"]})
+        with (
+            mock.patch.object(plan.knowngood, "pins", return_value=self.stock_pins()),
+            mock.patch.object(plan.Plan, "STOCK_MISMATCH_STOPS", new=True),
+            self.assertRaises(Failed) as stopped,
+        ):
+            self.plan.stock_check(ctx)
+        self.assertIn("aop differs", str(stopped.exception))
+        self.assertEqual(self.shown(ui, "note"), [])
+
+    def test_a_build_without_known_images_is_not_compared(self):
+        ctx, ui = self.stock_backup({})
+        self.plan.stock_check(ctx)  # firmware.json has no build with the test's fingerprint
+        self.assertEqual(self.shown(ui, "note"), [("warning", texts.stock_unknown(FINGERPRINT.format("5.13.7")))])
 
 
 class AfterInstallTests(unittest.TestCase):

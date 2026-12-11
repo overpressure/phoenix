@@ -15,10 +15,10 @@ the EDL backup's LUNs, the unlock's fastboot serial and the Wi-Fi profile.
 2. connect: developer mode and USB debugging (an action ask), exactly one adb device, its
    identity (device probe), firmware and panel; an unverified one is refused here.
 3. prepare (writes): one data-loss consent, the EDL backup (printgpt for the LUNs and the EDL
-   serial, device backup, verify-backup), the engineering ABL (dev stage-abl), the unlock
-   (device unlock), the images from the backup's boot and recovery (recovery ramdisk image, Valve's
-   kernel, dev image, boot image; each skips when its output is there), overpressure's recovery
-   (dev flash, dev connect).
+   serial, device backup, verify-backup), the backup against PICO's own build (stock-check), the
+   engineering ABL (dev stage-abl), the unlock (device unlock), the images from the backup's boot and
+   recovery (recovery ramdisk image, Valve's kernel, dev image, boot image; each skips when its output
+   is there), overpressure's recovery (dev flash, dev connect).
 4. install: Wi-Fi and the owner's SSH key (forms, optional), dev install in its two halves (the
    headset builds the system; then boot, keys, PICO OS's files and the start), the Wi-Fi profile over
    SSH (the password on stdin only), then "unplug it and put it on".
@@ -50,7 +50,7 @@ from devices.phoenix.tooling import ADB_MODE, FASTBOOT_MODE, GADGET, USB_MODES, 
 from devices.phoenix.tooling import doctor as checks
 from devices.phoenix.tooling import kernel as pinned_kernel
 from devices.phoenix.tooling.development import device, devloop, unlockfiles
-from devices.phoenix.tooling.stock import debugstart, image
+from devices.phoenix.tooling.stock import debugstart, image, knowngood
 from overpressure.api.v2 import (
     REPO,
     android,
@@ -59,6 +59,7 @@ from overpressure.api.v2 import (
     qualcomm,
     recovery,
     roles,
+    stockcheck,
     usbaccess,
     usblink,
 )
@@ -164,6 +165,9 @@ class Plan(roles.Roles[Settings]):
     BACK_IN_FASTBOOT_SECONDS = BACK_IN_FASTBOOT_SECONDS
     EDL_SECONDS = EDL_SECONDS
     LINK_LOST_WHERE = texts.LINK_LOST_WHERE
+    #: Whether a backup that is not PICO's own build stops the install (stock_check): not yet, it warns until
+    #: installs in the field show the check gives no false alarm (overpressure#38).
+    STOCK_MISMATCH_STOPS = False
 
     def __init__(  # noqa: PLR0913  # the headset; where things live and the host's hooks keyword-only for tests
         self,
@@ -500,6 +504,30 @@ class Plan(roles.Roles[Settings]):
     def verify_backup(self, ctx: Context, folder: Path) -> None:
         """Check every file of the backup in @p folder (device verify-backup)."""
         ctx.run(self.command("device", "verify-backup", "--backup", folder))
+
+    def stock_check(self, ctx: Context) -> None:
+        """Compare the backup's boot chain, boot and recovery with PICO's own package of the headset's build.
+
+        A build firmware.json lacks is not compared; a mismatch warns (STOCK_MISMATCH_STOPS), and the log, which
+        Save logs brings, names the build and every partition.
+        """
+        fingerprint = self.saved_identity(ctx).get("fingerprint", "")
+        found = knowngood.pins(fingerprint)
+        if found is None:
+            ctx.log(f"stock check: no known-good images of {fingerprint}")
+            ctx.note(texts.stock_unknown(fingerprint), "warning")
+            return
+        build, pins = found
+        ctx.progress(None, f"Comparing the backup with PICO OS {build}")
+        result = stockcheck.check(ctx.settings(Settings).path("backup"), build, pins)
+        ctx.log(f"stock check: {result.summary()}")
+        if result.ok:
+            ctx.note(texts.stock_matches(build))
+            return
+        text = texts.stock_differs(build, result.differs, result.missing)
+        if self.STOCK_MISMATCH_STOPS:
+            raise Failed(text, texts.NOTHING_CHANGED + " PICO OS keeps running as it is.")
+        ctx.note(text + " " + texts.STOCK_GOES_ON, "warning")
 
     def mcu_settled(self, ctx: Context, settings: localconfig.Settings) -> None:
         """Wait until PICO OS is through with the lens and fan MCU, before the headset leaves it (device.wait_mcu)."""
@@ -1107,6 +1135,14 @@ class Plan(roles.Roles[Settings]):
                 where="Your headset may be in EDL mode (its lenses stay dark); nothing was written to it. Keep "
                 "the cable in and start the installer again: it goes on from there. To return to PICO OS "
                 "instead, hold the power button for about 10 s.",
+            ),
+            Task(
+                "stock-check",
+                "Compare the backup with PICO's build",
+                self.stock_check,
+                "under a minute",
+                done=self.prepared,
+                where=texts.UNCHANGED,
             ),
             Task(
                 "stage-abl",
