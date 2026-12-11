@@ -188,3 +188,28 @@ DEBUGGING_LOST = (
     "USB debugging did not stay on in PICO OS. Turn it on in Developer settings (Settings, General, About: tap the "
     "software version seven times; then Developer, USB debugging)."
 )
+#: The stock check's notes (Plan.stock_check): the backup against PICO's own package of the headset's build.
+STOCK_GOES_ON = (
+    "The install goes on for now. Please save the logs (Save logs) and report this: it tells a changed headset from "
+    "a gap in the check."
+)
+
+
+def stock_matches(build: str) -> str:
+    """Return the note for a backup whose boot chain, boot and recovery are PICO's own @p build."""
+    return f"Your headset's boot chain, boot and recovery are PICO's own PICO OS {build}."
+
+
+def stock_differs(build: str, differs: tuple[str, ...], missing: tuple[str, ...]) -> str:
+    """Return the note for a backup that is not PICO's own @p build: the partitions that differ or are missing."""
+    found = []
+    if differs:
+        found.append(f"{', '.join(differs)} {'differs' if len(differs) == 1 else 'differ'} from PICO's own package")
+    if missing:
+        found.append(f"the backup holds no {', '.join(missing)}")
+    return f"Your backup is not PICO's own PICO OS {build}: {'; '.join(found)}."
+
+
+def stock_unknown(fingerprint: str) -> str:
+    """Return the note for a build the installer knows no images of: the backup is not compared."""
+    return f"The installer knows no images of PICO OS {fingerprint}, so your backup is not compared with PICO's own."
