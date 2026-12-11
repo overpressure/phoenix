@@ -90,6 +90,60 @@
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
         }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "3a2f7da494a3094c4d066c175c83970ee1ec8ff37716c225c329189c743df1c4"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "899bf1a075402100e290db5b864d11f68cadac8c69d0c5dc6b2ec09cba3b4ca8"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "c2b988d5b262d9c238757390c28327ceb71f99f0eaaf05cb7b13c3c13373a9ac"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "dc31c45a6e6f72192e1c6915f1202532146fbe7ec92b5c5c2c0a3621c85e496f"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "ea09a75f4139dd3ff2b397d268a25b6d1c02cefa9c2689058624e7086743c4df"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "e8a2eb5b3de55485bed7f898904a26d0819fde4ac1caeca0d2642cc20af5e2e0"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "c881abc97dd3a6afdb54f38e85e51fd71d870fba03987060096deb85442ff562"
+        },
+        "system": {
+          "size": 5704593408,
+          "sha256": "238d943cf790dfe19b1e0d7faa4eec6bd08ba9f64d58a4d56e6562744a2bc3da",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931987456,
+          "sha256": "30e11feac50fe0c19cc68cb962987daa68197b51081fad3d0cf5c38ab110005e",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "7da139f3faab5f0b1b463f403f0e672a83ef1102673f6a85a3862c049900f26d",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "c60655afbb72565c5542fa28d9ce1d6f5fdc3143b9c11d6909775b9513bf14e9",
+          "within": "super"
+        }
       }
     },
     "5.13.8-global-sek": {
@@ -171,6 +225,60 @@
         "odm.transfer.list": {
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
+        }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "7d17ec3ecb28314245a3aca234c499e6e469409a7ccfb67f1a1cef0e44837f8c"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "6b6d1aaf284603747ee79ee88b6ca9ec6c118e789fa1d1102a3396067b25cc1e"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "c8374be9207e4a3006c6f783a119dfc803bdec0962f800eb0378709e10093d2a"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "a889fd3756daf871f09cbb872789a67f5ed5190d70a8db146cc0468f44cdb5b1"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "7777d69c5d9bd4ad5ccebe5897d840ded4b91787afcc3f0fe81a5ce12370d8f0"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "90aeaf5e25deae62e7d4911aeabb1b14cf9dc4c8b9c219ef8409a0a7fe01db4d"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "0cf81f99248aae097b1315cd650ac0fb083a012f6154b66398487d22eaab98b0"
+        },
+        "system": {
+          "size": 5704597504,
+          "sha256": "8d9b7c9a90c87fcb5a06c6e0d23c16c4e2159faf7ae7c7c6c621402c9fc69ee8",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931971072,
+          "sha256": "7e8991dc439af936ef4bb9898cb7cc5d05ad93068b820f757a0d06bcdb4adbee",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "acb0abd3a9a152b431cb54b2aa379a1d0a20e349bf13e0ed2bed2de3ed6ec1fe",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "123bb38ca6430752b7fe9f5e376d16f58c471072b0fa4489abf55ef1451b9135",
+          "within": "super"
         }
       }
     },
@@ -273,6 +381,60 @@
           "size": 257866,
           "sha256": "ff92b96e3c88ece00c9dd92ae100c08989cca3a7e710e2710dd761e7e529c9ea"
         }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "10693a098c72208c66880beca1dd6fa0de46a2cdbbbdb049a75c39067ced47f1"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "7146ffb86adc2c3c06d4c325a4ee56c55f28c1aba159944c5f66321b2b4bdae0"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "62c5929aa63e7a7122bfc18913a5d2da4776c105e34cd34bcb0d07b5b280b45d"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "9c0689e179eeb6c8d80ef42a5c6cc43f23069f85953f4e35d3fde22b04c269b4"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "d1bbbf95c07f1f3881475e34f4b3ea43a8d69cdc54f99db43b9f1eaf38781ee5"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "3a3fac06767026dfdd5c5fbd117dd234268f8428b9409bfb5f0eb3a873955e54"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "07c4377ac23af2f256e94946315833d5aab1266197a6a39830deed9fa8800844"
+        },
+        "system": {
+          "size": 5704732672,
+          "sha256": "f61a27aa0ab0a91883e7d6f44b30609cc918fc293083a405f0f39110d76266f2",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931934208,
+          "sha256": "e12a4ce704c74fe31383c09b95c9e84754aba42c0a1c5288e710c2384d8cb8a9",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "c0b6558387141b4c2bedbe92b3d6dba8f02fd9aa98c90ead2b123d35d3369e0f",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "af4ae71998ea03ba0a6c9b1bcecc0d9daf0e534de2bed2f10bd8749b9c6a6e77",
+          "within": "super"
+        }
       }
     },
     "5.13.7-global-sek": {
@@ -358,6 +520,60 @@
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
         }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "17db3cfc063557cc3acfa06f47627c968bc657824345b0af33a56c158fc74b9e"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "3ff845b76af24b7cad2e42a4eac6b52d06145b33b4dd20ded82dfe6c3b8aab6d"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "6e7ae2bbe6bfbb51b8f199b5a9e25898aab274cfe5d3823af4fc29eadebfa24e"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "c2ff7eaf28859634ee08382a3c386ded0fa1b2349e56c67fa27b2b988a918a96"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "8ea6b40f361364e90b22acbb44216ccb5b2274456b07e96bd5be2e1ede2ed23a"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "200f6650f590466714cd26eba86d873e27201bad9ebdcba985fc89e0721d5a5a"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "9647a239968f56dec826ad54e2d42a82171f3d236a356ee6dc631564de41442f"
+        },
+        "system": {
+          "size": 5704716288,
+          "sha256": "aad7f7810d726b96730de540885ea4c217e535668ce222ffacad8eb115cd135b",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931594240,
+          "sha256": "787d096798eab801b0e765ff9984678ae3ffb4e6d85b4b87ad6ae566cbda01eb",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "c00dd2a24ee677ae43fcf85f5ea8e092747f78dd688c08e71fca8104d2b229c4",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "bc521a14622d1dc7dcf0efd7002e39f4afe216bfdd38a03821b22be6a693811c",
+          "within": "super"
+        }
       }
     },
     "5.13.7-cn-seko": {
@@ -440,6 +656,60 @@
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
         }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "2758b1bbc23da0922d16b04e1cf922ffbfe247f6bc1300c42a4850d56bb2771b"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "a8ed0c25764e1c83c466b610ad5f4fba36163fec646bd67118d660de048c01c6"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "1c4f0539e77c1cb2173abe2bb612b879dd20f4880444c7c435a7d43d07c11bbc"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "3a4cc6f4fe15dd0aa3be6e5f27dac5a48dbb7f75bc0161f1cf4da8a960ccdb99"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "ba34d10715484907a0c3978c91be4d885370cde359beafa68bb417a2749fa9e4"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "2378468846582b7d427275e12967d6d8dcff0ec424e80f2b678a57a4f4d850be"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "828d1996f2d036f884af635e6f0700ac951eafcb8b757751a3b7010fe73abeec"
+        },
+        "system": {
+          "size": 5886251008,
+          "sha256": "bc0509e269fd050f3ac83528fd788298b36d2f72ec67f102097587d5ed225c06",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931991552,
+          "sha256": "54b7412bfa1b5b3dc71702550ca0f2ea4468bd48b5285b4a346e2e3f747e45af",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "583083a17980922ffda645bdab6979ac9c07f327efa9a707f727c66430fd9847",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "d03466d9fda00359ac1b4f01f1cc49cd0ea988b65f33d1fc054570cafe93bc9b",
+          "within": "super"
+        }
       }
     },
     "5.13.7-cn-sek": {
@@ -521,6 +791,60 @@
         "odm.transfer.list": {
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
+        }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "650f739f9ac32e1ecee4b21be04530e4beab4177dfb499c4174e7f3b176b5c9a"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "cc64fe8077e19e734dee7e9fa82621ee88b3bcb19f7f21d83dd5778575dc2273"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "f886ea2ce1f3968e3feb1c749fd1229d9aec3e10b6db046c9d408d80505ee7d8"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "ce785aadca743e1d67e091cb0b3713b889f4247d87f2bc2599abf5b30aca1535"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "c03cc66bc7cdf0e83dc3b457c2d47366e5c14cfaf5eb81171707d5f6a2f5048f"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "05b8b60b882688c1dfad6122c8871fdbeb29cc7319d29f205a157918ce82887f"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "c3244688e957ede4147fed36037d20ae5e23e835edc2233b5ca1757381f66a73"
+        },
+        "system": {
+          "size": 5886263296,
+          "sha256": "6863cb1d466191c07943f775c51b62d32054644963bd5194f1e3600d2d77fcd1",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 931160064,
+          "sha256": "2de5de9f50b8c6d55ce5ce85632ebdedf484d02e5b57e134376ab7f57d92f809",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "e85fb346aa2569e11c6faf4447f38ea0dbdbf96709b16d2dbbab6310c38e6774",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "f642759553f77f97779aa90a0dab22cbca84598a1fc472bf8173f5dc71b8a130",
+          "within": "super"
         }
       }
     },
@@ -608,6 +932,60 @@
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
         }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "6e8cfb0dfcaf112b35238556f5d54aeb702a9ecf28bceea31f4cd503ff51cc57"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "e83e4aa6577cb44d26776fa6a12c1bf231ddafb9fbb035b279236cb919f19031"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "1f1bd9f06652a69bf59dfadd37046328901567608de62f58da4afdcd43160de2"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "4e2ed2b54be4320d7c80a6da25a5c61bc7d7d5d1957d6453acd70b4696346a15"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "07e0f35cfc0a08e1bf7367528a70e5265495bdd136756e3adc7d8277a973a0b3"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "a548360aae8e2d6b4bf14c5906c75de4197928864b297d13d189681d5c18cc49"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "9df9e4e66b2c6fe425c218e8536332b3f1e9dd8ffe40c30201986b7129ef736f"
+        },
+        "system": {
+          "size": 5706272768,
+          "sha256": "463a512c91803da115b9c5c57dec7dcb02628562d712a473312d64f6aec9a1aa",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 786583552,
+          "sha256": "6ec272f83c74f82f8acb244027d5221ff8714b43809a2ebcf30a5848c63988ac",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "3c72f67c16b17b26af406b4e6aa06d9df5a4076ecdd8b5cb64b2323cdc21194e",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "afff10ed2cfbc67496c7cd00a4c7648d73faa980c2170a7b6ad695c8cd5839b4",
+          "within": "super"
+        }
       }
     },
     "5.13.3-global-sek": {
@@ -693,6 +1071,60 @@
         "odm.transfer.list": {
           "size": 149,
           "sha256": "60492ae624d2771be42bf9287ddb4cfd21bf9c78020c29d728e946e1e085ad5d"
+        }
+      },
+      "check": {
+        "devcfg": {
+          "size": 53356,
+          "sha256": "eaebad08a437fe906b16d69f55b6ce8b1b6c033eeb600d63e81274e32fc7ce56"
+        },
+        "cmnlib": {
+          "size": 398512,
+          "sha256": "cbb155db29a7dd500ca4b67fff8ba39dd54d7775fc4935ce737853d2a5f9641b"
+        },
+        "cmnlib64": {
+          "size": 516160,
+          "sha256": "9892d57ef5f0a7aa324d43f807bd6b285fadc61ab176f2084d719616f629ceec"
+        },
+        "imagefv": {
+          "size": 77824,
+          "sha256": "07b55a4a0f20df9f3cc196e80b669ae6293c9bf96223c033d9bc6d88eccd5f6c"
+        },
+        "qupfw": {
+          "size": 53647,
+          "sha256": "331d679b5876f668ba36b51f630d1b51de8369e17ff564e265ad38974cbaf249"
+        },
+        "dsp": {
+          "size": 67108864,
+          "sha256": "da7fe8ac70eca1e38389ff7291f72f693a393b25256198681e658209115437d7"
+        },
+        "modem": {
+          "size": 61173760,
+          "sha256": "30bac6426aed00234ec414d81d62bc44905a02abbc062337547daac1313905fd"
+        },
+        "bluetooth": {
+          "size": 913408,
+          "sha256": "c29c66b9c5252826867463717124de73e5496f489f11ba0e909b9484af8faffa"
+        },
+        "system": {
+          "size": 5706260480,
+          "sha256": "7e646d5033a35532095029a20985e4f7441807eb77dce939f5c0d8b8a0baadb0",
+          "within": "super"
+        },
+        "vendor": {
+          "size": 786862080,
+          "sha256": "59a113b9926c8f12a44674d0ce25050bb600a7728b1279980fad935fe5e85f30",
+          "within": "super"
+        },
+        "product": {
+          "size": 324222976,
+          "sha256": "ac5a9c46a37d5cfbfcd626ed7fe7622239f32cdb2d0fb930d3385968322f616d",
+          "within": "super"
+        },
+        "odm": {
+          "size": 1032192,
+          "sha256": "a5dfaea1eb4c1899a50f2e0035cfd1a69a0c0e3050a20a67b692cd8817fe9e15",
+          "within": "super"
         }
       }
     }

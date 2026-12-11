@@ -506,7 +506,7 @@ class Plan(roles.Roles[Settings]):
         ctx.run(self.command("device", "verify-backup", "--backup", folder))
 
     def stock_check(self, ctx: Context) -> None:
-        """Compare the backup's boot chain, boot and recovery with PICO's own package of the headset's build.
+        """Compare the backup's PICO OS partitions with PICO's own package of the headset's build.
 
         A build firmware.json lacks is not compared; a mismatch warns (STOCK_MISMATCH_STOPS), and the log, which
         Save logs brings, names the build and every partition.

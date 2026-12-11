@@ -9,6 +9,10 @@ from devices.phoenix.tooling.stock import knowngood
 from devices.phoenix.tooling.stock.image import CATALOG
 from overpressure.api.v2 import ota
 
+#: The partitions each build's check pins besides the rescue's: raw, then the logical ones in super.
+CHECKED = ("devcfg", "cmnlib", "cmnlib64", "imagefv", "qupfw", "dsp", "modem", "bluetooth")
+LOGICAL = ("odm", "product", "vendor", "system")
+
 
 class KnownGoodTests(unittest.TestCase):
     def setUp(self):
@@ -27,7 +31,10 @@ class KnownGoodTests(unittest.TestCase):
             found = knowngood.pins(build["fingerprint"])
             assert found is not None
             self.assertEqual(found[0], key)
-            self.assertEqual([p.partition for p in found[1]], list(knowngood.PARTITIONS.values()), key)
+            names = [p.partition for p in found[1]]
+            self.assertEqual(names[: len(knowngood.PARTITIONS)], list(knowngood.PARTITIONS.values()), key)
+            self.assertEqual(sorted(names[len(knowngood.PARTITIONS) :]), sorted(CHECKED + LOGICAL), key)
+            self.assertEqual({p.partition for p in found[1] if p.within == "super"}, set(LOGICAL), key)
             for pin in found[1]:
                 self.assertRegex(pin.sha256, "^[0-9a-f]{64}$")
                 self.assertGreater(pin.size, 0)
