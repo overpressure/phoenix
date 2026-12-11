@@ -13,7 +13,7 @@ to PICO OS is part of it.
 | --- | --- |
 | **Status** | Beta: for owners who are fine with an early release and can report what they find |
 | **Newest release** | [2026.12.0 beta 4](https://github.com/overpressure/phoenix/releases) |
-| **Your headset** | The original PICO 4, not the PICO 4 Pro or Ultra; PICO OS global build 5.13.3, 5.13.7 or 5.13.8, not a China build ([why](docs/internals/device-preparation.md#other-pico-os-builds)) |
+| **Your headset** | The original PICO 4, not the PICO 4 Pro or Ultra; PICO OS 5.13.3, 5.13.7 or 5.13.8 as a global build, or 5.13.7 as a China build ([why these](docs/internals/device-preparation.md#other-pico-os-builds)) |
 | **Your computer** | Windows ✅ · Linux ✅ · macOS ✅ |
 | **Tested on** | 1 headset |
 
@@ -101,7 +101,7 @@ Everything that is still open: [the issues](https://github.com/overpressure/phoe
 
 ## What you need
 
-- The PICO 4, charged, with PICO OS 5.13.3, 5.13.7 or 5.13.8 (global build).
+- The PICO 4, charged, with PICO OS 5.13.3, 5.13.7 or 5.13.8 (global build), or 5.13.7 (China build).
 - A USB-C cable that carries data, not only power.
 - A computer with Windows, Linux or macOS, an internet connection and about 10 GB free.
 - About half an hour.

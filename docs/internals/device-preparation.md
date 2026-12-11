@@ -66,7 +66,7 @@ build, headset or panel:
 | | Verified | Checked by |
 | --- | --- | --- |
 | Headset | original PICO 4, A8110, *phoenix*, with LPDDR4X | the fingerprint, PICO OS's model (`pxr.vendorhw.product.model` `PICO 4`) and memory (`ro.vendor.ddr_type` `DDR4`), in `device probe` and every later command |
-| PICO OS | 5.13.7 `global-seko` (`ro.oem.state` true), where the whole path has run; 5.13.3 and 5.13.8 `global-seko` and 5.13.3, 5.13.7 and 5.13.8 `global-sek`, which run the same code before the kernel ([other builds](#other-pico-os-builds)) | the same, with the fingerprint's region |
+| PICO OS | 5.13.7 `global-seko` (`ro.oem.state` true), where the whole path has run; 5.13.3 and 5.13.8 `global-seko` and 5.13.3, 5.13.7 and 5.13.8 `global-sek`, which run the same code before the kernel; 5.13.7 `cn-seko` and `cn-sek`, with their own ([other builds](#other-pico-os-builds)) | the same, with the fingerprint's region |
 | Panel | Sharp LS026B3SA | `dev install`, from the kernel command line in overpressure's recovery (the installer checks it on PICO OS too): the stock tree also knows an Innolux NT57900, which our driver and tree do not |
 
 Neo 3 and Ultra have other fingerprints and are refused. The PICO 4 Pro and Enterprise take the same packages
@@ -147,10 +147,11 @@ recovery the install writes is checked against the headset's `vbmeta`: its key a
 | 5.13.3 `global-seko` (b9480) | true | 2025-07-03 | the same code, re-signed; `dtbo` the same | the same, recovery rollback index 1 | accepted: the same code |
 | 5.13.8 `global-seko` (b10102) | true | 2026-09-02 | the same code, re-signed; `dtbo` the same | the same, recovery rollback index 1 | accepted: the same code |
 | 5.13.3, 5.13.7, 5.13.8 `global-sek` (b9479, b9666, b10113) | empty | | the same code, re-signed; `dtbo` the same | another key: the install keeps the headset's own `vbmeta` and writes its recovery with the headset's own stock recovery's | accepted: the same code |
-| 5.13.7 `cn-seko`, `cn-sek` (b9650, b9651) | true, empty | 2025-10-30 | XBL and AOP differ | | refused: other code before the kernel |
+| 5.13.7 `cn-seko`, `cn-sek` (b9650, b9651) | true, empty | 2025-10-30 | XBL and AOP differ | | accepted: the system has run on a `cn-seko` headset (#119); the way back has not run on a China build yet |
 
-The tools refuse every other build too, naming the reason, before anything is written. An accepted build is
-accepted on this comparison: the engineering ABL, the unlock and the whole path have run on 5.13.7 only; the
+The tools refuse every other build, naming the reason, before anything is written. A global build is accepted on
+this comparison, a China build on what has run on one (`CHINA_FIRMWARES`); the stock check compares each with
+PICO's own package. The engineering ABL, the unlock and the whole path have run on 5.13.7 global only; the
 unlock's upstream reports it working through 5.13.8.
 
 What the packages also say (their `updater-script` and firmware):
