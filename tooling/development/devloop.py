@@ -19,7 +19,8 @@ results live in out/dev/.
   overpressure dev recovery          into overpressure's recovery, until dev normal
   overpressure dev install           the headset builds its system and installs it: boot, super, data;
                                                starts it (--packages DIR: with its changed recipes from that
-                                               checkout of overpressure/packages)
+                                               checkout of overpressure/packages); without --boot, the pinned
+                                               kernel's boot image, fetched and made again where out/kernel differs
   overpressure dev normal            from overpressure's recovery into the installed system
   overpressure dev installed         connect to the running installed system
   overpressure dev check             the acceptance checks on the installed system
@@ -45,6 +46,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 from devices.phoenix.tooling import FASTBOOT_MODE, GADGET, HOST, USB_MODES, VALUES, localconfig, prefetch
+from devices.phoenix.tooling import kernel as pinned_kernel
 from devices.phoenix.tooling.development import boot_images
 from devices.phoenix.tooling.stock import debugstart, stockfiles
 from overpressure.api.v2 import (
@@ -103,6 +105,22 @@ BUILD_TREE = (
 
 #: This headset's folder: a development checkout (its own Git) or a downloaded release (headset.json).
 HERE = Path(__file__).resolve().parents[2]
+
+
+def boot_image_of(image: Path, commit: str, recovery: Path) -> bool:
+    """Tell whether @p image is the installed system's boot image of the kernel at @p commit, made after its inputs.
+
+    Its record (IMAGE.json, which boot_images.py writes) names the kernel's banner, whose "#" names the commit; the
+    image must be newer than the kernel beside it and the dev image @p recovery, as the installer's step asks.
+    """
+    try:
+        record = json.loads(image.with_name(image.name + ".json").read_text(encoding="utf-8"))
+        made = image.stat().st_mtime
+        inputs = max((image.parent / "Image.gz").stat().st_mtime, recovery.stat().st_mtime)
+    except (OSError, ValueError):
+        return False
+    banner = str((record.get("build_info") or {}).get("kernel", ""))
+    return f" #{commit[:12]} " in banner and made >= inputs
 
 
 def _git(*words: str) -> str:
@@ -367,6 +385,43 @@ class Dev(Headset, recovery.QualcommRecovery[localconfig.Settings]):
             if info.get("boot") == "direct" and info.get("kernel", "").startswith(f"Linux version {release} "):
                 return info
         return {"kernel": f"Linux version {release} "}
+
+    def install(  # noqa: PLR0913  # the install's options, keyword-only
+        self,
+        *,
+        format_data: bool = False,
+        boot: Path | None = None,
+        packages: Path | None = None,
+        send_downloads: bool = True,
+        only: str = "",
+        flavour: str = "",
+    ) -> None:
+        """Install as overpressure's dev loop does; without @p boot, the pinned kernel's boot image (pinned_boot_image).
+
+        An install once wrote the kernel out/kernel held before the pin moved, while the system named the new pin.
+        """
+        super().install(
+            format_data=format_data,
+            boot=boot or self.pinned_boot_image(),
+            packages=packages,
+            send_downloads=send_downloads,
+            only=only,
+            flavour=flavour,
+        )
+
+    def pinned_boot_image(self) -> Path:
+        """Return out/kernel/valve-boot.img of kernel.json's kernel, made again unless it is that kernel's.
+
+        The pinned release's files are fetched where out/kernel's differ; boot_image_of tells the image's kernel.
+        """
+        folder = self.work.parent / "kernel"
+        pin = pinned_kernel.release()
+        pinned_kernel.fetch(folder, pin)
+        image = folder / "valve-boot.img"
+        if not boot_image_of(image, pin.commit, self.work / "dev-recovery.img"):
+            print(f"{image.name}: made again for {pin.tag}", flush=True)
+            self.boot_image()
+        return image
 
     def boot_image(self) -> Path:
         """Build the installed system's boot image from what the steps before made (docs/internals/installed-system.md).

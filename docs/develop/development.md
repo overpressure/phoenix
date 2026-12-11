@@ -173,8 +173,12 @@ Advanced mode runs the same steps, and the installed app's executable is the sam
 3. `overpressure dev check`; `dev installed` reconnects after a reboot.
 
 A changed recovery ramdisk image is built with `overpressure build` and written with `dev image` and
-`dev flash`; the installed system's boot image holds no recovery. A new kernel goes through `dev boot-image`,
-`dev recovery` and `dev install --boot PATH` ([installed-system.md](../internals/installed-system.md#install-and-update)). A task ends in
+`dev flash`; the installed system's boot image holds no recovery. Without `--boot`, `dev install` installs
+`kernel.json`'s kernel: it fetches the release's files where `out/kernel`'s differ and makes `valve-boot.img` again
+unless its record names the pinned commit and it is newer than its kernel and the dev image. A kernel of your own
+goes through `dev boot-image`, `dev recovery` and `dev install --boot PATH`
+([installed-system.md](../internals/installed-system.md#install-and-update)); a later plain `dev install` puts the
+pinned kernel back. A task ends in
 development mode; returning to stock is a separate step, for when PICO OS is needed
 ([hardware-testing.md](hardware-testing.md#back-to-stock)).
 
