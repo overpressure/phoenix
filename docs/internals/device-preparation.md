@@ -118,6 +118,11 @@ entry is not compared, with a warning; once installs in the field show no false 
 before anything is written (overpressure/overpressure#38). The backup slots (`xblbak` and the others) are not
 compared: PICO's updates leave `bootbak` behind.
 
+A new build goes into `firmware.json` by hand: its `build`, `oem_state`, `url`, `mirrors` and `zip_size`. Then
+`overpressure rescue pin BUILD` pins the rescue's members, and `overpressure known-good BUILD` its fingerprint and
+`check` from the package (about 3.6 GB per build: 3 to 25 minutes, by PICO's host); an entry whose fingerprint
+differs from the package's is refused before the download.
+
 **PICO OS's files on the other builds.** From PICO's packages, compared with 5.13.7 `global-seko`'s as the install
 copies them (`stock-files`):
 

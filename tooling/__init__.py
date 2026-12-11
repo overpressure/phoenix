@@ -151,6 +151,9 @@ class Phoenix(Headset):
             "bootchain": Command(
                 "stock.bootchain", "each PICO OS build's boot chain against the verified one, from PICO's OTAs"
             ),
+            "known-good": Command(
+                "stock.knowngood", "firmware.json's stock check (check, fingerprint) from PICO's packages"
+            ),
             "device": Command(
                 "development.device",
                 "identity, EDL backups, engineering ABL, unlock and restore",
