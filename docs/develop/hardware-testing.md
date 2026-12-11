@@ -89,7 +89,8 @@ overpressure dev installed        # after a later reboot: connect again
 
 - The session runs only on Valve's kernel, so `dev check` runs on the installed system.
 - A changed recovery ramdisk image needs `dev image` and `dev flash`; the installed system's boot image holds no recovery.
-- A new kernel: `dev boot-image`, `dev recovery`, `dev install --boot PATH`.
+- `dev install` without `--boot` installs the pinned kernel (`kernel.json`), fetched and its boot image made again
+  where `out/kernel` holds another. A kernel of your own: `dev boot-image`, `dev recovery`, `dev install --boot PATH`.
 - After a device deadline left the headset in fastboot, `dev reboot` starts what `misc` and `boot` select,
   without a write.
 - `hwtest flash-run` and `cycle` leave the stock boot image in `boot` and so end development mode; with the

@@ -634,7 +634,16 @@ class DevTests(HeadsetFixture):
         (dev_dir / "id_ed25519.pub").write_bytes(b"ssh-ed25519 PC\n")
         kernel_dir = self.root / "kernel"
         kernel_dir.mkdir(exist_ok=True)
+        # The pinned kernel's boot image, made after its kernel and the dev image; fetch only records.
+        (kernel_dir / "Image.gz").write_bytes(b"kernel")
+        (dev_dir / "dev-recovery.img").write_bytes(b"dev image")
         (kernel_dir / "valve-boot.img").write_bytes(b"install boot")
+        self.pin = devloop.pinned_kernel.release()
+        self.write_boot_record(self.pin.commit)
+        self.fetched: list[tuple[Path, str]] = []
+        fetch = patch.object(devloop.pinned_kernel, "fetch", lambda folder, pin: self.fetched.append((folder, pin.tag)))
+        fetch.start()
+        self.addCleanup(fetch.stop)
         # PICO OS's files from the backup (stockfiles.from_backup reads a real backup's partitions).
         self.stock = {"schema": 1, "firmware": "5.13.7", "files": {}}
 
@@ -648,6 +657,32 @@ class DevTests(HeadsetFixture):
         self.addCleanup(patcher.stop)
         self.fastboot_listed = False  # the recovery runs: the headset is not in fastboot
         return self.make()
+
+    def write_boot_record(self, commit: str) -> None:
+        """Write valve-boot.img's record naming the kernel at @p commit, as boot_images.py does."""
+        banner = f"Linux version 7.2.0-pico4 (overpressure@pico4) #{commit[:12]} SMP PREEMPT"
+        record = self.root / "kernel" / "valve-boot.img.json"
+        record.write_text(json.dumps({"boot_sha256": "", "build_info": {"kernel": banner, "boot": "direct"}}))
+
+    def test_install_takes_the_pinned_kernels_boot_image(self):
+        dev = self.install_setup()
+        image = self.root / "kernel" / "valve-boot.img"
+        made: list[Path] = []
+        dev.boot_image = lambda: made.append(image) or image
+        # The pinned kernel's image, newer than its kernel and the dev image: taken as it is.
+        self.assertEqual(dev.pinned_boot_image(), image)
+        self.assertEqual(made, [])
+        # The image of the kernel out/kernel held before the pin moved: made again.
+        self.write_boot_record("c299c8148f92")
+        dev.pinned_boot_image()
+        self.assertEqual(made, [image])
+        # The pinned kernel's record, but the image older than a kernel fetched since: made again.
+        self.write_boot_record(self.pin.commit)
+        os.utime(image, (0, 0))
+        dev.pinned_boot_image()
+        self.assertEqual(made, [image, image])
+        # Each time the pinned release's files, into out/kernel.
+        self.assertEqual(self.fetched, [(self.root / "kernel", self.pin.tag)] * 3)
 
     def test_the_install_takes_its_sizes_and_pico_oss_files_from_the_backup(self):
         dev = self.install_setup()
