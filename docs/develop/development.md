@@ -30,7 +30,7 @@ env.example       its keys in overpressure's .env (PICO4_), added to a new .env
 overpressure.json the overpressure release (tag, commit) a release's signed update is made with
 device.mk         its targets of overpressure's Makefile (make DEVICE=phoenix ...): image, userspace, qemu-recovery
 tooling/          the plugin's host tooling (Python): overpressure build|inspect|match|assets|stock-files|
-                  bootchain|device|hwtest|dev|cycle|kernel|rescue
+                  bootchain|known-good|device|hwtest|dev|cycle|kernel|rescue
   __init__.py       HEADSET, the index: its commands, the window's steps, the installer's workflows and questions,
                     its backup
   localconfig.py    the headset's settings from .env (PICO4_ keys)
@@ -56,6 +56,7 @@ tooling/          the plugin's host tooling (Python): overpressure build|inspect
     stockfiles.py     PICO OS's files for the data partition, from the backup
     bootchain.py      each PICO OS build's boot chain against the verified build's, from PICO's OTAs
     image.py          the recovery boot image (build, inspect, match) on overpressure/recovery_ramdisk.py
+    knowngood.py      the install's stock check: each build's partitions by its fingerprint (known-good: the pins)
     firmware.json     PICO's OTA builds (the recovery ramdisk image's firmware, bootchain)
     imx471_mode.py    the RGB camera's table for the assets
   controllers/      controller data from PICO OS's libraries: ledmodel.py, aimgrip.py, leverarm.py,
