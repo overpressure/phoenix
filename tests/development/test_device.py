@@ -113,10 +113,19 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(device.read_identity(self.identity), self.record)
                 self.assertEqual(device.firmware_support(self.record), support)
 
+    def test_the_china_builds_of_5_13_7_pass(self):
+        for product, state in (("Phoenix", "true"), ("Phoenix", ""), ("phoenix", "false")):
+            self.record["fingerprint"] = f"Pico/{product}/PICOA8110:10/5.13.7/build:user/dev-keys"
+            self.record["oem_state"] = state
+            self.identity.write_text(json.dumps(self.record))
+            with self.subTest(product=product, state=state):
+                self.assertEqual(device.read_identity(self.identity), self.record)
+                self.assertEqual(device.firmware_support(self.record), "a China build: its own code before the kernel")
+
     def test_every_other_build_is_refused_with_its_reason(self):
         for product, version, state, reason in (
-            ("Phoenix", "5.13.7", "true", "China builds run another XBL and AOP"),
-            ("phoenix", "5.13.7", "false", "China builds"),
+            ("Phoenix", "5.13.8", "true", "has not been compared"),
+            ("Phoenix", "5.13.3", "", "the China build 5.13.7"),
             ("Phoenix_ovs", "5.13.9", "true", "has not been compared"),
             ("Phoenix_ovs", "5.12.0", "true", "has not been compared"),
         ):

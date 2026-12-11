@@ -58,6 +58,11 @@ SAME_CODE_FIRMWARES = {
     ("5.13.7", "global", ""),
     ("5.13.8", "global", ""),
 }
+#: China's builds of a version the install accepts, seko and sek. Their XBL and AOP are other code than the
+#: verified global build's (`overpressure bootchain`); a China unit on 5.13.7 seko has run the system on top of
+#: them (overpressure/phoenix#119), and the way back is the headset's own backup, as on every build. Each is in
+#: firmware.json, so the install's stock check compares the backup with PICO's own package of it.
+CHINA_FIRMWARES = {("5.13.7", "cn", "true"), ("5.13.7", "cn", "")}
 #: Panels the kernel's driver and tree know, as the bootloader names them to the stock kernel.
 VERIFIED_PANELS = ("sharp_ls026b3sa",)
 #: The PICO 4 among the headsets PICO OS's one package serves, as PICO OS tells them apart: the model from
@@ -81,7 +86,7 @@ def firmware_support(identity: dict) -> str:
 
 
 def check_firmware(version: str, oem_state: str, region: str = "global") -> str:
-    """Return whether a PICO OS build is verified or the same code before the kernel; refuse any other."""
+    """Return whether a PICO OS build is verified, the same code before the kernel or China's; refuse any other."""
     # sek builds report ro.oem.state empty; firmware.json and `match` call that false.
     state = "true" if str(oem_state).lower() == "true" else ""
     build = (version, region, state)
@@ -89,14 +94,14 @@ def check_firmware(version: str, oem_state: str, region: str = "global") -> str:
         return "verified"
     if build in SAME_CODE_FIRMWARES:
         return "the verified build's code before the kernel"
-    if region != "global":
-        why = "China builds run another XBL and AOP than the verified build"
-    else:
-        why = "this build has not been compared with the verified one (overpressure bootchain)"
+    if build in CHINA_FIRMWARES:
+        return "a China build: its own code before the kernel"
     accepted = ", ".join(sorted({v for v, _r, _s in VERIFIED_FIRMWARES | SAME_CODE_FIRMWARES}))
+    china = ", ".join(sorted({v for v, _r, _s in CHINA_FIRMWARES}))
     msg = (
-        f"PICO OS {version} ({region}, ro.oem.state {oem_state}) is not supported: {why}. Supported: the global "
-        f"builds {accepted}, seko and sek. Nothing was changed (docs/use/install.md#what-you-need)"
+        f"PICO OS {version} ({region}, ro.oem.state {oem_state}) is not supported: this build has not been compared "
+        f"with the supported ones (overpressure bootchain). Supported: the global builds {accepted} and the China "
+        f"build {china}, seko and sek. Nothing was changed (docs/use/install.md#what-you-need)"
     )
     raise ValueError(msg)
 

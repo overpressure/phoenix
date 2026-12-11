@@ -9,9 +9,9 @@ install made; *Rescue PICO OS* brings it back without one. When something stops 
 ## What you need
 
 - **The headset.** The original PICO 4 (2022), not the PICO 4 Pro, Enterprise or Ultra, and not a Neo 3. It runs
-  PICO OS 5.13.3, 5.13.7 or 5.13.8, a global build (not a China build). The whole way has run on 5.13.7; the other
-  two run the same code before the system starts and are accepted for that reason
-  ([why](../internals/device-preparation.md#other-pico-os-builds)). Charge it: below 20 % the install starts only
+  PICO OS 5.13.3, 5.13.7 or 5.13.8 as a global build, or 5.13.7 as a China build. The whole way has run on 5.13.7
+  global; 5.13.3 and 5.13.8 run the same code before the system starts and are accepted for that reason, and the
+  system has run on a headset with the China build ([why](../internals/device-preparation.md#other-pico-os-builds)). Charge it: below 20 % the install starts only
   while it charges.
 - **A USB-C cable that carries data**, not only power.
 - **A computer** with Windows, Linux or macOS, an internet connection and about 10 GB free. On its battery it
