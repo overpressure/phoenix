@@ -79,8 +79,9 @@ Neo 3 and Ultra have other fingerprints and are refused. The PICO 4 Pro and Ente
 kernel's memory bus table are not made for. PICO OS tells them apart: its `pxr.vendorhw.check.sh` sets
 `pxr.vendorhw.product.model` from the serial number (`PICO 4`, `PICO 4 Pro`, `PICO 4 Enterprise`), and its
 `init.customize.config.sh` sets `ro.vendor.ddr_type` from the bootloader's memory report (`DDR4`, `DDR5`).
-Anything but `PICO 4` and `DDR4`, or no answer, is refused; an identity saved before the probe read these keys
-keeps working. All this ran on one headset: a second unit can differ in what the checks don't see, such as the
+Anything but `PICO 4` and `DDR4`, or no answer, is refused, with one exception: `device backup`, which only reads,
+also takes a `PICO 4 Enterprise` with `DDR5`, with [its loader](#tools-and-device-scope). An identity saved before
+the probe read these keys keeps working. All this ran on one headset: a second unit can differ in what the checks don't see, such as the
 RGB camera's module (PICO OS knows two makers' with nearly the same settings).
 
 **Keep only the intended Qualcomm device connected during EDL operations.** ADB and fastboot select by serial,

@@ -174,6 +174,35 @@ class WorkflowTests(unittest.TestCase):
         self.identity.write_text(json.dumps(self.record))
         device.read_identity(self.identity)
 
+    def test_an_enterprise_can_be_backed_up_and_not_written(self):
+        self.record.update(model="PICO 4 Enterprise", ddr_type="DDR5")
+        self.identity.write_text(json.dumps(self.record))
+        self.manifest["identity"] = self.record
+        (self.backup / "manifest.json").write_text(json.dumps(self.manifest))
+        loader = self.root / "loader.elf"
+        loader.write_bytes(b"loader")
+        edl = ["--loader", str(loader), "--edl", "edl-ng"]
+        backup = ["backup", "--identity", str(self.identity), "--backup", str(self.root / "new"), *edl]
+        backup += ["--edl-luns", "0"]
+
+        def refused(command: list[str]) -> bool:
+            errors = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(errors):
+                code = device.main(command)
+            return code == 1 and "Pro and Enterprise are not verified" in errors.getvalue()
+
+        self.assertEqual(self.call(backup), 0)
+        # After the backup in the same process, every command that writes is refused still.
+        restore = [*self.args("restore-abl"), *edl, "--partition", "abl", "--readback", str(self.root / "read")]
+        stage = [*self.args("stage"), *edl, "--partition", "abl", "--readback", str(self.root / "read")]
+        stage += ["--image", str(loader), "--sha256", "0"]
+        for command in (restore, stage, [*self.args("restore-all"), *edl], self.args("unlock")):
+            self.assertTrue(refused(command), command[0])
+        # The Pro has the same memory, but nothing has run on it.
+        self.record["model"] = "PICO 4 Pro"
+        self.identity.write_text(json.dumps(self.record))
+        self.assertTrue(refused(backup))
+
     def test_the_probe_records_model_and_memory(self):
         answers = {
             "ro.build.fingerprint": "Pico/Phoenix_ovs/PICOA8110:10/5.13.7/x:user/dev-keys",
