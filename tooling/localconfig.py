@@ -31,6 +31,7 @@ class Settings(_base.DeviceSettings):
     PREFIX = "PICO4_"
     CODENAME = "phoenix"
 
+    loader_ddr5: str = "assets/firehose-ddr5.elf"  #: the loader of a headset with LPDDR5
     engineering_abl: str = "assets/engineering-abl.elf"
     engineering_abl_sha256: str = ENGINEERING_ABL_SHA256
     firmware: str = FIRMWARE

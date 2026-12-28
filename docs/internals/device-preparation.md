@@ -42,6 +42,11 @@ from PICO's public Neo 3 downloads, or copies of them elsewhere, and checks them
 ([distribution.md](distribution.md)). Each file's sources are read fastest first; one that fails is left out for
 the run, and the fetch fails only when none gives the file. No driver is installed automatically.
 
+The loader follows the headset's memory (`ro.vendor.ddr_type`). The PICO 4 (`DDR4`) takes the package's
+`prog_firehose_ddr.elf`, at `PICO4_LOADER`. With `--memory DDR5` the command fetches the same package's
+`prog_firehose_lite.elf` instead, to `PICO4_LOADER_DDR5`: edl-ng has read and written partitions with it on a
+PICO 4 Enterprise, each write read back. It has not run on a PICO 4 Pro.
+
 - If Windows turns bkerler's entrypoint symlink into a text file, use
   `--edl-script cache/edl-client/edl.py --edl-python cache/edl-venv/Scripts/python.exe` instead of `--edl`.
 - On Windows, edl-ng uses the Qualcomm QDLoader COM interface: Device Manager must show the EDL device as healthy,
@@ -74,8 +79,9 @@ Neo 3 and Ultra have other fingerprints and are refused. The PICO 4 Pro and Ente
 kernel's memory bus table are not made for. PICO OS tells them apart: its `pxr.vendorhw.check.sh` sets
 `pxr.vendorhw.product.model` from the serial number (`PICO 4`, `PICO 4 Pro`, `PICO 4 Enterprise`), and its
 `init.customize.config.sh` sets `ro.vendor.ddr_type` from the bootloader's memory report (`DDR4`, `DDR5`).
-Anything but `PICO 4` and `DDR4`, or no answer, is refused; an identity saved before the probe read these keys
-keeps working. All this ran on one headset: a second unit can differ in what the checks don't see, such as the
+Anything but `PICO 4` and `DDR4`, or no answer, is refused, with one exception: `device backup`, which only reads,
+also takes a `PICO 4 Enterprise` with `DDR5`, with [its loader](#tools-and-device-scope). An identity saved before
+the probe read these keys keeps working. All this ran on one headset: a second unit can differ in what the checks don't see, such as the
 RGB camera's module (PICO OS knows two makers' with nearly the same settings).
 
 **Keep only the intended Qualcomm device connected during EDL operations.** ADB and fastboot select by serial,

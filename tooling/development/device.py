@@ -71,6 +71,9 @@ VERIFIED_PANELS = ("sharp_ls026b3sa",)
 #: Enterprise share the PICO 4's fingerprint; their LPDDR5 needs another Firehose loader and memory setup.
 MODEL_PROPERTIES = {"model": "pxr.vendorhw.product.model", "ddr_type": "ro.vendor.ddr_type"}
 VERIFIED_MODEL = {"model": "PICO 4", "ddr_type": "DDR4"}
+#: The headsets whose EDL backup may be read, though nothing is written to them: EDL has run on each with the
+#: loader of its memory (unlockfiles.files_for), the install has not.
+BACKUP_MODELS = (VERIFIED_MODEL, {"model": "PICO 4 Enterprise", "ddr_type": "DDR5"})
 
 
 def firmware_region(fingerprint: str) -> str:
@@ -106,12 +109,15 @@ def check_firmware(version: str, oem_state: str, region: str = "global") -> str:
     raise ValueError(msg)
 
 
-def check_model(identity: dict) -> None:
+def check_model(identity: dict, *, backup: bool = False) -> None:
     """Refuse a PICO 4 Pro or Enterprise, which PICO OS's fingerprint does not tell from the PICO 4.
 
     An identity saved before the probe read these has neither field and stays as it was; a probe now always
-    records both, and an empty value (PICO OS did not say) is refused like a wrong one.
+    records both, and an empty value (PICO OS did not say) is refused like a wrong one. For a @p backup, which
+    only reads the headset, the models of BACKUP_MODELS pass too.
     """
+    if backup and {key: identity.get(key) for key in MODEL_PROPERTIES} in BACKUP_MODELS:
+        return
     for key, verified in VERIFIED_MODEL.items():
         if key in identity and identity[key] != verified:
             said = identity[key] or "nothing"
@@ -293,8 +299,8 @@ def wait_mcu(  # noqa: PLR0913  # adb and the serial, the runner and the clock; 
     process.until("PICO OS's check of the lens and fan MCU", seconds, over, clock, interval=5)
 
 
-def read_identity(path: Path) -> dict:
-    """Read the saved identity; refuse another headset or an unverified firmware."""
+def read_identity(path: Path, *, backup: bool = False) -> dict:
+    """Read the saved identity; refuse another headset or an unverified firmware (@p backup: check_model)."""
     identity = json.loads(path.read_text(encoding="utf-8"))
     if identity.get("schema") != 1 or not identity.get("serial"):
         msg = "Invalid device identity"
@@ -304,7 +310,7 @@ def read_identity(path: Path) -> dict:
         msg = "This workflow supports original PICO 4 A8110/phoenix only"
         raise ValueError(msg)
     firmware_support(identity)
-    check_model(identity)
+    check_model(identity, backup=backup)
     chip_id(str(identity["chip_id"]))
     return identity
 
@@ -317,14 +323,21 @@ class Commands(devicecli.DeviceCommands):
     WITH_IDENTITY = (*devicecli.DeviceCommands.WITH_IDENTITY, "unlock")
     #: restore-abl writes boot back too: the restore's debug start had its own (tooling/stock/debugstart.py).
     RESTORE_PARTITIONS = r"(?:abl|boot)(?:_[ab])?"
+    #: Whether the command being run is the backup, the one EDL command that writes nothing.
+    backing_up = False
 
     def settings(self) -> localconfig.Settings:
         """Return the PICO 4's settings (.env)."""
         return localconfig.load()
 
     def read_identity(self, path: Path) -> dict:
-        """Read the saved identity: the original PICO 4 on a verified firmware only."""
-        return read_identity(path)
+        """Read the saved identity: the original PICO 4 on a verified firmware, for the backup BACKUP_MODELS too."""
+        return read_identity(path, backup=self.backing_up)
+
+    def dispatch(self, args: argparse.Namespace) -> None:
+        """Run one device command, its identity checked for what the command does."""
+        self.backing_up = args.command == "backup"
+        super().dispatch(args)
 
     def add_own(self, sub: argparse._SubParsersAction) -> None:
         """Add the token, the unlock files and the unlock."""
@@ -332,6 +345,11 @@ class Commands(devicecli.DeviceCommands):
         token.add_argument("chip_id")
         sub.add_parser(
             "fetch-unlock-files", help="the engineering ABL and Firehose loader from PICO's public downloads"
+        ).add_argument(
+            "--memory",
+            choices=unlockfiles.MEMORIES,
+            default="DDR4",
+            help="the headset's memory as PICO OS reports it (ro.vendor.ddr_type); it picks the loader",
         )
         p = sub.add_parser("unlock", help="preview by default; --execute operates on the headset")
         self.add_identity(p)
@@ -345,7 +363,7 @@ class Commands(devicecli.DeviceCommands):
             print("fastboot oem " + unlock_token(chip_id(args.chip_id)) + " unlock")
             return True
         if args.command == "fetch-unlock-files":
-            unlockfiles.fetch(localconfig.load())
+            unlockfiles.fetch(localconfig.load(), memory=args.memory)
             return True
         if args.command != "unlock" or identity is None:
             return False
