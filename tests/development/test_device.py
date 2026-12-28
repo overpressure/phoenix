@@ -261,6 +261,17 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(item.url.startswith("https://"))
             self.assertRegex(item.sha256, "^[0-9a-f]{64}$")
 
+    def test_the_memory_picks_the_loader(self):
+        # An unknown memory gets no loader rather than a guessed one.
+        def loaders(memory: str) -> list[str]:
+            files = unlockfiles.files_for(memory)
+            return [f.member.rpartition("/")[2] for f in files if f.setting != "engineering_abl"]
+
+        self.assertEqual(loaders("DDR4"), ["prog_firehose_ddr.elf"])
+        self.assertEqual(loaders("DDR5"), ["prog_firehose_lite.elf"])
+        with self.assertRaisesRegex(ValueError, "no Firehose loader is known"):
+            unlockfiles.files_for("")
+
     def restarting_headset(self, commands: list[list[str]], gone: int = 2) -> Any:  # noqa: ANN401  # device.run's fake
         """Fake fastboot for a headset that leaves USB for @p gone listings after each restart into its bootloader."""
         state = {"gone": 0}

@@ -42,6 +42,11 @@ from PICO's public Neo 3 downloads, or copies of them elsewhere, and checks them
 ([distribution.md](distribution.md)). Each file's sources are read fastest first; one that fails is left out for
 the run, and the fetch fails only when none gives the file. No driver is installed automatically.
 
+The loader follows the headset's memory (`ro.vendor.ddr_type`). The PICO 4 (`DDR4`) takes the package's
+`prog_firehose_ddr.elf`, at `PICO4_LOADER`. With `--memory DDR5` the command fetches the same package's
+`prog_firehose_lite.elf` instead, to `PICO4_LOADER_DDR5`: edl-ng has read and written partitions with it on a
+PICO 4 Enterprise, each write read back. It has not run on a PICO 4 Pro.
+
 - If Windows turns bkerler's entrypoint symlink into a text file, use
   `--edl-script cache/edl-client/edl.py --edl-python cache/edl-venv/Scripts/python.exe` instead of `--edl`.
 - On Windows, edl-ng uses the Qualcomm QDLoader COM interface: Device Manager must show the EDL device as healthy,

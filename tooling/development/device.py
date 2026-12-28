@@ -332,6 +332,11 @@ class Commands(devicecli.DeviceCommands):
         token.add_argument("chip_id")
         sub.add_parser(
             "fetch-unlock-files", help="the engineering ABL and Firehose loader from PICO's public downloads"
+        ).add_argument(
+            "--memory",
+            choices=unlockfiles.MEMORIES,
+            default="DDR4",
+            help="the headset's memory as PICO OS reports it (ro.vendor.ddr_type); it picks the loader",
         )
         p = sub.add_parser("unlock", help="preview by default; --execute operates on the headset")
         self.add_identity(p)
@@ -345,7 +350,7 @@ class Commands(devicecli.DeviceCommands):
             print("fastboot oem " + unlock_token(chip_id(args.chip_id)) + " unlock")
             return True
         if args.command == "fetch-unlock-files":
-            unlockfiles.fetch(localconfig.load())
+            unlockfiles.fetch(localconfig.load(), memory=args.memory)
             return True
         if args.command != "unlock" or identity is None:
             return False
